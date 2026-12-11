@@ -1,50 +1,36 @@
-// pages/[username].js — save as [username].js (GitHub can't show brackets in
-// chat, but the actual filename on disk must be exactly [username].js)
 import Head from "next/head";
-import { useState, useEffect, useRef } from "react";
-import {
-  motion,
-  AnimatePresence,
-  useScroll,
-  useTransform,
-  useMotionValue,
-  useMotionValueEvent,
-  useSpring,
-  animate,
-} from "motion/react";
+import { useState, useEffect } from "react";
 import clientPromise from "../lib/mongodb";
-import DuoBadge from "../components/DuoBadge";
-import ItinScoreBadge from "../components/ItinScoreBadge";
 
 // ─── Cloudinary upload helper ─────────────────────────────────────────────────
 async function uploadToCloudinary(base64DataUri, folder = "linkitin") {
   // Require crypto locally to prevent Next.js from bundling it to the client and crashing
   const crypto = require("crypto");
-
+  
   const { CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
   if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) {
     throw new Error("Cloudinary env vars not configured");
   }
-
+  
   const timestamp    = Math.floor(Date.now() / 1000);
   const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
   const signature    = crypto
     .createHmac("sha256", CLOUDINARY_API_SECRET)
     .update(paramsToSign)
     .digest("hex");
-
+    
   const formData = new FormData();
   formData.append("file",      base64DataUri);
   formData.append("timestamp", String(timestamp));
   formData.append("api_key",   CLOUDINARY_API_KEY);
   formData.append("signature", signature);
   formData.append("folder",    folder);
-
+  
   const res  = await fetch(
     `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
     { method: "POST", body: formData }
   );
-
+  
   const json = await res.json();
   if (!res.ok || json.error) {
     throw new Error(json.error?.message || "Cloudinary upload failed");
@@ -111,120 +97,6 @@ const BADGE_ICONS = {
   student:"fas fa-graduation-cap", other:"fas fa-star",
 };
 
-// ─── Motion presets (motion.dev / Framer-Motion-style spring variants) ────────
-const fadeUp = {
-  hidden:  { opacity: 0, y: 28 },
-  visible: (i = 0) => ({
-    opacity: 1, y: 0,
-    transition: { delay: i * 0.06, type: "spring", stiffness: 260, damping: 24 },
-  }),
-};
-const popSpring = {
-  hidden:  { opacity: 0, scale: 0.85 },
-  visible: (i = 0) => ({
-    opacity: 1, scale: 1,
-    transition: { delay: i * 0.05, type: "spring", stiffness: 320, damping: 18 },
-  }),
-};
-
-// ─── Animated number ticker — counts up to `value` using Motion's
-// useMotionValue + animate() instead of a plain React re-render loop, so the
-// digits glide with real spring/easing instead of jumping frame to frame. ──
-function AnimatedCounter({ value, formatter, className, style }) {
-  const mv = useMotionValue(0);
-  const [display, setDisplay] = useState(formatter ? formatter(0) : "0");
-
-  useEffect(() => {
-    const controls = animate(mv, value, {
-      duration: 1.1,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setDisplay(formatter ? formatter(Math.round(v)) : Math.round(v)),
-    });
-    return () => controls.stop();
-  }, [value]);
-
-  return <span className={className} style={style}>{display}</span>;
-}
-
-// ─── Magnetic hover wrapper — the child drifts toward the cursor within a
-// small radius using spring-smoothed motion values, then snaps back on
-// leave. Used to give the share FAB an "alive" desktop feel. ──
-function Magnetic({ children, strength = 0.35 }) {
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const sx = useSpring(x, { stiffness: 220, damping: 16, mass: 0.4 });
-  const sy = useSpring(y, { stiffness: 220, damping: 16, mass: 0.4 });
-
-  function onMouseMove(e) {
-    const r = e.currentTarget.getBoundingClientRect();
-    x.set((e.clientX - (r.left + r.width / 2)) * strength);
-    y.set((e.clientY - (r.top + r.height / 2)) * strength);
-  }
-  function onMouseLeave() {
-    x.set(0); y.set(0);
-  }
-
-  return (
-    <motion.div
-      onMouseMove={onMouseMove}
-      onMouseLeave={onMouseLeave}
-      style={{ x: sx, y: sy, display: "inline-block" }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-// ─── 3D tilt link card — rotates toward the cursor within a small range and
-// lifts on hover, giving each link button real depth instead of a flat
-// hover state. Each list item gets its own instance so the motion values
-// stay isolated per card. ──
-function TiltLink({ href, onClick, ariaLabel, children, index }) {
-  const rX = useMotionValue(0);
-  const rY = useMotionValue(0);
-  const srX = useSpring(rX, { stiffness: 260, damping: 20, mass: 0.5 });
-  const srY = useSpring(rY, { stiffness: 260, damping: 20, mass: 0.5 });
-  const lift = useMotionValue(0);
-  const sLift = useSpring(lift, { stiffness: 260, damping: 22 });
-
-  function onMouseMove(e) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width;   // 0..1
-    const py = (e.clientY - r.top) / r.height;   // 0..1
-    rY.set((px - 0.5) * 10);   // rotateY driven by horizontal position
-    rX.set((0.5 - py) * 8);    // rotateX driven by vertical position
-  }
-  function onMouseEnter() { lift.set(-3); }
-  function onMouseLeave() { rX.set(0); rY.set(0); lift.set(0); }
-
-  return (
-    <motion.a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="lbtn"
-      aria-label={ariaLabel}
-      onClick={onClick}
-      initial="hidden"
-      animate={index.animate}
-      custom={index.i}
-      variants={fadeUp}
-      onMouseMove={onMouseMove}
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
-      whileTap={{ scale: 0.99 }}
-      style={{
-        rotateX: srX,
-        rotateY: srY,
-        y: sLift,
-        transformPerspective: 700,
-      }}
-    >
-      {children}
-    </motion.a>
-  );
-}
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function calcAge(dob) {
   if (!dob) return null;
@@ -241,24 +113,6 @@ function track(username, event) {
   }).catch(()=>{});
 }
 
-// Truncate helper for meta title/description so tags stay within
-// search-engine-friendly lengths without cutting mid-word where avoidable.
-function truncate(str, max) {
-  if (!str) return "";
-  const s = String(str).trim();
-  if (s.length <= max) return s;
-  const cut = s.slice(0, max - 1);
-  const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim() + "…";
-}
-
-// Safely stringify JSON-LD: JSON.stringify already escapes quotes, but we
-// also neutralize "<" so a value like "</script><script>" in user-entered
-// profile data can never break out of the surrounding <script> tag.
-function safeJsonLd(obj) {
-  return JSON.stringify(obj).replace(/</g, "\\u003c");
-}
-
 // ─── Loading Screen ────────────────────────────────────────────────────────────
 function LoadingScreen({ visible }) {
   return (
@@ -266,7 +120,7 @@ function LoadingScreen({ visible }) {
       style={{
         position: "fixed",
         inset: 0,
-        background: "#fafaf7",
+        background: "#080808",
         zIndex: 9999,
         display: "flex",
         flexDirection: "column",
@@ -291,10 +145,10 @@ function LoadingScreen({ visible }) {
         }
         .ls-dots span {
           display: inline-block;
-          width: 8px;
-          height: 8px;
+          width: 7px;
+          height: 7px;
           border-radius: 50%;
-          background: #0a0a0a;
+          background: rgba(255,255,255,0.55);
           animation: lsDots 1.3s ease-in-out infinite;
         }
         .ls-dots span:nth-child(2) { animation-delay: .18s; }
@@ -304,36 +158,6 @@ function LoadingScreen({ visible }) {
         <span /><span /><span />
       </div>
     </div>
-  );
-}
-
-// ─── Sparkle burst — a handful of lime particles fired outward from the
-// copy button on success, then removed. Purely decorative, no deps beyond
-// Motion's own exit-animation support via AnimatePresence. ──
-function SparkleBurst() {
-  const particles = useRef(
-    Array.from({ length: 8 }, (_, i) => {
-      const angle = (i / 8) * Math.PI * 2;
-      return { id: i, dx: Math.cos(angle) * 34, dy: Math.sin(angle) * 34 };
-    })
-  ).current;
-
-  return (
-    <>
-      {particles.map(p => (
-        <motion.span
-          key={p.id}
-          initial={{ opacity: 1, x: 0, y: 0, scale: 0.6 }}
-          animate={{ opacity: 0, x: p.dx, y: p.dy, scale: 1 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-          style={{
-            position: "absolute", top: "50%", left: "50%",
-            width: 5, height: 5, borderRadius: "50%",
-            background: "#d7ff3f", pointerEvents: "none",
-          }}
-        />
-      ))}
-    </>
   );
 }
 
@@ -352,145 +176,63 @@ function ShareSheet({ url, name, onClose }) {
   }
 
   const opts = [
-    {l:"Copy Link", ic:"fas fa-copy",          bg:"#0a0a0a",fg:"#d7ff3f",fn:doCopy},
-    {l:"WhatsApp",  ic:"fab fa-whatsapp",       bg:"#f2fdf5",fg:"#25D366",fn:()=>window.open(`https://wa.me/?text=${enc("Visit "+name+"'s Profile: "+url)}`)},
-    {l:"Instagram", ic:"fab fa-instagram",      bg:"#fef2f5",fg:"#E4405F",fn:()=>window.open(`https://www.instagram.com/?url=${enc(url)}`)},
-    {l:"Snapchat",  ic:"fab fa-snapchat",       bg:"#fffce8",fg:"#c9a800",fn:()=>window.open(`https://www.snapchat.com/scan?attachmentUrl=${enc(url)}`)},
-    {l:"Telegram",  ic:"fab fa-telegram",       bg:"#eef8fd",fg:"#26A5E4",fn:()=>window.open(`https://t.me/share/url?url=${enc(url)}&text=${enc("Visit "+name+"'s Profile!")}`)},
-    {l:"Twitter",   ic:"fab fa-x-twitter",      bg:"#f3f3f0", fg:"#0a0a0a",fn:()=>window.open(`https://twitter.com/intent/tweet?text=${enc("Visit "+name+"'s Profile! "+url)}`)},
-    {l:"Facebook",  ic:"fab fa-facebook-f",     bg:"#eef4ff",fg:"#1877F2",fn:()=>window.open(`https://facebook.com/sharer/sharer.php?u=${enc(url)}`)},
-    {l:"LinkedIn",  ic:"fab fa-linkedin-in",    bg:"#e8f3fc",fg:"#0A66C2",fn:()=>window.open(`https://linkedin.com/sharing/share-offsite/?url=${enc(url)}&summary=${enc("Visit "+name+"'s Profile!")}`)},
-    {l:"Reddit",    ic:"fab fa-reddit-alien",   bg:"#fff2ed",fg:"#FF4500",fn:()=>window.open(`https://reddit.com/submit?url=${enc(url)}&title=${enc("Visit "+name+"'s Profile!")}`)},
-    {l:"Email",     ic:"fas fa-envelope",       bg:"#fef2f2",fg:"#EA4335",fn:()=>window.open(`mailto:?subject=${enc("Visit "+name+"'s Profile!")}&body=${enc("Visit "+name+"'s Profile: "+url)}`)},
-    {l:"SMS",       ic:"fas fa-comment-sms",    bg:"#f0fdf4",fg:"#10b981",fn:()=>window.open(`sms:?body=${enc("Visit "+name+"'s Profile: "+url)}`)},
+    {l:"Copy Link", ic:"fas fa-copy",          bg:"#1a1a2a",fg:"#a78bfa",fn:doCopy},
+    {l:"WhatsApp",  ic:"fab fa-whatsapp",       bg:"#0d1f15",fg:"#25D366",fn:()=>window.open(`https://wa.me/?text=${enc("Visit "+name+"'s Profile: "+url)}`)},
+    {l:"Instagram", ic:"fab fa-instagram",      bg:"#2a0d1a",fg:"#E4405F",fn:()=>window.open(`https://www.instagram.com/?url=${enc(url)}`)},
+    {l:"Snapchat",  ic:"fab fa-snapchat",       bg:"#2a2a00",fg:"#FFE700",fn:()=>window.open(`https://www.snapchat.com/scan?attachmentUrl=${enc(url)}`)},
+    {l:"Telegram",  ic:"fab fa-telegram",       bg:"#0d1820",fg:"#26A5E4",fn:()=>window.open(`https://t.me/share/url?url=${enc(url)}&text=${enc("Visit "+name+"'s Profile!")}`)},
+    {l:"Twitter",   ic:"fab fa-x-twitter",      bg:"#111",   fg:"#fff",   fn:()=>window.open(`https://twitter.com/intent/tweet?text=${enc("Visit "+name+"'s Profile! "+url)}`)},
+    {l:"Facebook",  ic:"fab fa-facebook-f",     bg:"#0d1220",fg:"#1877F2",fn:()=>window.open(`https://facebook.com/sharer/sharer.php?u=${enc(url)}`)},
+    {l:"LinkedIn",  ic:"fab fa-linkedin-in",    bg:"#0a1520",fg:"#0A66C2",fn:()=>window.open(`https://linkedin.com/sharing/share-offsite/?url=${enc(url)}&summary=${enc("Visit "+name+"'s Profile!")}`)},
+    {l:"Reddit",    ic:"fab fa-reddit-alien",   bg:"#1f1208",fg:"#FF4500",fn:()=>window.open(`https://reddit.com/submit?url=${enc(url)}&title=${enc("Visit "+name+"'s Profile!")}`)},
+    {l:"Email",     ic:"fas fa-envelope",       bg:"#1f0d0d",fg:"#EA4335",fn:()=>window.open(`mailto:?subject=${enc("Visit "+name+"'s Profile!")}&body=${enc("Visit "+name+"'s Profile: "+url)}`)},
+    {l:"SMS",       ic:"fas fa-comment-sms",    bg:"#0d1f15",fg:"#1DB954",fn:()=>window.open(`sms:?body=${enc("Visit "+name+"'s Profile: "+url)}`)},
   ];
-
+  
   return (
-    <motion.div
-      onClick={onClose}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      style={{position:"fixed",inset:0,background:"rgba(10,10,10,.55)",zIndex:1000,display:"flex",alignItems:"flex-end",justifyContent:"center",backdropFilter:"blur(6px)"}}>
-      <motion.div
-        onClick={e=>e.stopPropagation()}
-        initial={{ y: "100%", opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: "100%", opacity: 0 }}
-        transition={{ type: "spring", stiffness: 280, damping: 30 }}
-        style={{background:"#fafaf7",border:"2px solid #0a0a0a",borderBottom:"none",borderRadius:"24px 24px 0 0",width:"100%",maxWidth:520,paddingBottom:44}}>
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.72)",zIndex:1000,display:"flex",alignItems:"flex-end",justifyContent:"center",backdropFilter:"blur(6px)"}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:"#0f0f0f",border:"1px solid #1e1e1e",borderRadius:"24px 24px 0 0",width:"100%",maxWidth:520,paddingBottom:44,animation:"ssUp .28s cubic-bezier(.34,1.4,.64,1) both"}}>
+        <style>{`@keyframes ssUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}`}</style>
         <div style={{display:"flex",justifyContent:"center",padding:"14px 0 8px"}}>
-          <div style={{width:40,height:4,borderRadius:2,background:"#0a0a0a",opacity:.2}}/>
+          <div style={{width:40,height:4,borderRadius:2,background:"#2a2a2a"}}/>
         </div>
-        <div style={{padding:"8px 20px 14px",borderBottom:"1.5px solid #eae8dd",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <div style={{padding:"8px 20px 14px",borderBottom:"1px solid #1e1e1e",display:"flex",alignItems:"center",justifyContent:"space-between"}}>
           <div>
-            <div style={{fontWeight:900,fontSize:15,color:"#0a0a0a",textTransform:"uppercase",letterSpacing:".02em"}}>Share</div>
-            <div style={{fontSize:11,color:"#6b6b60",marginTop:2,maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{url}</div>
+            <div style={{fontWeight:800,fontSize:15,color:"#fff"}}>Share</div>
+            <div style={{fontSize:11,color:"#444",marginTop:2,maxWidth:260,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{url}</div>
           </div>
-          <motion.button whileTap={{ scale: 0.88 }} onClick={onClose} style={{width:34,height:34,borderRadius:"50%",background:"#0a0a0a",border:"none",fontSize:17,color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",outline:"none",WebkitTapHighlightColor:"transparent"}}>×</motion.button>
+          <button onClick={onClose} style={{width:34,height:34,borderRadius:"50%",background:"#1a1a1a",border:"1px solid #2a2a2a",fontSize:17,color:"#555",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",outline:"none",WebkitTapHighlightColor:"transparent"}}>×</button>
         </div>
         <div style={{padding:"14px 10px 0",display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
-          {opts.map((o,i)=>(
-            <motion.button
-              key={o.l} onClick={o.fn}
-              initial="hidden" animate="visible" custom={i} variants={popSpring}
-              whileHover={{ y: -3, backgroundColor: "#f0f0e8" }}
-              whileTap={{ scale: 0.93 }}
-              style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,width:72,padding:"10px 4px",border:"none",background:"transparent",cursor:"pointer",borderRadius:14,outline:"none",WebkitTapHighlightColor:"transparent"}}>
-              <div style={{width:52,height:52,borderRadius:14,background:o.bg,color:o.fg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,border:o.l==="Copy Link"?"none":"1.5px solid rgba(10,10,10,.08)",position:"relative"}}>
-                {o.l==="Copy Link"&&copied?<i className="fas fa-check" style={{color:"#d7ff3f"}}/>:<i className={o.ic}/>}
-                {o.l==="Copy Link"&&<AnimatePresence>{copied&&<SparkleBurst/>}</AnimatePresence>}
+          {opts.map(o=>(
+            <button key={o.l} onClick={o.fn} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,width:72,padding:"10px 4px",border:"none",background:"transparent",cursor:"pointer",borderRadius:14,outline:"none",WebkitTapHighlightColor:"transparent",transition:"background .12s"}}
+              onMouseEnter={e=>e.currentTarget.style.background="#161616"}
+              onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+              <div style={{width:52,height:52,borderRadius:14,background:o.bg,color:o.fg,display:"flex",alignItems:"center",justifyContent:"center",fontSize:22}}>
+                {o.l==="Copy Link"&&copied?<i className="fas fa-check" style={{color:"#1DB954"}}/>:<i className={o.ic}/>}
               </div>
-              <span style={{fontSize:10.5,fontWeight:700,color:"#0a0a0a",textAlign:"center",lineHeight:1.2}}>{o.l==="Copy Link"&&copied?"Copied!":o.l}</span>
-            </motion.button>
+              <span style={{fontSize:10.5,fontWeight:600,color:"#555",textAlign:"center",lineHeight:1.2}}>{o.l==="Copy Link"&&copied?"Copied!":o.l}</span>
+            </button>
           ))}
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 }
 
 // ─── Profile page ─────────────────────────────────────────────────────────────
-export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsContent, isIndexable }) {
+export default function ProfilePage({ user, pageUrl, avatarUrl }) {
   const [shareOpen,    setShareOpen]    = useState(false);
   const [spOpen,       setSpOpen]       = useState(false);
   const [loading,      setLoading]      = useState(true);
   const [showBirthday, setShowBirthday] = useState(false);
-  const [duo,          setDuo]          = useState(null);
-  const [contentRevealed, setContentRevealed] = useState(false);
-  const [viewCount, setViewCount] = useState(null);
-  const [stickyVisible, setStickyVisible] = useState(false);
-  const contentRef = useRef(null);
-  const heroRef    = useRef(null);
 
-  // ── /api/track "view" call now also feeds a live, animated view counter.
-  // If the endpoint doesn't return a count yet, the badge just stays hidden —
-  // nothing else on the page depends on it. ──
   useEffect(()=>{
-    if (!user?.username) return;
-    fetch("/api/track", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: user.username, event: "view" }),
-    })
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        const n = d?.views ?? d?.count ?? d?.viewCount ?? null;
-        if (typeof n === "number") setViewCount(n);
-      })
-      .catch(() => {});
+    if (user?.username) track(user.username, "view");
   },[]);
 
-  // ── Scroll-linked hero parallax — the photo drifts and fades slightly
-  // faster than scroll speed instead of just being a static image, using
-  // Motion's useScroll/useTransform against the hero container. ──
-  const { scrollYProgress: heroProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
-  const heroParallaxY     = useTransform(heroProgress, [0, 1], [0, 90]);
-  const heroParallaxScale = useTransform(heroProgress, [0, 1], [1, 1.08]);
-  const heroParallaxFade  = useTransform(heroProgress, [0, 1], [1, 0.35]);
-
-  // ── Toggle the sticky mini-header once the hero is mostly scrolled past,
-  // using Motion's useMotionValueEvent to read the value without extra
-  // re-renders from a raw scroll listener. ──
-  useMotionValueEvent(heroProgress, "change", (latest) => {
-    setStickyVisible(latest > 0.82);
-  });
-
-  // ── Page-wide scroll progress, driving the thin progress bar fixed at
-  // the very top of the viewport. ──
-  const { scrollYProgress: pageProgress } = useScroll();
-
-  // ── Reveal the below-the-fold content (bio, socials, links, spotify) only
-  // once it's actually scrolled into view, instead of animating it in on
-  // page load while it's still off-screen and invisible. ──
-  useEffect(() => {
-    if (!contentRef.current || contentRevealed) return;
-    const el = contentRef.current;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setContentRevealed(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.08 }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [contentRef, contentRevealed]);
-
-  // ── Dynamic Duo: fetch public duo status for this profile ──
-  useEffect(() => {
-    if (!user?.username) return;
-    fetch(`/api/duo?username=${user.username}`)
-      .then(r => r.json())
-      .then(d => setDuo(d.duo))
-      .catch(() => {});
-  }, [user?.username]);
-
-  /* ── Fixed light theme — TeenStore-inspired: cream bg, black text, muted lime accent ── */
-  const theme = { accent:"#d7ff3f", glow:"rgba(215,255,63,.10)", hero:"#fafaf7", badge:"#0a0a0a" };
+  /* ── Fixed theme — same for all roles ── */
+  const theme = { accent:"#fff", glow:"rgba(255,255,255,.10)", hero:"#0d0d0d", badge:"rgba(255,255,255,.88)" };
 
   useEffect(()=>{
     if (!user) { setLoading(false); return; }
@@ -541,22 +283,17 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
   const badge     = user?.interests?.role;
   const badgeIcon = badge && BADGE_ICONS[badge];
   const badgeLabel= badge ? badge.replace(/_/g," ").replace(/\b\w/g,l=>l.toUpperCase()) : null;
-  const origin    = siteUrl || (pageUrl ? pageUrl.split("/").slice(0,3).join("/") : "https://linkitin.site");
-  const websiteId = `${origin}/#website`;
-  const orgId     = `${origin}/#organization`;
 
-  // Natural, non-invented description built only from real profile fields.
-  const richDescFull = user
+  const richDesc = user
     ? [
-        badgeLabel ? `${user.name} — ${badgeLabel}.` : null,
-        bio ? bio : null,
-        !bio ? `Explore ${user.name}'s links, social profiles and online presence on Linkitin.` : (socials.length ? `Find ${user.name} on ${socials.slice(0,3).map(([k])=>PLAT[k].n).join(", ")}.` : null),
-      ].filter(Boolean).join(" ")
+        badgeLabel ? `${user.name} — ${badgeLabel}` : user.name,
+        bio ? bio.slice(0, 120) : null,
+        socials.length ? `Find ${user.name} on ${socials.slice(0,3).map(([k])=>PLAT[k].n).join(", ")}` : null,
+        `Linkitin profile`,
+      ].filter(Boolean).join(". ")
     : "Profile not found on Linkitin";
 
-  const richDesc = user ? truncate(richDescFull, 155) : richDescFull;
-
-  const ptitle    = user ? truncate(`${user.name} — Links, Socials & Profile | Linkitin`, 60) : "Profile Not Found | Linkitin";
+  const ptitle    = user ? `${user.name} (@${user.username}) | Linkitin` : "Not Found | Linkitin";
   const keywords  = user
     ? [
         user.name, user.username, "linkitin",
@@ -567,35 +304,22 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
     : "linkitin, profile";
 
   const sameAsUrls = socials.map(([k,v]) => PLAT[k].u(v)).filter(u => !u.startsWith("mailto:"));
-
-  // Structured data is only emitted for indexable, real profiles — keeping
-  // noindexed/incomplete pages free of signals that would contradict the
-  // robots directive.
-  const jsonLd = (user && isIndexable) ? [
+  const jsonLd = user ? [
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      "@id": websiteId,
+      "@id": `${pageUrl.split("/").slice(0,3).join("/")}/#website`,
       "name": "Linkitin",
-      "url": origin,
+      "url": pageUrl.split("/").slice(0,3).join("/"),
       "description": "Create your free link-in-bio profile on Linkitin",
-      "publisher": { "@id": orgId },
       "potentialAction": {
         "@type": "SearchAction",
         "target": {
           "@type": "EntryPoint",
-          "urlTemplate": `${origin}/{search_term_string}`
+          "urlTemplate": `${pageUrl.split("/").slice(0,3).join("/")}/{search_term_string}`
         },
         "query-input": "required name=search_term_string"
       }
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      "@id": orgId,
-      "name": "Linkitin",
-      "url": origin,
-      "logo": `${origin}/icon.png`
     },
     {
       "@context": "https://schema.org",
@@ -605,19 +329,14 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
       "url": pageUrl,
       "description": richDesc,
       "dateModified": new Date().toISOString(),
-      "isPartOf": { "@id": websiteId },
-      "publisher": { "@id": orgId },
-      "breadcrumb": { "@id": `${pageUrl}#breadcrumb` },
+      "breadcrumb": {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Linkitin", "item": pageUrl.split("/").slice(0,3).join("/") },
+          { "@type": "ListItem", "position": 2, "name": user.name, "item": pageUrl }
+        ]
+      },
       "mainEntity": { "@id": `${pageUrl}#person` }
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      "@id": `${pageUrl}#breadcrumb`,
-      "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Linkitin", "item": origin },
-        { "@type": "ListItem", "position": 2, "name": user.name, "item": pageUrl }
-      ]
     },
     {
       "@context": "https://schema.org",
@@ -638,7 +357,6 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
       ...(sameAsUrls.length ? { "sameAs": sameAsUrls } : {}),
       ...(interests.length ? { "knowsAbout": interests } : {}),
       "mainEntityOfPage": { "@id": `${pageUrl}#profilepage` },
-      "subjectOf": { "@id": websiteId },
     }
   ] : null;
 
@@ -646,27 +364,27 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
     return (
       <>
         <Head>
-          <title>Profile Not Found | Linkitin</title>
+          <title>Not Found | Linkitin</title>
           <link rel="icon" href="/icon.png" type="image/png" />
           <meta name="robots" content="noindex, nofollow"/>
           <meta name="viewport" content="width=device-width,initial-scale=1"/>
           <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
           <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
-          <style>{`*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Sora',sans-serif;background:#fafaf7;color:#0a0a0a;min-height:100vh;display:flex;align-items:center;justify-content:center;}`}</style>
+          <style>{`*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Sora',sans-serif;background:#0d0d0d;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;}`}</style>
         </Head>
-        <main style={{textAlign:"center",padding:32}}>
-          <div style={{width:80,height:80,borderRadius:"50%",background:"#0a0a0a",border:"none",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px",fontSize:32,color:"#d7ff3f"}}>
+        <div style={{textAlign:"center",padding:32}}>
+          <div style={{width:80,height:80,borderRadius:"50%",background:"#111",border:"1px solid #222",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 20px",fontSize:32,color:"#333"}}>
             <i className="fas fa-user-slash"/>
           </div>
-          <h1 style={{fontSize:22,fontWeight:900,marginBottom:8,color:"#0a0a0a",textTransform:"uppercase"}}>Profile Not Found</h1>
-          <p style={{color:"#6b6b60",marginBottom:28}}>This username doesn't exist yet.</p>
-          <a href="/create" style={{background:"#0a0a0a",color:"#d7ff3f",padding:"14px 30px",borderRadius:14,fontWeight:800,fontSize:14,display:"inline-flex",alignItems:"center",gap:8,outline:"none",WebkitTapHighlightColor:"transparent",textTransform:"uppercase",letterSpacing:".03em"}}>
+          <h1 style={{fontSize:22,fontWeight:800,marginBottom:8}}>Profile Not Found</h1>
+          <p style={{color:"#444",marginBottom:28}}>This username doesn't exist yet.</p>
+          <a href="/create" style={{background:"#fff",color:"#000",padding:"12px 28px",borderRadius:999,fontWeight:800,fontSize:14,display:"inline-flex",alignItems:"center",gap:8,outline:"none",WebkitTapHighlightColor:"transparent"}}>
             <i className="fas fa-plus"/> Create Your Profile
           </a>
-          <div style={{marginTop:40,fontSize:12,color:"#b0b0a0",fontWeight:600}}>
-            Developed by <strong style={{color:"#6b6b60"}}>Samartha Gs</strong>
+          <div style={{marginTop:40,fontSize:12,color:"#2a2a2a",fontWeight:500}}>
+            Developed by <strong style={{color:"#444"}}>Samartha Gs</strong>
           </div>
-        </main>
+        </div>
       </>
     );
   }
@@ -677,11 +395,6 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
     "--theme-hero":   theme.hero,
   };
 
-  // animation classes only attach once the loading splash has cleared,
-  // so the reveal plays as a real staggered entrance instead of everything
-  // already being in its final state when the splash fades out.
-  const reveal = (cls) => (!loading ? ` ${cls}` : "");
-
   return (
     <>
       <Head>
@@ -690,13 +403,13 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
         <meta name="description"    content={richDesc}/>
         <meta name="keywords"       content={keywords}/>
         <meta name="author"         content={user.name}/>
-        <meta name="robots"         content={robotsContent}/>
-        <meta name="googlebot"      content={robotsContent}/>
+        <meta name="robots"         content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"/>
+        <meta name="googlebot"      content="index, follow, max-image-preview:large, max-snippet:-1"/>
         <link rel="canonical"       href={pageUrl}/>
 
         {/* ── Viewport / Theme / PWA hints ── */}
         <meta name="viewport"           content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-        <meta name="theme-color"        content="#fafaf7"/>
+        <meta name="theme-color"        content="#080808"/>
         <style>{`body{--theme-accent:${theme.accent};--theme-glow:${theme.glow};}`}</style>
         <meta name="mobile-web-app-capable" content="yes"/>
         <meta name="apple-mobile-web-app-capable" content="yes"/>
@@ -712,8 +425,8 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
         <meta property="og:url"               content={pageUrl}/>
         <meta property="og:site_name"         content="Linkitin"/>
         <meta property="og:locale"            content="en_US"/>
-        <meta property="og:image"             content={avatarUrl || `${origin}/og-image.png`}/>
-        <meta property="og:image:secure_url"  content={avatarUrl || `${origin}/og-image.png`}/>
+        <meta property="og:image"             content={avatarUrl}/>
+        <meta property="og:image:secure_url"  content={avatarUrl}/>
         <meta property="og:image:width"       content="400"/>
         <meta property="og:image:height"      content="400"/>
         <meta property="og:image:type"        content="image/jpeg"/>
@@ -725,7 +438,7 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
         <meta name="twitter:site"        content="@linkitin"/>
         <meta name="twitter:title"       content={ptitle}/>
         <meta name="twitter:description" content={richDesc}/>
-        <meta name="twitter:image"       content={avatarUrl || `${origin}/og-image.png`}/>
+        <meta name="twitter:image"       content={avatarUrl}/>
         <meta name="twitter:image:alt"   content={`${user.name}'s profile photo`}/>
         {user.socialProfiles?.twitter &&
           <meta name="twitter:creator" content={`@${user.socialProfiles.twitter.replace("@","")}`}/>}
@@ -733,12 +446,12 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
         {/* ── Article / Author signal ── */}
         <meta property="article:author" content={pageUrl}/>
 
-        {/* ── JSON-LD Structured Data (safely escaped, only when indexable) ── */}
+        {/* ── JSON-LD Structured Data ── */}
         {jsonLd && jsonLd.map((schema, i) => (
           <script
             key={i}
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }}
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
           />
         ))}
 
@@ -751,206 +464,165 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
 
         {/* ── Fonts & Icons ── */}
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
-        <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+        <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
 
         <style>{`
           *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
           html,body{min-height:100%;-webkit-font-smoothing:antialiased;}
           *{-webkit-tap-highlight-color:transparent;}
           a,button{outline:none;text-decoration:none;color:inherit;}
-          body{background:#fafaf7;color:#0a0a0a;font-family:'Sora',sans-serif;min-height:100vh;overflow-x:hidden;}
+          body{background:#0d0d0d;color:#fff;font-family:'Sora',sans-serif;min-height:100vh;overflow-x:hidden;}
 
-          /* ── Visually-hidden but crawlable — used for the breadcrumb nav so
-             assistive tech and search engines get real internal links
-             without changing the visual design. ── */
-          .sr-only{
-            position:absolute;width:1px;height:1px;padding:0;margin:-1px;
-            overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;
-          }
-
-          /* ── TeenStore-inspired light theme: cream bg, black text, muted lime accent ── */
-          /* ── Scroll progress bar — thin lime line pinned to the very top ── */
-          .scroll-progress{
-            position:fixed;top:0;left:0;right:0;height:3px;
-            background:#0a0a0a;
-            transform-origin:0% 50%;
-            zIndex:120;
-          }
-
-          /* ── Sticky mini-header — appears once the hero has scrolled past ── */
-          .sticky-head{
-            position:fixed;top:0;left:0;right:0;z-index:90;
-            display:flex;align-items:center;gap:11px;
-            padding:10px 16px;
-            background:rgba(250,250,247,.82);
-            -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
-            border-bottom:1.5px solid rgba(10,10,10,.08);
-          }
-          .sticky-head-av{
-            width:34px;height:34px;border-radius:50%;object-fit:cover;
-            border:1.5px solid rgba(10,10,10,.12);flex-shrink:0;
-          }
-          .sticky-head-name{
-            font-size:14px;font-weight:800;color:#0a0a0a;
-            overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;
-          }
-          .sticky-head-share{
-            width:32px;height:32px;border-radius:50%;background:#0a0a0a;
-            color:var(--theme-accent,#d7ff3f);border:none;display:flex;
-            align-items:center;justify-content:center;font-size:13px;flex-shrink:0;
-          }
-
-          .themed-bg{background:var(--theme-hero,#fafaf7);min-height:100vh;}
-          .foot-cta:hover{color:#0a0a0a!important;}
+          /* ── Dynamic theme glow on body ── */
+          .themed-bg{background:var(--theme-hero,#0d0d0d);min-height:100vh;}
+          .soc-btn:hover{box-shadow:0 8px 20px var(--theme-glow,rgba(255,255,255,.12))!important;}
+          .lbtn:hover{border-color:var(--theme-accent,#2e2e2e)!important;box-shadow:0 4px 16px var(--theme-glow,rgba(0,0,0,.45))!important;}
+          .foot-cta:hover{color:var(--theme-accent,#555)!important;}
 
           @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
-          @keyframes slideUp{from{opacity:0;transform:translateY(34px);}to{opacity:1;transform:translateY(0);}}
-          @keyframes popIn{from{opacity:0;transform:scale(.85);}to{opacity:1;transform:scale(1);}}
+          @keyframes slideUp{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+          @keyframes breathe{0%,100%{opacity:.9;}50%{opacity:.4;}}
           @keyframes shimmer{0%{background-position:-200% center;}100%{background-position:200% center;}}
-          @keyframes agePop{from{opacity:0;transform:translateY(-3px) scale(.92);}to{opacity:1;transform:translateY(0) scale(1);}}
-          @keyframes heroZoom{from{transform:scale(1.08);}to{transform:scale(1);}}
-          .hero-screen{display:flex;flex-direction:column;align-items:stretch;padding-bottom:22px;}
-          @keyframes blurReveal{from{opacity:0;filter:blur(10px);transform:translateY(14px);}to{opacity:1;filter:blur(0);transform:translateY(0);}}
-          .agePop{animation:agePop .28s cubic-bezier(.34,1.56,.64,1) both;}
-          .blur-in{animation:blurReveal .7s cubic-bezier(.16,1,.3,1) both;}
 
-          .s1{animation:slideUp .58s .04s cubic-bezier(.16,1,.3,1) both;}
-          .s2{animation:slideUp .58s .16s cubic-bezier(.16,1,.3,1) both;}
-          .s3{animation:slideUp .58s .28s cubic-bezier(.16,1,.3,1) both;}
-          .s4{animation:slideUp .58s .40s cubic-bezier(.16,1,.3,1) both;}
-          .s5{animation:slideUp .58s .52s cubic-bezier(.16,1,.3,1) both;}
-          .s6{animation:slideUp .58s .64s cubic-bezier(.16,1,.3,1) both;}
-          .s7{animation:slideUp .58s .76s cubic-bezier(.16,1,.3,1) both;}
-          .s-fab{animation:popIn .5s .3s cubic-bezier(.34,1.56,.64,1) both;}
+          .s1{animation:slideUp .6s .04s cubic-bezier(.16,1,.3,1) both;}
+          .s2{animation:slideUp .6s .12s cubic-bezier(.16,1,.3,1) both;}
+          .s3{animation:slideUp .6s .20s cubic-bezier(.16,1,.3,1) both;}
+          .s4{animation:slideUp .6s .28s cubic-bezier(.16,1,.3,1) both;}
+          .s5{animation:slideUp .6s .36s cubic-bezier(.16,1,.3,1) both;}
+          .s6{animation:slideUp .6s .44s cubic-bezier(.16,1,.3,1) both;}
+          .s7{animation:slideUp .6s .52s cubic-bezier(.16,1,.3,1) both;}
 
-          .hero{position:relative;width:100%;height:52vh;min-height:280px;max-height:440px;overflow:hidden;animation:fadeIn .8s ease both;background:#fafaf7;}
-          .hero::before{
-            content:"";position:absolute;top:-20%;right:-15%;width:60%;height:70%;
-            background:radial-gradient(circle,var(--theme-glow,rgba(207,233,95,.22)) 0%,rgba(207,233,95,0) 70%);
-            pointer-events:none;z-index:0;
-          }
-          .hero-img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;position:relative;z-index:1;border-radius:0 0 32px 32px;filter:brightness(.82);}
+          .hero{position:relative;width:100%;height:58vh;min-height:300px;max-height:500px;overflow:hidden;animation:fadeIn .7s ease both;}
+          .hero-img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;}
           .hero-fade{
-            position:absolute;inset:0;pointer-events:none;z-index:1;
+            position:absolute;inset:0;pointer-events:none;
             background:linear-gradient(
               to bottom,
-              rgba(250,250,247,0) 0%,
-              rgba(250,250,247,.04) 45%,
-              rgba(250,250,247,.22) 65%,
-              rgba(250,250,247,.62) 82%,
-              rgba(250,250,247,.94) 94%,
-              rgba(250,250,247,1) 100%
+              rgba(13,13,13,0) 0%,
+              rgba(13,13,13,0) 10%,
+              rgba(13,13,13,.05) 30%,
+              rgba(13,13,13,.45) 55%,
+              rgba(13,13,13,.82) 72%,
+              rgba(13,13,13,.97) 88%,
+              rgba(13,13,13,1) 100%
             );
           }
 
-          .hero-ph{width:100%;height:52vh;min-height:300px;max-height:460px;background:#fafaf7;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
-          .hero-ph::before{
-            content:"";position:absolute;top:-20%;right:-15%;width:60%;height:70%;
-            background:radial-gradient(circle,var(--theme-glow,rgba(207,233,95,.22)) 0%,rgba(207,233,95,0) 70%);
-            pointer-events:none;
-          }
-          .av-ph{width:110px;height:110px;border-radius:50%;background:#0a0a0a;border:3px solid #0a0a0a;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:900;color:#d7ff3f;position:relative;z-index:1;}
+          .hero-ph{width:100%;height:58vh;min-height:320px;max-height:520px;background:#080808;display:flex;align-items:center;justify-content:center;}
+          .av-ph{width:100px;height:100px;border-radius:50%;background:#1a1a1a;border:2px solid #2a2a2a;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:800;color:#fff;}
 
-          .id-block{text-align:center;padding:0 20px 0;position:relative;z-index:2;margin-top:30px;}
-          .pname{font-size:clamp(30px,8.5vw,50px);font-family:'Archivo Black','Sora',sans-serif;font-weight:400;color:#0a0a0a;letter-spacing:-.01em;line-height:1.02;margin-bottom:10px;text-transform:uppercase;}
+          .id-block{text-align:center;padding:0 20px 0;position:relative;z-index:2;margin-top:-90px;}
+          .pname{font-size:clamp(32px,9vw,52px);font-family:'Sora',sans-serif;font-weight:700;color:#fff;letter-spacing:-.02em;line-height:1.05;margin-bottom:10px;text-shadow:0 2px 20px rgba(0,0,0,.6);}
           .badge-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
 
-          /* ── Age pill — outlined, clickable, toggles age ↔ birthday ── */
+          /* ── Age pill — clickable, toggles age ↔ birthday ── */
           .age-pill{
             display:inline-flex;align-items:center;gap:5px;
-            background:#fff;
-            border:1.5px solid rgba(10,10,10,.16);
-            border-radius:999px;padding:6px 13px;
-            font-size:12px;font-weight:700;
-            color:#0a0a0a;
+            background:rgba(255,255,255,.05);
+            border:1px solid rgba(255,255,255,.09);
+            border-radius:999px;padding:4px 12px;
+            font-size:12px;font-weight:600;
+            color:rgba(255,255,255,.42);
             cursor:pointer;
-            box-shadow:0 1px 2px rgba(10,10,10,.03);
-            transition:background .25s cubic-bezier(.16,1,.3,1),transform .22s cubic-bezier(.34,1.56,.64,1),border-color .2s;
+            transition:background .15s,border-color .15s,color .15s,transform .1s;
             user-select:none;
           }
-          .age-pill:hover{background:#f3f3ea;border-color:rgba(10,10,10,.3);}
+          .age-pill:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.18);color:rgba(255,255,255,.65);}
           .age-pill:active{transform:scale(.94);}
-          .age-pill i{font-size:9px;opacity:.7;}
+          .age-pill i{font-size:9px;opacity:.65;transition:opacity .15s;}
+          .age-pill:hover i{opacity:1;}
 
-          /* ── Badge pill — solid black + muted lime, matches Duo badge ── */
+          /* ── Badge pill — theme-aware accent color ── */
+          @keyframes badgePulse{
+            0%,100%{box-shadow:0 0 0 0 rgba(0,0,0,0);}
+            50%{box-shadow:0 0 10px 2px var(--theme-glow,rgba(255,255,255,.12));}
+          }
+          @keyframes badgeSweep{
+            0%{left:-70%;}
+            100%{left:130%;}
+          }
           .badge-pill{
             display:inline-flex;align-items:center;gap:6px;
-            background:#0a0a0a;
-            border:none;
-            border-radius:999px;
-            padding:6px 14px 6px 11px;
-            font-size:12px;font-weight:800;
-            color:var(--theme-accent,#d7ff3f);
+            position:relative;overflow:hidden;
+            background:rgba(255,255,255,.06);
+            border:1px solid rgba(255,255,255,.12);
+            border-radius:8px;
+            padding:5px 13px 5px 10px;
+            font-size:12px;font-weight:700;
+            color:var(--theme-accent, rgba(255,220,90,.9));
             letter-spacing:.04em;
             text-transform:uppercase;
             cursor:default;
+            animation:badgePulse 3.5s ease-in-out infinite;
+            transition:transform .15s cubic-bezier(.34,1.56,.64,1),filter .15s;
             -webkit-tap-highlight-color:transparent;
           }
-          .badge-pill i{ font-size:10px; color:var(--theme-accent,#d7ff3f); }
-
-          /* ── Badge row items pop in one after another, staggered by inline delay ── */
-          @keyframes badgePop{from{opacity:0;transform:translateY(6px) scale(.9);}to{opacity:1;transform:translateY(0) scale(1);}}
-          .bp{animation:badgePop .42s cubic-bezier(.34,1.56,.64,1) both;}
+          .badge-pill::before{
+            content:"";
+            position:absolute;top:0;left:-70%;
+            width:32%;height:100%;
+            background:linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent);
+            animation:badgeSweep 4s ease-in-out infinite;
+            pointer-events:none;
+          }
+          .badge-pill:active{transform:scale(.92);}
+          @media(hover:hover){.badge-pill:hover{transform:scale(1.06);filter:brightness(1.15);}}
+          .badge-pill i{
+            font-size:10px;
+            opacity:.85;
+            color:var(--theme-accent, rgba(255,220,90,.9));
+          }
 
           .content{max-width:520px;margin:0 auto;padding:18px 16px 72px;}
-          .bio-text{font-size:15px;line-height:1.7;color:#2e2e28;text-align:center;margin-bottom:24px;font-weight:400;}
+          .bio-text{font-size:15px;line-height:1.7;color:rgba(255,255,255,.55);text-align:center;margin-bottom:20px;font-weight:400;}
 
           .soc-row{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-bottom:20px;}
-          .soc-btn{
-            width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;
-            font-size:17px;background:#fff;border:1.5px solid #e5e5da;
-            position:relative;
-          }
+          .soc-btn{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:17px;background:#141414;border:1px solid #1e1e1e;transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .18s,border-color .15s;position:relative;box-shadow:0 1px 0 rgba(255,255,255,.04) inset;}
+          .soc-btn::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.07),transparent);pointer-events:none;border-radius:inherit;}
+          .soc-btn:hover{transform:translateY(-3px) scale(1.05);border-color:#2e2e2e;box-shadow:0 8px 20px rgba(0,0,0,.45);}
+          .soc-btn:active{transform:scale(.93);}
 
           .links-container{margin-bottom:20px;}
           .links{display:flex;flex-direction:column;gap:10px;}
-          .lbtn{
-            display:flex;align-items:center;width:100%;padding:13px 15px;
-            background:#fff;border:1.5px solid rgba(10,10,10,.10);border-radius:18px;
-            cursor:pointer;box-shadow:0 1px 3px rgba(10,10,10,.045);
-          }
+          .lbtn{display:flex;align-items:center;width:100%;padding:12px 14px;background:#111;border:1px solid #222;border-radius:16px;cursor:pointer;transition:background .14s,border-color .14s,box-shadow .14s;box-shadow:0 2px 8px rgba(0,0,0,.3);}
+          .lbtn:hover{background:#161616;border-color:#2e2e2e;box-shadow:0 4px 16px rgba(0,0,0,.45);}
+          .lbtn:active{background:rgba(255,255,255,.07);}
           .lbtn-ic-wrap{width:50px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-          .lbtn-ic{width:50px;height:50px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;color:#0a0a0a;background:#f3f3ea;border:1.5px solid #e5e5da;flex-shrink:0;}
-          .lbtn-t{flex:1;font-size:14px;font-weight:700;color:#0a0a0a;padding:0 12px;letter-spacing:-.01em;}
-          .lbtn-a{font-size:10px;color:#0a0a0a;opacity:.35;transition:transform .14s;flex-shrink:0;}
-          .lbtn:hover .lbtn-a{opacity:.7;transform:translateX(2px);}
+          .lbtn-ic{width:50px;height:50px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:24px;color:rgba(255,255,255,.55);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);flex-shrink:0;transition:color .13s;}
+          .lbtn:hover .lbtn-ic{color:rgba(255,255,255,.85);}
+          .lbtn-t{flex:1;font-size:14px;font-weight:600;color:rgba(255,255,255,.82);padding:0 12px;letter-spacing:-.01em;}
+          .lbtn-a{font-size:10px;color:rgba(255,255,255,.2);transition:color .13s,transform .14s;flex-shrink:0;}
+          .lbtn:hover .lbtn-a{color:rgba(255,255,255,.45);transform:translateX(2px);}
 
           .sp-block{margin-bottom:20px;}
-          .sp-card{background:#fff;border:1.5px solid rgba(10,10,10,.10);border-radius:20px;overflow:hidden;cursor:pointer;box-shadow:0 1px 3px rgba(10,10,10,.045);transition:box-shadow .32s cubic-bezier(.16,1,.3,1),transform .32s cubic-bezier(.16,1,.3,1);}
-          .sp-card:hover{box-shadow:0 12px 28px rgba(10,10,10,.10);transform:translateY(-2px);}
+          .sp-card{background:#111;border:1px solid rgba(255,255,255,.08);border-radius:18px;overflow:hidden;cursor:pointer;transition:border-color .15s,box-shadow .15s;}
+          .sp-card:hover{border-color:rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.4);}
           .sp-trig{display:flex;align-items:center;gap:13px;padding:14px 16px;position:relative;}
-          .sp-trig.open{border-bottom:1.5px solid #e5e5da;}
-          .sp-art{width:50px;height:50px;border-radius:10px;background:#0a0a0a;border:none;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--theme-accent,#d7ff3f);flex-shrink:0;}
+          .sp-trig.open{border-bottom:1px solid rgba(255,255,255,.06);}
+          .sp-art{width:50px;height:50px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:24px;color:rgba(255,255,255,.7);flex-shrink:0;}
           .sp-meta{flex:1;min-width:0;}
-          .sp-eye{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#8a8a7c;margin-bottom:4px;display:flex;align-items:center;gap:5px;}
+          .sp-eye{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.35);margin-bottom:4px;display:flex;align-items:center;gap:5px;}
           .sp-dot{display:none;}
-          .sp-title{font-size:14px;font-weight:700;color:#0a0a0a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3;}
-          .sp-artist{font-size:11.5px;color:#5c5c50;margin-top:2px;}
+          .sp-title{font-size:14px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3;}
+          .sp-artist{font-size:11.5px;color:rgba(255,255,255,.3);margin-top:2px;}
           .sp-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
-          .sp-play-btn{width:34px;height:34px;border-radius:50%;background:#0a0a0a;border:none;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--theme-accent,#d7ff3f);transition:transform .15s;flex-shrink:0;}
-          .sp-card:hover .sp-play-btn{transform:scale(1.08);}
-          .sp-embed{overflow:hidden;background:#fff;padding:10px 10px 0;}
+          .sp-play-btn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:12px;color:rgba(255,255,255,.8);transition:transform .15s,background .13s;flex-shrink:0;}
+          .sp-card:hover .sp-play-btn{transform:scale(1.08);background:rgba(255,255,255,.2);}
+          .sp-embed{overflow:hidden;background:#111;padding:10px 10px 0;}
 
           .foot{text-align:center;padding:8px 0 4px;}
-          .foot-cta{font-size:12px;color:#8a8a7c;font-weight:700;letter-spacing:.02em;}
-          .foot-attrib{font-size:10.5px;color:#b0b0a0;font-weight:600;margin-top:6px;}
-          .foot-attrib a{color:#8a8a7c;text-decoration:underline;text-underline-offset:2px;}
+          .foot-cta{font-size:12px;color:#2a2a2a;font-weight:600;letter-spacing:.02em;}
+          .foot-cta:hover{color:#555;}
 
-          /* ── Share FAB — Apple-style: transparent glass, minimal, outlined icon ── */
-          .sfab{
-            position:fixed;top:16px;right:16px;width:44px;height:44px;border-radius:50%;
-            background:rgba(255,255,255,.5);
-            -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-            border:1.5px solid rgba(10,10,10,.12);
-            display:flex;align-items:center;justify-content:center;
-            font-size:16px;color:#0a0a0a;cursor:pointer;z-index:80;
-            box-shadow:0 2px 10px rgba(10,10,10,.06);
-          }
+          .sfab{position:fixed;top:16px;right:16px;width:46px;height:46px;border-radius:13px;background:#111;border:1px solid #1e1e1e;display:flex;align-items:center;justify-content:center;font-size:17px;color:rgba(255,255,255,.6);cursor:pointer;z-index:80;transition:transform .18s cubic-bezier(.34,1.56,.64,1),background .13s,border-color .13s,box-shadow .13s;}
+          .sfab::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.06),transparent);pointer-events:none;}
+          .sfab:hover{transform:translateY(-3px) scale(1.07);background:#181818;border-color:#2c2c2c;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.5);}
+          .sfab:active{transform:scale(.93);}
 
           @media(max-width:420px){
-            .hero{height:48vh;}
-            .id-block{margin-top:22px;}
-            .pname{font-size:26px;}
+            .hero{height:56vh;}
+            .id-block{margin-top:-75px;}
+            .pname{font-size:28px;}
             .content{padding:10px 14px 56px;}
             .lbtn{min-height:54px;border-radius:14px;}
             .lbtn-t{font-size:14px;}
@@ -958,314 +630,173 @@ export default function ProfilePage({ user, pageUrl, avatarUrl, siteUrl, robotsC
             .sp-trig{padding:12px 14px;}
             .badge-row{gap:6px;}
           }
-
-          /* ── Tablet ── */
-          @media(min-width:601px){
-            .content{max-width:580px;padding:22px 24px 84px;}
-            .bio-text{font-size:16px;}
-            .soc-btn{width:50px;height:50px;font-size:18px;}
-            .lbtn{padding:14px 16px;}
-            .lbtn-t{font-size:15px;}
-          }
-
-          /* ── Desktop ── */
-          @media(min-width:900px){
-            .hero{height:58vh;max-height:520px;border-radius:0 0 44px 44px;box-shadow:0 24px 60px rgba(10,10,10,.10);}
-            .content{max-width:640px;padding:26px 24px 96px;}
-            .pname{font-size:clamp(38px,5vw,56px);}
-          }
         `}</style>
       </Head>
 
       {/* ── LOADING SPLASH ── */}
       <LoadingScreen visible={loading} />
 
-      {/* ── Scroll progress bar ── */}
-      <motion.div className="scroll-progress" style={{ scaleX: pageProgress }} />
+      {/* ── Theme background overlay ── */}
+      <div style={{position:"fixed",inset:0,background:theme.hero,zIndex:-1,opacity:.6,pointerEvents:"none"}}/>
 
-      {/* ── Sticky mini-header — avatar, name, quick share once scrolled past hero ── */}
-      <AnimatePresence>
-        {stickyVisible && (
-          <motion.div
-            className="sticky-head"
-            initial={{ y: -60, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -60, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 320, damping: 30 }}
-          >
-            {user.avatar
-              ? <img src={user.avatar} alt="" className="sticky-head-av" />
-              : <div className="sticky-head-av" style={{background:"#0a0a0a",display:"flex",alignItems:"center",justifyContent:"center",color:"#d7ff3f",fontWeight:800,fontSize:13}}>{user.name?.charAt(0)?.toUpperCase()||"?"}</div>}
-            <span className="sticky-head-name">{user.name}</span>
-            <motion.button
-              className="sticky-head-share"
-              whileHover={{ scale: 1.08 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={()=>{ setShareOpen(true); track(user.username,"share"); }}
-              aria-label="Share"
+      {/* ── Share FAB ── */}
+      <button className="sfab" onClick={()=>{
+        setShareOpen(true);
+        track(user.username,"share");
+      }} aria-label="Share">
+        <i className="fas fa-share-nodes"/>
+      </button>
+
+      {/* ── HERO ── */}
+      {user.avatar ? (
+        <div className="hero">
+          <img
+            src={user.avatar}
+            alt={`${user.name}'s profile photo`}
+            className="hero-img"
+            fetchpriority="high"
+          />
+          <div className="hero-fade"/>
+        </div>
+      ) : (
+        <div className="hero-ph">
+          <div className="av-ph">{user.name?.charAt(0)?.toUpperCase()||"?"}</div>
+        </div>
+      )}
+
+      {/* ── Identity ── */}
+      <div className="id-block s1">
+        <h1 className="pname">{user.name}</h1>
+        <div className="badge-row">
+          {/* Age pill — click to toggle between age and birthday */}
+          {userAge && user.dob && (
+            <span
+              className="age-pill"
+              onClick={() => setShowBirthday(v => !v)}
+              title={showBirthday ? "Show age" : "Show birthday"}
             >
-              <i className="fas fa-arrow-up-from-bracket"/>
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── Theme background overlay + subtle dot-grid texture for depth ── */}
-      <div style={{position:"fixed",inset:0,background:theme.hero,zIndex:-1,opacity:.35,pointerEvents:"none"}}/>
-      <div style={{
-        position:"fixed",inset:0,zIndex:-1,pointerEvents:"none",
-        backgroundImage:"radial-gradient(rgba(10,10,10,.035) 1px, transparent 1px)",
-        backgroundSize:"22px 22px",
-      }}/>
-
-      {/* ── Share FAB (Apple-style, magnetic hover + Motion spring press) ── */}
-      <div style={{ position: "fixed", top: 16, right: 16, zIndex: 80 }} className={reveal("s-fab")}>
-        <Magnetic strength={0.3}>
-          <motion.button
-            className="sfab"
-            style={{ position: "static" }}
-            whileHover={{ scale: 1.06, backgroundColor: "rgba(255,255,255,.78)" }}
-            whileTap={{ scale: 0.9 }}
-            onClick={()=>{
-              setShareOpen(true);
-              track(user.username,"share");
-            }} aria-label="Share">
-            <i className="fas fa-arrow-up-from-bracket"/>
-          </motion.button>
-        </Magnetic>
+              <i className={showBirthday ? "fas fa-calendar-heart" : "fas fa-user"}/>
+              {showBirthday
+                ? new Date(user.dob + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+                : `${userAge} y/o`}
+            </span>
+          )}
+          {/* Advanced badge pill */}
+          {badgeLabel && (
+            <span className="badge-pill">
+              {badgeIcon && <i className={badgeIcon}/>}
+              {badgeLabel}
+            </span>
+          )}
+        </div>
       </div>
 
-      <main id="profile-main">
-        {/* ── Crawlable breadcrumb: real HTML links, visually hidden.
-            Backs up the BreadcrumbList structured data with actual markup,
-            and gives every profile page an internal link back to Home. ── */}
-        <nav aria-label="Breadcrumb" className="sr-only">
-          <a href={origin}>Home</a> › <span aria-current="page">{user.name}</span>
-        </nav>
+      {/* ── CONTENT ── */}
+      <div className="content">
 
-        {/* ── HERO SCREEN — photo, name, badges. Fills the first viewport;
-            everything else waits below the fold until scrolled into view. ── */}
-        <header className="hero-screen" ref={heroRef}>
-          {user.avatar ? (
-            <motion.div className="hero" style={{ opacity: heroParallaxFade }}>
-              <motion.img
-                src={user.avatar}
-                alt={`${user.name} profile photo`}
-                className="hero-img"
-                fetchpriority="high"
-                initial={{ scale: 1.12 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
-                style={{ y: heroParallaxY, scale: heroParallaxScale }}
-              />
-              <div className="hero-fade"/>
-            </motion.div>
-          ) : (
-            <div className="hero-ph">
-              <div className="av-ph">{user.name?.charAt(0)?.toUpperCase()||"?"}</div>
-            </div>
-          )}
+        {bio && <p className="bio-text s2" style={{color:`rgba(255,255,255,.55)`}}>{bio}</p>}
+        {/* theme accent underline */}
+        <div style={{width:40,height:2,borderRadius:2,background:theme.accent,margin:"-10px auto 20px",opacity:.6}}/>
 
-          {/* ── Identity ── */}
-          <div className={`id-block${reveal("s1")}`}>
-            <h1 className={`pname${!loading ? " blur-in" : ""}`}>{user.name}</h1>
-            <div className="badge-row">
-              {/* Live view counter — animates up from 0 once /api/track responds */}
-              {viewCount !== null && (
-                <motion.span
-                  initial="hidden" animate={!loading ? "visible" : "hidden"} custom={-1} variants={popSpring}
-                >
-                  <span className="age-pill" style={{ cursor: "default" }} title="Profile views">
-                    <i className="fas fa-eye"/>
-                    <AnimatedCounter
-                      value={viewCount}
-                      formatter={(n) => n >= 1000 ? `${(n/1000).toFixed(1)}k` : String(n)}
-                    />
-                  </span>
-                </motion.span>
-              )}
-              {/* Age pill — click to toggle between age and birthday */}
-              {userAge && user.dob && (
-                <motion.span
-                  initial="hidden" animate={!loading ? "visible" : "hidden"} custom={0} variants={popSpring}
-                >
-                  <span
-                    key={showBirthday ? "bday" : "age"}
-                    className="age-pill agePop"
-                    onClick={() => setShowBirthday(v => !v)}
-                    title={showBirthday ? "Show age" : "Show birthday"}
-                  >
-                    <i className={showBirthday ? "fas fa-calendar-heart" : "fas fa-user"}/>
-                    {showBirthday
-                      ? new Date(user.dob + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                      : `${userAge} y/o`}
-                  </span>
-                </motion.span>
-              )}
-              {/* Advanced badge pill */}
-              {badgeLabel && (
-                <motion.span
-                  initial="hidden" animate={!loading ? "visible" : "hidden"} custom={1} variants={popSpring}
-                >
-                  <span className="badge-pill">
-                    {badgeIcon && <i className={badgeIcon}/>}
-                    {badgeLabel}
-                  </span>
-                </motion.span>
-              )}
-              {/* Itin score — compact, tap for full tier breakdown. Animates itself
-                  in the instant its score arrives, so it's never "late". Works
-                  for any profile: fetches live by user.username, nothing hardcoded. */}
-              <ItinScoreBadge username={user.username} />
-              {/* Dynamic Duo — same compact-pill + modal pattern as Itin Score */}
-              {duo && (
-                <DuoBadge duo={{...duo, me: {username: user.username, name: user.name, avatar: user.avatar}}} />
-              )}
-            </div>
-
-            {/* About-me text lives on the first screen too, so it isn't just
-                badges over a big empty gap */}
-            {bio && <p className={`bio-text${!loading ? " blur-in" : ""}`} style={{animationDelay:".1s", marginBottom:0}}>{bio}</p>}
+        {socials.length > 0 && (
+          <div className="soc-row s3">
+            {socials.map(([pl,val])=>{
+              const m=PLAT[pl];
+              return(
+                <a key={pl} href={m.u(val)} target="_blank" rel="noopener noreferrer"
+                  className="soc-btn" title={m.n} aria-label={m.n} style={{color:m.c}}>
+                  <i className={m.i}/>
+                </a>
+              );
+            })}
           </div>
-        </header>
+        )}
 
-        {/* ── CONTENT ── */}
-        <div className="content" ref={contentRef}>
-          <article>
-            {socials.length > 0 && (
-              <section className="soc-row" aria-label={`${user.name}'s social profiles`}>
-                {socials.map(([pl,val],idx)=>{
-                  const m=PLAT[pl];
-                  return(
-                    <motion.a
-                      key={pl} href={m.u(val)} target="_blank" rel="me noopener noreferrer"
-                      className="soc-btn" title={m.n} aria-label={`${user.name} on ${m.n}`}
-                      style={{color:m.c}}
-                      initial="hidden" animate={contentRevealed ? "visible" : "hidden"} custom={idx} variants={popSpring}
-                      whileHover={{ y: -3, scale: 1.08, boxShadow: "0 6px 16px rgba(10,10,10,.08)", borderColor: "#0a0a0a" }}
-                      whileTap={{ scale: 0.93 }}
-                      onClick={()=>track(user.username, `social_${pl}`)}>
-                      <i className={m.i}/>
-                    </motion.a>
-                  );
-                })}
-              </section>
-            )}
-
-            {(user.links||[]).length > 0 && (
-              <section className="links-container" aria-label={`${user.name}'s links`}>
-                <div className="links">
-                  {user.links.map((lnk,i)=>(
-                    <TiltLink
-                      key={lnk.id||i}
-                      href={lnk.url}
-                      ariaLabel={lnk.title}
-                      index={{ animate: contentRevealed ? "visible" : "hidden", i }}
-                      onClick={()=>track(user.username,"link_click")}
-                    >
-                      <div className="lbtn-ic-wrap">
-                        <div className="lbtn-ic">
-                          {(lnk.icon?.startsWith("https://") || lnk.icon?.startsWith("data:"))
-                            ? <img src={lnk.icon} style={{width:"100%",height:"100%",objectFit:"cover",display:"block",borderRadius:"10px"}} alt="" loading="lazy"/>
-                            : lnk.icon?.startsWith("fas ") || lnk.icon?.startsWith("fab ")
-                              ? <i className={lnk.icon}/>
-                              : <span style={{fontSize:17}}>{lnk.icon||"🔗"}</span>}
-                        </div>
-                      </div>
-                      <div className="lbtn-t">{lnk.title}</div>
-                      <div className="lbtn-a"><i className="fas fa-arrow-up-right-from-square"/></div>
-                    </TiltLink>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {user.favSongTrackId && (
-              <motion.div
-                className="sp-block"
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.3 }}
-                transition={{ type: "spring", stiffness: 260, damping: 24 }}
-              >
-                <motion.div
-                  className="sp-card"
-                  whileHover={{ y: -2, boxShadow: "0 12px 28px rgba(10,10,10,.10)" }}
-                >
-                  <div className={`sp-trig${spOpen?" open":""}`}
-                    onClick={()=>{setSpOpen(v=>!v);if(!spOpen)track(user.username,"spotify_play");}}>
-                    <div className="sp-art"><i className="fas fa-music"/></div>
-                    <div className="sp-meta">
-                      <div className="sp-eye"><span className="sp-dot"/>Favourite one</div>
-                      <div className="sp-title">{user.favSong||"My Favourite Song"}</div>
-                      {user.favArtist&&<div className="sp-artist">{user.favArtist}</div>}
-                    </div>
-                    <div className="sp-right">
-                      <div className="sp-play-btn">
-                        <i className={spOpen?"fas fa-chevron-up":"fas fa-play"} style={{marginLeft:spOpen?0:2}}/>
-                      </div>
+        {(user.links||[]).length > 0 && (
+          <div className="links-container s4">
+            <div className="links">
+              {user.links.map((lnk,i)=>(
+                <a key={lnk.id||i} href={lnk.url} target="_blank" rel="noopener noreferrer"
+                  className="lbtn"
+                  aria-label={lnk.title}
+                  onClick={()=>track(user.username,"link_click")}>
+                  <div className="lbtn-ic-wrap">
+                    <div className="lbtn-ic">
+                      {(lnk.icon?.startsWith("https://") || lnk.icon?.startsWith("data:"))
+                        ? <img src={lnk.icon} style={{width:"100%",height:"100%",objectFit:"cover",display:"block",borderRadius:"10px"}} alt=""/>
+                        : lnk.icon?.startsWith("fas ") || lnk.icon?.startsWith("fab ")
+                          ? <i className={lnk.icon}/>
+                          : <span style={{fontSize:17}}>{lnk.icon||"🔗"}</span>}
                     </div>
                   </div>
-                  {spOpen&&(
-                    <div className="sp-embed">
-                      <iframe
-                        src={`https://open.spotify.com/embed/track/${user.favSongTrackId}?utm_source=generator&theme=0&autoplay=1`}
-                        width="100%" height="380" frameBorder="0"
-                        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                        loading="lazy" style={{display:"block",width:"100%",maxWidth:"100%"}}
-                        title={`${user.favSong || "Favourite Song"} by ${user.favArtist || "Artist"}`}
-                      />
-                    </div>
-                  )}
-                </motion.div>
-              </motion.div>
-            )}
-          </article>
-
-          <motion.footer
-            className="foot"
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.5 }}
-            transition={{ duration: 0.5 }}
-          >
-            <a href="/" className="foot-cta">Create your own profile — it's free</a>
-            <div className="foot-attrib">
-              Profile created with Linkitin — <a href={origin}>linkitin.site</a>
+                  <div className="lbtn-t">{lnk.title}</div>
+                  <div className="lbtn-a"><i className="fas fa-arrow-up-right-from-square"/></div>
+                </a>
+              ))}
             </div>
-          </motion.footer>
-        </div>
-      </main>
+          </div>
+        )}
 
-      <AnimatePresence>
-        {shareOpen && <ShareSheet url={pageUrl} name={user.name} onClose={()=>setShareOpen(false)}/>}
-      </AnimatePresence>
+        {user.favSongTrackId && (
+          <div className="sp-block s5">
+            <div className="sp-card">
+              <div className={`sp-trig${spOpen?" open":""}`}
+                onClick={()=>{setSpOpen(v=>!v);if(!spOpen)track(user.username,"spotify_play");}}>
+                <div className="sp-art"><i className="fas fa-music"/></div>
+                <div className="sp-meta">
+                  <div className="sp-eye"><span className="sp-dot"/>Favourite one</div>
+                  <div className="sp-title">{user.favSong||"My Favourite Song"}</div>
+                  {user.favArtist&&<div className="sp-artist">{user.favArtist}</div>}
+                </div>
+                <div className="sp-right">
+                  <div className="sp-play-btn">
+                    <i className={spOpen?"fas fa-chevron-up":"fas fa-play"} style={{marginLeft:spOpen?0:2}}/>
+                  </div>
+                </div>
+              </div>
+              {spOpen&&(
+                <div className="sp-embed">
+                  <iframe
+                    src={`https://open.spotify.com/embed/track/${user.favSongTrackId}?utm_source=generator&theme=0&autoplay=1`}
+                    width="100%" height="380" frameBorder="0"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy" style={{display:"block",width:"100%",maxWidth:"100%"}}
+                    title={`${user.favSong || "Favourite Song"} by ${user.favArtist || "Artist"}`}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="foot s7">
+          <a href="/" className="foot-cta">Create your own profile — it's free</a>
+        </div>
+
+      </div>
+
+      {shareOpen&&<ShareSheet url={pageUrl} name={user.name} onClose={()=>setShareOpen(false)}/>}
     </>
   );
 }
 
 // ─── SSR ──────────────────────────────────────────────────────────────────────
-export async function getServerSideProps({ params, req, res }) {
-  const host    = req.headers.host || "linkitin.site";
-  const proto   = host.startsWith("localhost") ? "http" : "https";
-  const base    = `${proto}://${host}`;
-  const usernameParam = String(params.username || "").toLowerCase();
-  const pageUrl = `${base}/${usernameParam}`;
-
+export async function getServerSideProps({ params, req }) {
   try {
     const client = await clientPromise;
     const db     = client.db(process.env.DB_NAME);
     const raw    = await db.collection("users").findOne(
-      { username: usernameParam },
+      { username: params.username.toLowerCase() },
       { projection: { _id: 0 } }
     );
 
+    const host    = req.headers.host || "linkitin.site";
+    const proto   = host.startsWith("localhost") ? "http" : "https";
+    const base    = `${proto}://${host}`;
+    const pageUrl = `${base}/${params.username.toLowerCase()}`;
+
     if (!raw) {
-      // Nonexistent username: return real HTTP 404 instead of a fake 200
-      // for a page that renders "not found" content — search engines
-      // should never treat this URL as a valid page to index.
-      if (res) res.statusCode = 404;
-      return { props: { user: null, pageUrl, avatarUrl: `${base}/api/avatar/${usernameParam}`, siteUrl: base, robotsContent: "noindex, nofollow", isIndexable: false } };
+      return { props: { user: null, pageUrl, avatarUrl: `${base}/api/avatar/${params.username.toLowerCase()}` } };
     }
 
     // ── Migrate any legacy base64 blobs to Cloudinary on first view ──────────
@@ -1309,43 +840,15 @@ export async function getServerSideProps({ params, req, res }) {
       }
     }
 
-    const avatarUrl = safeAvatar || `${base}/api/avatar/${usernameParam}`;
-
-    // ── Indexability logic ────────────────────────────────────────────────
-    // Only flag a profile non-indexable when the data explicitly says so
-    // (private/deleted/suspended flags, or a recognized status string), or
-    // when the profile is too thin to be useful search content (no name,
-    // no bio, no links, no socials — nothing for a searcher to land on).
-    // Fields that don't exist on a given document simply default to "public".
-    const statusStr   = raw.status ? String(raw.status).toLowerCase() : "";
-    const isDeleted    = !!raw.deleted || statusStr === "deleted";
-    const isSuspended  = !!raw.suspended || statusStr === "suspended" || statusStr === "banned";
-    const isPrivate    = !!raw.isPrivate || !!raw.private || raw.public === false || statusStr === "private";
-    const hasAnyContent = !!(raw.name) && (
-      !!(raw.bio || raw.aboutme) ||
-      (Array.isArray(raw.links) && raw.links.length > 0) ||
-      (raw.socialProfiles && Object.values(raw.socialProfiles).some(v => v && String(v).trim()))
-    );
-
-    const isIndexable = !isDeleted && !isSuspended && !isPrivate && hasAnyContent;
-
-    if (isDeleted && res) res.statusCode = 410; // Gone
-    // Private/suspended/incomplete profiles still render normally (owner can
-    // view their own page) but are told not to be indexed.
-    const robotsContent = isIndexable
-      ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-      : "noindex, nofollow";
+    const avatarUrl = safeAvatar || `${base}/api/avatar/${params.username.toLowerCase()}`;
 
     return {
       props: {
         pageUrl,
         avatarUrl,
-        siteUrl: base,
-        robotsContent,
-        isIndexable,
         user: JSON.parse(JSON.stringify({
-          username:       raw.username       || usernameParam,
-          name:           raw.name           || raw.username || usernameParam,
+          username:       raw.username       || "",
+          name:           raw.name           || "",
           dob:            raw.dob            || null,
           bio:            raw.bio            || "",
           aboutme:        raw.aboutme        || "",
@@ -1361,7 +864,9 @@ export async function getServerSideProps({ params, req, res }) {
     };
   } catch(e) {
     console.error("[username page]", e);
-    if (res) res.statusCode = 500;
-    return { props: { user: null, pageUrl, avatarUrl: `${base}/api/avatar/${usernameParam}`, siteUrl: base, robotsContent: "noindex, nofollow", isIndexable: false } };
+    const host  = req?.headers?.host || "linkitin.site";
+    const proto = host.startsWith("localhost") ? "http" : "https";
+    const base  = `${proto}://${host}`;
+    return { props: { user: null, pageUrl: `${base}/${params.username}`, avatarUrl: `${base}/api/avatar/${params.username}` } };
   }
 }
