@@ -58,13 +58,15 @@ main{padding-bottom:56px;text-align:center}
 main>*:not(.photo){max-width:520px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
 .photo{position:relative;height:58vh;min-height:300px;max-height:500px;overflow:hidden;background:#f2f2f2;display:grid;place-items:center;font-size:56px;font-weight:700}
 .photo img{width:100%;height:100%;object-fit:cover;object-position:center top;animation:fade .7s both}
-.photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 40%,rgba(255,255,255,.5) 62%,rgba(255,255,255,.9) 80%,#fff)}
+.photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 62%,rgba(255,255,255,.55) 80%,rgba(255,255,255,.92) 92%,#fff)}
 .share{position:fixed;top:16px;right:16px;z-index:5;width:46px;height:46px;border-radius:13px;border:1px solid #e5e5e5;background:#fff;font-size:17px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
-h1{position:relative;margin-top:-90px;font-size:clamp(32px,9vw,52px);letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}
-.pills{position:relative;display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+h1{position:relative;margin-top:-44px;font-size:clamp(32px,9vw,52px);letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}
+.pills{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #e3e3e3;background:#fff;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;color:#555}
-.role{border-radius:8px;text-transform:uppercase;color:#111}
-.sc{background:#111;border-color:#111;color:#fff}
+.code{background:#0a0a0a;border-color:#0a0a0a;color:#fff;border-radius:9px;font-family:ui-monospace,Menlo,monospace;gap:3px}
+.code b{color:#d7ff3f}
+.code u{width:6px;height:13px;background:#d7ff3f;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
 .bio{color:#555;font-size:15px;line-height:1.7;margin-top:18px}
 .bio::after{content:"";display:block;width:40px;height:2px;background:#111;margin:14px auto 0;opacity:.5}
 .socials{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:20px}
@@ -81,19 +83,23 @@ h1{position:relative;margin-top:-90px;font-size:clamp(32px,9vw,52px);letter-spac
 iframe{border:0;border-radius:12px;margin-top:10px}
 .open{display:inline-block;font-size:12px;text-decoration:underline}
 .foot{display:block;margin-top:28px;font-size:12px;color:#999;font-weight:600}
-.back{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:grid;place-items:center;padding:24px;animation:fade .2s both}
-.box{width:100%;max-width:340px;max-height:80vh;overflow:auto;background:#fff;border-radius:22px;padding:22px;text-align:center;animation:up .3s both}
-.big{font-size:52px;font-weight:700}
-.close{margin-top:16px;width:100%;padding:12px;border:0;border-radius:99px;background:#111;color:#fff;font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0 0;font-size:11px}
-.grid i{display:block;font-size:22px;margin-bottom:6px}
-.grid>*{border:0;background:none}
+.back{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s both}
+.sheet{width:100%;max-width:520px;background:#fff;border-radius:24px 24px 0 0;padding:12px 12px calc(36px + env(safe-area-inset-bottom));animation:slide .35s cubic-bezier(.32,1.25,.6,1) both}
+@keyframes slide{from{transform:translateY(100%)}}
+.handle{width:40px;height:4px;border-radius:2px;background:#ddd;margin:2px auto 14px}
+.head{display:flex;align-items:center;text-align:left;padding:0 8px 14px;border-bottom:1px solid #eee}
+.head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x{width:34px;height:34px;border-radius:50%;border:1px solid #e5e5e5;background:#f6f6f6;font-size:18px}
+.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.grid>*{width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font-size:10.5px;font-weight:600;color:#666;transition:transform .15s}
+.grid>*:active{transform:scale(.92)}
+.grid i{width:52px;height:52px;border-radius:14px;background:#f5f5f7;display:grid;place-items:center;font-size:22px}
 .ld{position:fixed;inset:0;z-index:30;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;animation:out .3s .7s forwards}
 .ld i{width:7px;height:7px;border-radius:50%;background:#111;animation:dot 1s infinite}
 .ld i:nth-child(2){animation-delay:.15s}.ld i:nth-child(3){animation-delay:.3s}
 .soc,.link,.pill{transition:transform .2s}
 .soc:active,.link:active,.pill:active{transform:scale(.95)}
-.up{animation:up .6s cubic-bezier(.16,1,.3,1) both}
+.up{animation:up .6s cubic-bezier(.16,1,.3,1) backwards}
 @keyframes up{from{opacity:0;transform:translateY(24px)}}
 @keyframes fade{from{opacity:0}}
 @keyframes out{to{opacity:0;visibility:hidden}}
@@ -107,16 +113,7 @@ export default function ProfilePage({ user, pageUrl }) {
   const [playing, setPlaying] = useState(false);
   const [birthday, setBirthday] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [modal, setModal] = useState(""); // "score" | "share" | ""
-  const [score, setScore] = useState(null);
-
-  useEffect(() => {
-    if (!user?.username) return;
-    fetch(`/api/itin-score?username=${user.username}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setScore(d?.score ?? d?.itinScore ?? d?.total ?? null))
-      .catch(() => {});
-  }, [user?.username]);
+  const [share, setShare] = useState(false);
 
   useEffect(() => {
     if (user?.username) track(user.username, "view");
@@ -134,13 +131,16 @@ export default function ProfilePage({ user, pageUrl }) {
     navigator.clipboard?.writeText(pageUrl).then(() => setCopied(true)).catch(() => {});
   const u = encodeURIComponent(pageUrl || "");
   const shares = [
-    ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`],
-    ["Telegram", "fab fa-telegram", `https://t.me/share/url?url=${u}`],
-    ["Twitter", "fab fa-x-twitter", `https://twitter.com/intent/tweet?url=${u}`],
-    ["Facebook", "fab fa-facebook-f", `https://facebook.com/sharer/sharer.php?u=${u}`],
-    ["LinkedIn", "fab fa-linkedin-in", `https://linkedin.com/sharing/share-offsite/?url=${u}`],
-    ["Email", "fas fa-envelope", `mailto:?body=${u}`],
-    ["SMS", "fas fa-comment-sms", `sms:?body=${u}`],
+    ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`, "#25D366"],
+    ["Instagram", "fab fa-instagram", `https://www.instagram.com/?url=${u}`, "#E4405F"],
+    ["Snapchat", "fab fa-snapchat", `https://www.snapchat.com/scan?attachmentUrl=${u}`, "#B89B00"],
+    ["Telegram", "fab fa-telegram", `https://t.me/share/url?url=${u}`, "#26A5E4"],
+    ["Twitter", "fab fa-x-twitter", `https://twitter.com/intent/tweet?url=${u}`, "#111"],
+    ["Facebook", "fab fa-facebook-f", `https://facebook.com/sharer/sharer.php?u=${u}`, "#1877F2"],
+    ["LinkedIn", "fab fa-linkedin-in", `https://linkedin.com/sharing/share-offsite/?url=${u}`, "#0A66C2"],
+    ["Reddit", "fab fa-reddit-alien", `https://reddit.com/submit?url=${u}`, "#FF4500"],
+    ["Email", "fas fa-envelope", `mailto:?body=${u}`, "#EA4335"],
+    ["SMS", "fas fa-comment-sms", `sms:?body=${u}`, "#1DB954"],
   ];
 
   const jsonLd = user && {
@@ -192,13 +192,13 @@ export default function ProfilePage({ user, pageUrl }) {
           <div className="ld"><i /><i /><i /></div>
           <div className="photo">
             {user.avatar ? <img src={user.avatar} alt={name} /> : name.charAt(0)}
-            <button className="share" onClick={() => { setModal("share"); track(user.username, "share"); }} aria-label="Share">
+            <button className="share" onClick={() => { setShare(true); track(user.username, "share"); }} aria-label="Share">
               <i className="fas fa-share-nodes" />
             </button>
           </div>
 
           <h1 className="up" style={delay(1)}>{name}</h1>
-          <div className="pills up" style={delay(2)}>
+          <div className="pills">
             {age && (
               <button className="pill" onClick={() => setBirthday(!birthday)}>
                 {birthday
@@ -206,10 +206,12 @@ export default function ProfilePage({ user, pageUrl }) {
                   : <><i className="fas fa-user" /> {age} y/o</>}
               </button>
             )}
-            <button className="pill sc" onClick={() => setModal("score")} aria-label="Itin score">
-              <i className="fas fa-bolt" /> {score ?? "Score"}
-            </button>
-            {role && <span className="pill role">{role}</span>}
+            {role && (
+              <span className="pill code">
+                {/coder|developer|engineer/i.test(role) ? <><b>&lt;</b>{role}<b>/&gt;</b><u /></> : <><b>✦</b>{role}</>}
+              </span>
+            )}
+            <ItinScoreBadge username={user.username} />
           </div>
           {bio && <p className="bio up" style={delay(3)}>{bio}</p>}
 
@@ -268,27 +270,25 @@ export default function ProfilePage({ user, pageUrl }) {
 
           <a href="/" className="foot">Create your own profile — it's free</a>
 
-          {modal && (
-            <div className="back" onClick={() => setModal("")}>
-              <div className="box" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-                {modal === "score" ? (
-                  <>
-                    <b>{name}'s Itin score</b>
-                    <div className="big">{score ?? "–"}</div>
-                    <ItinScoreBadge username={user.username} />
-                  </>
-                ) : (
-                  <>
-                    <b>Share</b>
-                    <div className="grid">
-                      <button onClick={copy}><i className={copied ? "fas fa-check" : "fas fa-copy"} />{copied ? "Copied" : "Copy"}</button>
-                      {shares.map(([label, icon, href]) => (
-                        <a key={label} href={href} target="_blank" rel="noopener noreferrer"><i className={icon} />{label}</a>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <button className="close" onClick={() => setModal("")}>Close</button>
+          {share && (
+            <div className="back" onClick={() => setShare(false)}>
+              <div className="sheet" role="dialog" aria-modal="true" aria-label="Share" onClick={(e) => e.stopPropagation()}>
+                <div className="handle" />
+                <div className="head">
+                  <div className="grow"><b>Share</b><small>{pageUrl}</small></div>
+                  <button className="x" onClick={() => setShare(false)} aria-label="Close">×</button>
+                </div>
+                <div className="grid">
+                  <button onClick={copy}>
+                    <i className={copied ? "fas fa-check" : "fas fa-copy"} style={{ color: "#7c5ce0" }} />
+                    {copied ? "Copied!" : "Copy Link"}
+                  </button>
+                  {shares.map(([label, icon, href, color]) => (
+                    <a key={label} href={href} target="_blank" rel="noopener noreferrer">
+                      <i className={icon} style={{ color }} />{label}
+                    </a>
+                  ))}
+                </div>
               </div>
             </div>
           )}
