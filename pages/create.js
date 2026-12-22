@@ -1,8 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import Head from "next/head";
-import DuoManager from "../components/DuoManager";
 
-/* ─── SSR-safe style injection ─── */
 let _stylesLoaded = false;
 function loadStyles() {
   if (typeof window === "undefined" || _stylesLoaded) return;
@@ -854,9 +852,7 @@ export default function ProfileCreator() {
             )}
           </div>
 
-          {/* ── Dynamic Duo ── */}
-          <DuoManager username={saved.username} />
-
+          
           {/* Analytics */}
           <div className="card" style={{marginBottom:12}}>
             <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:16}}>
