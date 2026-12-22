@@ -51,38 +51,54 @@ const track = (username, event) =>
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:#fff;color:#14151a;font-family:'Sora',sans-serif;-webkit-font-smoothing:antialiased}
+body{background:#fff;color:#111;font-family:'Sora',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:2px solid #14151a;outline-offset:3px}
-main{max-width:480px;margin:0 auto;padding:12px 16px 48px;text-align:center}
-.photo{position:relative;height:52vh;min-height:300px;max-height:460px;border-radius:28px;overflow:hidden;background:#f1f2f4;display:grid;place-items:center;font-size:72px;font-weight:700}
-.photo img{width:100%;height:100%;object-fit:cover;object-position:center top;animation:zoom 1.2s cubic-bezier(.2,.8,.2,1) both}
-.share{position:absolute;top:14px;right:14px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(0,0,0,.14);font-size:16px}
-h1{font-size:34px;letter-spacing:-.03em;margin:20px 0 10px}
-.pills{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
-.pill{border:1px solid #e6e7eb;background:#fff;border-radius:99px;padding:6px 14px;font-size:12px;font-weight:600}
-.bio{color:#5b5e69;font-size:15px;line-height:1.7;margin-top:16px}
-.score{margin-top:20px;padding:16px;border:1px solid #e6e7eb;border-radius:20px;box-shadow:0 10px 30px -18px rgba(20,21,26,.3);display:flex;justify-content:center}
-.socials{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:20px}
-.soc{width:48px;height:48px;border-radius:50%;background:#f4f5f7;display:grid;place-items:center;font-size:19px}
-.links{display:grid;gap:10px;margin-top:22px}
-.link{display:flex;align-items:center;gap:14px;padding:10px 16px 10px 10px;border:1px solid #e6e7eb;border-radius:18px;background:#fff;text-align:left;font-size:14px;font-weight:600;width:100%}
-.ic{width:48px;height:48px;border-radius:12px;background:#f4f5f7;display:grid;place-items:center;overflow:hidden;font-size:20px;flex-shrink:0}
+main{padding-bottom:56px;text-align:center}
+main>*:not(.photo){max-width:520px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
+.photo{position:relative;height:58vh;min-height:300px;max-height:500px;overflow:hidden;background:#f2f2f2;display:grid;place-items:center;font-size:56px;font-weight:700}
+.photo img{width:100%;height:100%;object-fit:cover;object-position:center top;animation:fade .7s both}
+.photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 40%,rgba(255,255,255,.5) 62%,rgba(255,255,255,.9) 80%,#fff)}
+.share{position:fixed;top:16px;right:16px;z-index:5;width:46px;height:46px;border-radius:13px;border:1px solid #e5e5e5;background:#fff;font-size:17px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+h1{position:relative;margin-top:-90px;font-size:clamp(32px,9vw,52px);letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}
+.pills{position:relative;display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #e3e3e3;background:#fff;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;color:#555}
+.role{border-radius:8px;text-transform:uppercase;color:#111}
+.sc{background:#111;border-color:#111;color:#fff}
+.bio{color:#555;font-size:15px;line-height:1.7;margin-top:18px}
+.bio::after{content:"";display:block;width:40px;height:2px;background:#111;margin:14px auto 0;opacity:.5}
+.socials{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:20px}
+.soc{width:46px;height:46px;border-radius:13px;border:1px solid #e8e8e8;display:grid;place-items:center;font-size:17px}
+.links{display:grid;gap:10px;margin-top:20px}
+.link{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid #e8e8e8;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.05);text-align:left;font-size:14px;font-weight:600}
+.ic{width:50px;height:50px;border-radius:10px;border:1px solid #e8e8e8;background:#f6f6f6;display:grid;place-items:center;overflow:hidden;font-size:22px;flex-shrink:0}
 .ic img{width:100%;height:100%;object-fit:cover}
 .grow{flex:1;min-width:0}
-.grow small{display:block;color:#7a7d88;font-weight:400;margin-top:2px}
-.song{margin-top:10px}
+.grow small{display:block;color:#888;font-weight:400;font-size:11.5px}
+.grow em{display:block;font-style:normal;font-size:9px;letter-spacing:.1em;color:#999}
+.play{width:34px;height:34px;border-radius:50%;background:#f0f0f0;display:grid;place-items:center;font-size:12px}
+.song{margin-top:20px}
 iframe{border:0;border-radius:12px;margin-top:10px}
-.open{display:inline-block;font-size:12px;margin-top:6px;text-decoration:underline}
-.foot{display:inline-block;margin-top:36px;font-size:12px;color:#7a7d88;font-weight:600}
-.soc,.link,.share,.pill{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}
-.soc:active,.link:active,.share:active,.pill:active{transform:scale(.95)}
-@media(hover:hover){.soc:hover,.link:hover{transform:translateY(-3px);box-shadow:0 10px 24px -12px rgba(20,21,26,.3)}}
-.up{animation:up .6s cubic-bezier(.2,.8,.2,1) both}
-@keyframes up{from{opacity:0;transform:translateY(16px)}}
-@keyframes zoom{from{opacity:0;transform:scale(1.12)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.open{display:inline-block;font-size:12px;text-decoration:underline}
+.foot{display:block;margin-top:28px;font-size:12px;color:#999;font-weight:600}
+.back{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:grid;place-items:center;padding:24px;animation:fade .2s both}
+.box{width:100%;max-width:340px;max-height:80vh;overflow:auto;background:#fff;border-radius:22px;padding:22px;text-align:center;animation:up .3s both}
+.big{font-size:52px;font-weight:700}
+.close{margin-top:16px;width:100%;padding:12px;border:0;border-radius:99px;background:#111;color:#fff;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0 0;font-size:11px}
+.grid i{display:block;font-size:22px;margin-bottom:6px}
+.grid>*{border:0;background:none}
+.ld{position:fixed;inset:0;z-index:30;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;animation:out .3s .7s forwards}
+.ld i{width:7px;height:7px;border-radius:50%;background:#111;animation:dot 1s infinite}
+.ld i:nth-child(2){animation-delay:.15s}.ld i:nth-child(3){animation-delay:.3s}
+.soc,.link,.pill{transition:transform .2s}
+.soc:active,.link:active,.pill:active{transform:scale(.95)}
+.up{animation:up .6s cubic-bezier(.16,1,.3,1) both}
+@keyframes up{from{opacity:0;transform:translateY(24px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes out{to{opacity:0;visibility:hidden}}
+@keyframes dot{40%{opacity:.2;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.up,.photo img{animation:none}}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 70}ms` });
@@ -91,6 +107,16 @@ export default function ProfilePage({ user, pageUrl }) {
   const [playing, setPlaying] = useState(false);
   const [birthday, setBirthday] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [modal, setModal] = useState(""); // "score" | "share" | ""
+  const [score, setScore] = useState(null);
+
+  useEffect(() => {
+    if (!user?.username) return;
+    fetch(`/api/itin-score?username=${user.username}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setScore(d?.score ?? d?.itinScore ?? d?.total ?? null))
+      .catch(() => {});
+  }, [user?.username]);
 
   useEffect(() => {
     if (user?.username) track(user.username, "view");
@@ -104,15 +130,18 @@ export default function ProfilePage({ user, pageUrl }) {
   const role = user?.interests?.role?.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
   const socials = Object.entries(user?.socialProfiles || {}).filter(([k, v]) => PLAT[k] && v?.trim());
 
-  const share = async () => {
-    track(user.username, "share");
-    try {
-      if (navigator.share) return await navigator.share({ title, url: pageUrl });
-      await navigator.clipboard.writeText(pageUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (_) {}
-  };
+  const copy = () =>
+    navigator.clipboard?.writeText(pageUrl).then(() => setCopied(true)).catch(() => {});
+  const u = encodeURIComponent(pageUrl || "");
+  const shares = [
+    ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`],
+    ["Telegram", "fab fa-telegram", `https://t.me/share/url?url=${u}`],
+    ["Twitter", "fab fa-x-twitter", `https://twitter.com/intent/tweet?url=${u}`],
+    ["Facebook", "fab fa-facebook-f", `https://facebook.com/sharer/sharer.php?u=${u}`],
+    ["LinkedIn", "fab fa-linkedin-in", `https://linkedin.com/sharing/share-offsite/?url=${u}`],
+    ["Email", "fas fa-envelope", `mailto:?body=${u}`],
+    ["SMS", "fas fa-comment-sms", `sms:?body=${u}`],
+  ];
 
   const jsonLd = user && {
     "@context": "https://schema.org",
@@ -160,10 +189,11 @@ export default function ProfilePage({ user, pageUrl }) {
         </main>
       ) : (
         <main>
+          <div className="ld"><i /><i /><i /></div>
           <div className="photo">
             {user.avatar ? <img src={user.avatar} alt={name} /> : name.charAt(0)}
-            <button className="share" onClick={share} aria-label="Share">
-              <i className={copied ? "fas fa-check" : "fas fa-share-nodes"} />
+            <button className="share" onClick={() => { setModal("share"); track(user.username, "share"); }} aria-label="Share">
+              <i className="fas fa-share-nodes" />
             </button>
           </div>
 
@@ -173,16 +203,15 @@ export default function ProfilePage({ user, pageUrl }) {
               <button className="pill" onClick={() => setBirthday(!birthday)}>
                 {birthday
                   ? new Date(user.dob + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                  : `${age} y/o`}
+                  : <><i className="fas fa-user" /> {age} y/o</>}
               </button>
             )}
-            {role && <span className="pill">{role}</span>}
+            <button className="pill sc" onClick={() => setModal("score")} aria-label="Itin score">
+              <i className="fas fa-bolt" /> {score ?? "Score"}
+            </button>
+            {role && <span className="pill role">{role}</span>}
           </div>
           {bio && <p className="bio up" style={delay(3)}>{bio}</p>}
-
-          <div className="score up" style={delay(4)}>
-            <ItinScoreBadge username={user.username} />
-          </div>
 
           <div className="socials up" style={delay(5)}>
             {socials.map(([k, v]) => (
@@ -216,17 +245,18 @@ export default function ProfilePage({ user, pageUrl }) {
               >
                 <span className="ic"><i className="fas fa-music" /></span>
                 <span className="grow">
+                  <em>FAVOURITE ONE</em>
                   {user.favSong || "My favourite song"}
                   <small>{user.favArtist}</small>
                 </span>
-                <i className={playing ? "fas fa-chevron-up" : "fas fa-play"} />
+                <span className="play"><i className={playing ? "fas fa-chevron-up" : "fas fa-play"} /></span>
               </button>
               {playing && (
                 <div className="up">
                   <iframe
-                    src={`https://open.spotify.com/embed/track/${user.favSongTrackId}`}
+                    src={`https://open.spotify.com/embed/track/${user.favSongTrackId}?utm_source=generator&autoplay=1`}
                     width="100%"
-                    height="152"
+                    height="380"
                     allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                     title={user.favSong || "Favourite song"}
                   />
@@ -236,7 +266,32 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
           )}
 
-          <a href="/" className="foot">Create your own profile, it's free</a>
+          <a href="/" className="foot">Create your own profile — it's free</a>
+
+          {modal && (
+            <div className="back" onClick={() => setModal("")}>
+              <div className="box" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+                {modal === "score" ? (
+                  <>
+                    <b>{name}'s Itin score</b>
+                    <div className="big">{score ?? "–"}</div>
+                    <ItinScoreBadge username={user.username} />
+                  </>
+                ) : (
+                  <>
+                    <b>Share</b>
+                    <div className="grid">
+                      <button onClick={copy}><i className={copied ? "fas fa-check" : "fas fa-copy"} />{copied ? "Copied" : "Copy"}</button>
+                      {shares.map(([label, icon, href]) => (
+                        <a key={label} href={href} target="_blank" rel="noopener noreferrer"><i className={icon} />{label}</a>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <button className="close" onClick={() => setModal("")}>Close</button>
+              </div>
+            </div>
+          )}
         </main>
       )}
     </>
