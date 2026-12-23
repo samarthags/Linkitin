@@ -63,10 +63,11 @@ main>*:not(.photo){max-width:520px;margin-left:auto;margin-right:auto;padding-le
 h1{position:relative;margin-top:-44px;font-size:clamp(32px,9vw,52px);letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}
 .pills{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #e3e3e3;background:#fff;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;color:#555}
-.code{background:#0a0a0a;border-color:#0a0a0a;color:#fff;border-radius:9px;font-family:ui-monospace,Menlo,monospace;gap:3px}
-.code b{color:#d7ff3f}
-.code u{width:6px;height:13px;background:#d7ff3f;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
+.role{position:relative;overflow:hidden;border:1.5px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#7c3aed,#ec4899,#f59e0b,#7c3aed) border-box;background-size:100% 100%,300% 100%;color:#111;font-weight:700;animation:flow 5s linear infinite}
+.role i{background:linear-gradient(135deg,#7c3aed,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+.role::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(124,58,237,.14),transparent);animation:sweep 3.5s ease-in-out infinite}
+@keyframes flow{to{background-position:0 0,300% 0}}
+@keyframes sweep{60%,100%{left:130%}}
 .bio{color:#555;font-size:15px;line-height:1.7;margin-top:18px}
 .bio::after{content:"";display:block;width:40px;height:2px;background:#111;margin:14px auto 0;opacity:.5}
 .socials{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:20px}
@@ -94,6 +95,28 @@ iframe{border:0;border-radius:12px;margin-top:10px}
 .grid>*{width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font-size:10.5px;font-weight:600;color:#666;transition:transform .15s}
 .grid>*:active{transform:scale(.92)}
 .grid i{width:52px;height:52px;border-radius:14px;background:#f5f5f7;display:grid;place-items:center;font-size:22px}
+.soc,.link,.pill,.share{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .3s,border-color .3s}
+.share:active{transform:scale(.92)}
+.link .fa-arrow-up-right-from-square{color:#999;transition:transform .3s}
+:focus-visible{outline:2px solid #7c3aed;outline-offset:3px}
+@media(hover:hover){
+.soc:hover{transform:translateY(-4px);box-shadow:0 12px 24px -12px rgba(0,0,0,.3)}
+.link:hover{transform:translateY(-2px);border-color:#ccc;box-shadow:0 14px 28px -16px rgba(0,0,0,.3)}
+.link:hover .fa-arrow-up-right-from-square{transform:translate(2px,-2px)}
+.share:hover{transform:scale(1.08)}
+.grid>*:hover{transform:translateY(-3px)}
+}
+@media(max-width:360px){main>*:not(.photo){padding-left:12px;padding-right:12px}.pills{gap:6px}.soc{width:42px;height:42px}}
+@media(min-width:700px){
+body{background:#f4f4f6}
+main{max-width:600px;margin:32px auto;background:#fff;border-radius:32px;overflow:hidden;box-shadow:0 30px 80px -40px rgba(0,0,0,.3)}
+.photo{height:460px}
+.share{position:absolute}
+.back{align-items:center;padding:24px}
+.sheet{border-radius:24px;padding-bottom:20px;animation-name:up}
+.handle{visibility:hidden}
+}
+@media(orientation:landscape) and (max-height:500px){.photo{height:80vh;min-height:220px}.sheet{max-height:92vh;overflow:auto}}
 .ld{position:fixed;inset:0;z-index:30;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;animation:out .3s .7s forwards}
 .ld i{width:7px;height:7px;border-radius:50%;background:#111;animation:dot 1s infinite}
 .ld i:nth-child(2){animation-delay:.15s}.ld i:nth-child(3){animation-delay:.3s}
@@ -104,7 +127,7 @@ iframe{border:0;border-radius:12px;margin-top:10px}
 @keyframes fade{from{opacity:0}}
 @keyframes out{to{opacity:0;visibility:hidden}}
 @keyframes dot{40%{opacity:.2;transform:translateY(-6px)}}
-@media(prefers-reduced-motion:reduce){.up,.photo img{animation:none}}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}.ld{display:none!important}}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 70}ms` });
@@ -207,8 +230,9 @@ export default function ProfilePage({ user, pageUrl }) {
               </button>
             )}
             {role && (
-              <span className="pill code">
-                {/coder|developer|engineer/i.test(role) ? <><b>&lt;</b>{role}<b>/&gt;</b><u /></> : <><b>✦</b>{role}</>}
+              <span className="pill role">
+                <i className={/coder|developer|engineer/i.test(role) ? "fas fa-bolt-lightning" : "fas fa-star"} />
+                <span>{role}</span>
               </span>
             )}
             <ItinScoreBadge username={user.username} />
