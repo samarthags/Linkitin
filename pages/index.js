@@ -59,6 +59,30 @@ export default function Home() {
   const [name, setName] = useState("");
   const [status, setStatus] = useState("");
 
+  const [pane, setPane] = useState("Profile");
+  const [hash, setHash] = useState("");
+  const [me, setMe] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    try { setMe(JSON.parse(localStorage.getItem("mws_v6"))); } catch (_) {}
+    const sync = () => setHash(window.location.hash.slice(1));
+    sync();
+    const esc = (e) => e.key === "Escape" && window.location.hash === "#me" && window.history.back();
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("hashchange", sync); window.removeEventListener("keydown", esc); };
+  }, []);
+
+  const myUrl = me?.username ? `${URL_}/${me.username}` : "";
+  const share = async () => {
+    try {
+      if (navigator.share) return await navigator.share({ url: myUrl });
+      await navigator.clipboard.writeText(myUrl);
+      setCopied(true);
+    } catch (_) {}
+  };
+
   useEffect(() => {
     if (name.length < 3) return setStatus("");
     setStatus("checking");
@@ -96,6 +120,8 @@ export default function Home() {
         <meta name="theme-color" content="#ffffff" />
         <link rel="canonical" href={URL_} />
         <link rel="icon" href="/icon.png" />
+        <link rel="apple-touch-icon" href="/icon.png" />
+        <link rel="manifest" href="/manifest.json" />
         <meta property="og:title" content={TITLE} />
         <meta property="og:description" content={DESC} />
         <meta property="og:url" content={URL_} />
@@ -110,7 +136,7 @@ export default function Home() {
       <header>
         <a href="/" className="logo">Linkitin</a>
         <nav><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
-        <a href="/create" className="btn sm">Get started</a>
+        {me?.username ? <a href="#me" className="btn sm">My page</a> : <a href="/create" className="btn sm">Get started</a>}
       </header>
 
       <main>
@@ -120,15 +146,25 @@ export default function Home() {
             <p className="lead">A personal page for your work, your socials and the song you can't stop playing.</p>
             <Claim name={name} setName={setName} status={status} />
           </div>
-          <div className="stage" aria-hidden="true">
+          <div className="stage">
             <div className="phone">
               <div className="ava">{(name[0] || "a").toUpperCase()}</div>
               <b>@{name || "yourname"}</b>
               <small>Designer and maker</small>
-              {["Portfolio", "Instagram", "YouTube"].map((l, i) => (
-                <div className="row" key={l} style={{ animationDelay: `${0.4 + i * 0.12}s` }}>{l}<i className="fas fa-arrow-right" /></div>
-              ))}
-              <div className="song"><i className="fas fa-play" /> On repeat<span><u /><u /><u /></span></div>
+              <div className="pane" key={pane}>
+                {pane === "Music" ? (
+                  <div className="song"><i className="fas fa-play" /> On repeat<span><u /><u /><u /></span></div>
+                ) : (
+                  (pane === "Links" ? ["Shop", "Blog", "Newsletter"] : ["Portfolio", "Instagram", "YouTube"]).map((l) => (
+                    <div className="row" key={l}>{l}<i className="fas fa-arrow-right" /></div>
+                  ))
+                )}
+              </div>
+              <div className="ptabs">
+                {["Profile", "Links", "Music"].map((t) => (
+                  <button key={t} type="button" aria-pressed={pane === t} onClick={() => setPane(t)}>{t}</button>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -165,6 +201,28 @@ export default function Home() {
           <a href="/create" className="btn light">Create your profile <i className="fas fa-arrow-right" /></a>
         </section>
       </main>
+
+      <nav className="tabs" aria-label="App navigation">
+        {[["", "fas fa-house", "Home"], ["features", "fas fa-grip", "Features"], ["faq", "fas fa-circle-question", "FAQ"], me?.username ? ["me", "fas fa-user", "My page"] : ["create", "fas fa-plus", "Create"]].map(([id, icon, label]) => (
+          <a key={label} href={id === "create" ? "/create" : `#${id}`} className={hash === id ? "on" : ""}>
+            <i className={icon} />{label}
+          </a>
+        ))}
+      </nav>
+
+      {hash === "me" && me?.username && (
+        <div className="back">
+          <a href="#" className="scrim" aria-label="Close" />
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="My page">
+            <b>@{me.username}</b>
+            <img src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(myUrl)}`} alt="QR code for your page" width="160" height="160" />
+            <a className="btn" href={`/${me.username}`}>View my page</a>
+            <a className="btn ghost" href="/create">Edit and analytics</a>
+            <button type="button" className="btn ghost" onClick={share}>{copied ? "Link copied" : "Share"}</button>
+            <a href="#">Close</a>
+          </div>
+        </div>
+      )}
 
       <footer>
         <span>© {new Date().getFullYear()} Linkitin</span>
@@ -237,5 +295,22 @@ nav a:hover{color:#14161b}
 @keyframes up{from{opacity:0;transform:translateY(20px)}}
 @keyframes float{50%{transform:translateY(-10px)}}
 @keyframes eq{50%{transform:scaleY(.25)}}
+.pane{min-height:168px;animation:up .4s both}
+.pane .row{animation:none}
+.ptabs{display:flex;gap:4px;margin-top:14px;padding:4px;background:#f3f4f6;border-radius:14px}
+.ptabs button{flex:1;border:0;background:none;padding:8px;border-radius:11px;font:700 11px 'Manrope',sans-serif;color:#8b909c;cursor:pointer;transition:.25s}
+.ptabs button[aria-pressed=true]{background:#14161b;color:#fff}
+.tabs{display:flex;position:fixed;z-index:10;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;gap:4px;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border:1px solid #e8e9ed;border-radius:22px;box-shadow:0 16px 36px -16px rgba(20,22,27,.35)}
+.tabs a{flex:1;display:grid;justify-items:center;gap:2px;padding:7px;border-radius:16px;font-size:10.5px;font-weight:700;color:#8b909c;transition:.3s}
+.tabs a.on{background:#14161b;color:#fff}
+.tabs a:active{transform:scale(.93)}
+footer{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.back{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.scrim{position:absolute;inset:0;background:rgba(20,22,27,.4);backdrop-filter:blur(6px)}
+.sheet{position:relative;width:100%;max-width:420px;max-height:92vh;overflow:auto;display:grid;gap:10px;justify-items:stretch;text-align:center;background:#fff;border-radius:28px 28px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));animation:slide .35s cubic-bezier(.32,1.2,.6,1)}
+.sheet img{justify-self:center}
+.ghost{background:#f3f4f6;color:#14161b}
+@keyframes slide{from{transform:translateY(100%)}}
+@media(min-width:720px){.tabs{display:none}footer{padding-bottom:32px}.back{align-items:center}.sheet{border-radius:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv.wait:not(.in){opacity:1;translate:none}}
 `;
