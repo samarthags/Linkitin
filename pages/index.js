@@ -2,4127 +2,1085 @@ import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
 /* =========================================
-   CONFIGURATION
-========================================= */
+   LINKITIN — HOMEPAGE
+   ========================================= */
 
-const CONFIG = {
-  name: "Linkitin",
-  domain: "linkitin.site",
-  url: "https://linkitin.site",
-  developer: "Samartha GS",
-  portfolio: "https://samarthags.in",
-
-  // Example count until database integration.
-  profileCount: 10032,
-  demoMode: true,
-};
+const SITE = "https://linkitin.site";
 
 const DESCRIPTION =
-  "Introduce yourself to the world with one personal link. Share your photos, social accounts, skills, hobbies, favourite music and projects with Linkitin.";
+  "Create your free Linkitin page. Share your personality, social profiles, favourite song, skills, business and everything you love through one memorable link.";
+
+const DEMO_COUNT = 10032;
+
+const PEOPLE = [
+  ["S", "#e9ddff", "#7845c7", 12],
+  ["A", "#ffdfd0", "#b75631", 47],
+  ["R", "#dceaff", "#3768ba", 11],
+  ["K", "#ffdeeb", "#ba407c", 44],
+  ["M", "#fff0c6", "#987014", 60],
+];
 
 const SOCIALS = [
-  ["Instagram", "fab fa-instagram", "#ed336b"],
-  ["GitHub", "fab fa-github", "#151515"],
-  ["YouTube", "fab fa-youtube", "#f52222"],
-  ["Telegram", "fab fa-telegram", "#229ed9"],
-  ["Discord", "fab fa-discord", "#5865f2"],
-  ["LinkedIn", "fab fa-linkedin-in", "#1877ce"],
+  ["instagram", "Instagram", "#d54879"],
+  ["snapchat", "Snapchat", "#b18b00"],
+  ["whatsapp", "WhatsApp", "#159d53"],
+  ["telegram", "Telegram", "#278bc4"],
+  ["youtube", "YouTube", "#e53535"],
+  ["spotify", "Spotify", "#159b4b"],
+  ["discord", "Discord", "#5865f2"],
+  ["github", "GitHub", "#151515"],
+  ["linkedin-in", "LinkedIn", "#1769aa"],
+  ["x-twitter", "X", "#111111"],
+  ["facebook", "Facebook", "#2871dc"],
+  ["pinterest", "Pinterest", "#c72738"],
 ];
 
-const MERGE_ITEMS = [
+const BADGES = [
+  ["Dev", "code", "#7950bd", "#f2eaff"],
+  ["Editor", "film", "#ba4776", "#ffedf5"],
+  ["Traveller", "plane", "#376ec1", "#eaf2ff"],
+  ["Creator", "video", "#b65c29", "#fff0e7"],
+  ["Artist", "palette", "#a34b93", "#fbebfa"],
+  ["Gamer", "gamepad", "#5751bf", "#eeedff"],
+  ["Student", "graduation-cap", "#42658d", "#edf4fb"],
+  ["Photographer", "camera", "#765239", "#f9f0e6"],
+];
+
+const PROMOTIONS = [
+  ["bag-shopping", "Shop my collection", "Shop now", "#fff0e4"],
+  ["film", "Need a video edit?", "Book an edit", "#eee8ff"],
+  ["video", "Watch my latest video", "YouTube", "#ffe8e8"],
+  ["microphone-lines", "Live shows & concerts", "Bookings", "#e8f1ff"],
+  ["handshake", "Brand collaborations", "Contact me", "#ffedf4"],
+];
+
+const FLOW_ITEMS = [
+  ["fab fa-instagram", "Instagram", "#d54879"],
+  ["fas fa-camera", "My photos", "#7152b2"],
+  ["fab fa-spotify", "Favourite song", "#168b46"],
+  ["fas fa-cake-candles", "Birthday", "#c65382"],
+  ["fab fa-youtube", "Watch my video", "#d82c36"],
+  ["fas fa-bag-shopping", "Shop now", "#975b32"],
+  ["fab fa-snapchat", "Snapchat", "#a27e00"],
+  ["fas fa-gamepad", "Favourite game", "#6750bb"],
+  ["fas fa-code", "My skills", "#3869ac"],
+  ["fab fa-whatsapp", "Connect", "#15944e"],
+];
+
+const BIOS = [
   {
-    icon: "far fa-image",
-    text: "Samarth · Bengaluru",
-    color: "#8254cc",
+    short: "Samarth, Sagara, full-stack developer",
+    long: "Hi, I’m Samarth from Sagara. I’m a full-stack developer who loves turning ideas into websites and building things that make everyday life a little easier.",
   },
   {
-    icon: "fas fa-code",
-    text: "Web developer · Photography",
-    color: "#4276dc",
+    short: "Aisha, travel, photography",
+    long: "Hey, I’m Aisha. I love exploring new places, meeting interesting people and capturing the little moments that make every trip special.",
   },
   {
-    icon: "fas fa-gamepad",
-    text: "Favourite game · Chess",
-    color: "#a44cdc",
-  },
-  {
-    icon: "fab fa-spotify",
-    text: "Stay · King",
-    color: "#111111",
-  },
-  {
-    icon: "fas fa-bullhorn",
-    text: "My latest project",
-    color: "#e37345",
+    short: "Rohan, video editor, content creator",
+    long: "I’m Rohan, a video editor and content creator. I turn everyday footage into stories people want to watch, share and remember.",
   },
 ];
 
-const CHART_DATA = [
-  28, 43, 35, 58, 42, 74, 63,
-  85, 67, 94, 78, 89, 73, 100,
+const STATS = [
+  ["Profile views", "2,840", 92],
+  ["Link clicks", "1,265", 70],
+  ["Song plays", "486", 47],
+  ["Shares", "219", 29],
 ];
+
+function Icon({ name, brand = false }) {
+  return (
+    <i
+      aria-hidden="true"
+      className={`${brand ? "fab" : "fas"} fa-${name}`}
+    />
+  );
+}
 
 /* =========================================
    SCROLL REVEAL
-========================================= */
+   ========================================= */
 
-function Reveal({
-  children,
-  className = "",
-  delay = 0,
-  direction = "up",
-}) {
+function Reveal({ children, className = "" }) {
   const ref = useRef(null);
 
   useEffect(() => {
-    const element = ref.current;
+    const el = ref.current;
 
-    if (!element) return;
+    if (!el || !("IntersectionObserver" in window)) return;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    if (
-      !("IntersectionObserver" in window) ||
-      reducedMotion
-    ) {
-      element.classList.add("visible");
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
 
-    element.classList.add("motion-ready");
+    el.classList.add("reveal-ready");
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        element.classList.toggle(
-          "visible",
-          entry.isIntersecting
-        );
+        el.classList.toggle("visible", entry.isIntersecting);
       },
       {
-        threshold: 0.05,
-        rootMargin: "0px 0px -25px 0px",
+        threshold: 0.08,
+        rootMargin: "40px 0px",
       }
     );
 
-    observer.observe(element);
+    observer.observe(el);
 
     return () => observer.disconnect();
   }, []);
 
   return (
-    <div
-      ref={ref}
-      className={`reveal reveal-${direction} ${className}`}
-      style={{
-        "--reveal-delay": `${delay}ms`,
-      }}
-    >
+    <div ref={ref} className={`reveal ${className}`}>
       {children}
     </div>
   );
 }
 
 /* =========================================
-   ANIMATED NUMBER
-========================================= */
+   PROFILE PICTURES
+   ========================================= */
 
-function AnimatedNumber({
-  value,
-  duration = 1800,
-}) {
-  const ref = useRef(null);
-  const [number, setNumber] = useState(value);
-
-  useEffect(() => {
-    const element = ref.current;
-
-    if (!element) return;
-
-    if (
-      !("IntersectionObserver" in window) ||
-      window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches
-    ) {
-      setNumber(value);
-      return;
-    }
-
-    let frame;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-
-        observer.disconnect();
-
-        const start = performance.now();
-
-        function animate(now) {
-          const progress = Math.min(
-            Math.max((now - start) / duration, 0),
-            1
-          );
-
-          const eased =
-            1 - Math.pow(1 - progress, 4);
-
-          setNumber(Math.round(value * eased));
-
-          if (progress < 1) {
-            frame = requestAnimationFrame(animate);
-          }
-        }
-
-        frame = requestAnimationFrame(animate);
-      },
-      {
-        threshold: 0.15,
-      }
-    );
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [value, duration]);
+function Avatar({ person, index = 0 }) {
+  const [failed, setFailed] = useState(false);
+  const [initial, background, color, id] = person;
 
   return (
-    <span ref={ref}>
-      {number.toLocaleString("en-US")}
+    <span
+      className="avatar"
+      style={{
+        background,
+        color,
+        "--delay": `${index * 130}ms`,
+      }}
+    >
+      {initial}
+
+      {!failed && (
+        <img
+          src={`https://i.pravatar.cc/100?img=${id}`}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      )}
     </span>
   );
 }
 
-/* =========================================
-   ANIMATED BACKGROUND
-========================================= */
+function ProfileCount({ paused }) {
+  const [count, setCount] = useState(DEMO_COUNT);
 
-function Background() {
+  useEffect(() => {
+    if (
+      paused ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setCount(DEMO_COUNT);
+      return;
+    }
+
+    let frame;
+    const start = performance.now();
+
+    function tick(now) {
+      const progress = Math.min((now - start) / 1800, 1);
+      const eased = 1 - Math.pow(1 - progress, 4);
+
+      setCount(Math.round(DEMO_COUNT * eased));
+
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick);
+      }
+    }
+
+    frame = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(frame);
+  }, [paused]);
+
   return (
-    <div className="ambient" aria-hidden="true">
-      <div className="ambient-base" />
+    <div className="profile-count">
+      <div className="avatar-stack" aria-hidden="true">
+        {PEOPLE.map((person, index) => (
+          <Avatar
+            key={person[0]}
+            person={person}
+            index={index}
+          />
+        ))}
+      </div>
 
-      <div className="orb orb-one" />
-      <div className="orb orb-two" />
-      <div className="orb orb-three" />
-      <div className="orb orb-four" />
+      <span className="count-label">Profiles created</span>
 
-      <div className="silk silk-one" />
-      <div className="silk silk-two" />
-
-      <div className="ambient-fade" />
-    </div>
-  );
-}
-
-/* =========================================
-   ANIMATED TITLE
-========================================= */
-
-function AnimatedTitle() {
-  return (
-    <h1
-      className="hero-title"
-      aria-label="Linkitin"
-    >
-      {"Linkitin".split("").map((letter, index) => (
-        <span
-          key={index}
-          aria-hidden="true"
-          style={{
-            "--letter-delay": `${index * 85}ms`,
-          }}
-        >
-          {letter}
-        </span>
-      ))}
-    </h1>
-  );
-}
-
-/* =========================================
-   PROFILE COUNTER
-========================================= */
-
-function ProfileCounter() {
-  return (
-    <div className="profile-counter">
-      <span className="counter-label">
-        Profiles created
-      </span>
-
-      <strong className="counter-number">
-        <AnimatedNumber
-          value={CONFIG.profileCount}
-          duration={2300}
-        />
+      <strong className="count-number">
+        {count.toLocaleString("en-US")}
       </strong>
 
-      <div className="counter-bottom">
-        <span className="counter-pulse" />
-
+      <span className="count-caption">
         And counting
-
-        {CONFIG.demoMode && (
-          <span className="demo-label">
-            · Demo
-          </span>
-        )}
-      </div>
+        <span className="demo-label">Demo</span>
+      </span>
     </div>
   );
 }
 
 /* =========================================
    USERNAME CLAIM
-========================================= */
+   ========================================= */
 
-function Claim({
-  id,
-  username,
-  setUsername,
-  user,
-}) {
+function Claim({ name, setName, me }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pressed, setPressed] = useState(false);
 
-  const inputRef = useRef(null);
-  const requestRef = useRef(null);
+  async function submit(e) {
+    e.preventDefault();
 
-  useEffect(() => {
-    return () => {
-      requestRef.current?.abort();
-    };
-  }, []);
+    if (busy) return;
 
-  useEffect(() => {
     setError("");
-  }, [username]);
+    setPressed(true);
 
-  function handleRipple(event) {
-    const button = event.currentTarget;
+    window.setTimeout(() => setPressed(false), 500);
 
-    const rect = button.getBoundingClientRect();
+    if (!name) {
+      window.location.assign("/create");
+      return;
+    }
 
-    button.style.setProperty(
-      "--ripple-x",
-      `${event.clientX - rect.left}px`
-    );
-
-    button.style.setProperty(
-      "--ripple-y",
-      `${event.clientY - rect.top}px`
-    );
-  }
-
-  async function submit(event) {
-    event.preventDefault();
-
-    if (busy || requestRef.current) return;
-
-    const name = username.trim();
-
-    if (name && name.length < 3) {
-      setError("Use at least 3 characters.");
-      inputRef.current?.focus();
+    if (name.length < 3) {
+      setError("Choose a username with at least 3 characters.");
       return;
     }
 
     setBusy(true);
-    setError("");
 
     const controller = new AbortController();
-
-    requestRef.current = controller;
-
-    const timer = window.setTimeout(() => {
-      controller.abort();
-    }, 8000);
-
-    const animationDelay = new Promise((resolve) => {
-      setTimeout(resolve, 350);
-    });
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
 
     try {
-      if (name) {
-        const response = await fetch(
-          `/api/check-username?username=${encodeURIComponent(name)}`,
-          {
-            cache: "no-store",
-            signal: controller.signal,
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Username check failed");
+      const response = await fetch(
+        `/api/check-username?username=${encodeURIComponent(name)}`,
+        {
+          cache: "no-store",
+          signal: controller.signal,
         }
+      );
 
-        const data = await response.json();
-
-        if (data.available === false) {
-          setError(
-            "This username is taken. Try another one."
-          );
-
-          return;
-        }
-
-        if (data.available !== true) {
-          throw new Error("Invalid API response");
-        }
+      if (!response.ok) {
+        throw new Error("Username check failed");
       }
 
-      await animationDelay;
+      const result = await response.json();
 
-      if (controller.signal.aborted) return;
+      if (typeof result.available !== "boolean") {
+        throw new Error("Invalid response");
+      }
+
+      if (!result.available) {
+        setError("That username is taken. Try another one.");
+        return;
+      }
 
       window.location.assign(
-        name
-          ? `/create?username=${encodeURIComponent(name)}`
-          : "/create"
+        `/create?username=${encodeURIComponent(name)}`
       );
     } catch {
-      setError(
-        "Couldn't check that name. Please try again."
-      );
+      setError("Couldn’t check your username. Please try again.");
     } finally {
-      clearTimeout(timer);
-
-      requestRef.current = null;
-
+      window.clearTimeout(timeout);
       setBusy(false);
     }
   }
 
-  if (user?.username) {
+  if (me) {
     return (
-      <div className="owner-action">
+      <div className="claim-wrap">
         <a
           className="claim-button"
-          href={`/${encodeURIComponent(user.username)}`}
+          href={`/${encodeURIComponent(me)}`}
         >
           <span>Open my page</span>
-
-          <span className="claim-arrow">
-            <i className="fas fa-arrow-up" />
-          </span>
+          <Icon name="arrow-right" />
         </a>
+
+        <p className="claim-note">
+          <Icon name="check" />
+          linkitin.site/{me}
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="claim-wrapper">
-      <form
-        className={`claim-form ${error ? "form-error" : ""}`}
-        onSubmit={submit}
-      >
-        <label
-          className="username-field"
-          htmlFor={id}
-        >
-          <span className="domain-prefix">
-            linkitin.site/
-          </span>
+    <div className="claim-wrap">
+      <form className="claim-form" onSubmit={submit}>
+        <label className="username-field">
+          <span>linkitin.site/</span>
 
           <input
-            ref={inputRef}
-            id={id}
-            name="username"
-            type="text"
-            value={username}
+            aria-label="Choose your username"
+            value={name}
             placeholder="yourname"
             maxLength={24}
-            autoComplete="off"
             autoCapitalize="none"
+            autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            readOnly={busy}
-            aria-label="Choose your username"
-            aria-invalid={Boolean(error)}
-            aria-describedby={`${id}-status`}
-            onChange={(event) => {
-              const value = event.target.value
-                .toLowerCase()
-                .replace(/[^a-z0-9_-]/g, "");
+            disabled={busy}
+            onChange={(e) => {
+              setError("");
 
-              setUsername(value);
+              setName(
+                e.target.value
+                  .toLowerCase()
+                  .replace(/[^a-z0-9_-]/g, "")
+              );
             }}
           />
-
-          {username && !busy && (
-            <span
-              className="username-length"
-              aria-hidden="true"
-            >
-              {username.length}/24
-            </span>
-          )}
-
-          <span className="input-line" />
         </label>
 
         <button
           type="submit"
           disabled={busy}
-          aria-busy={busy}
-          onPointerDown={handleRipple}
-          className={`claim-button ${busy ? "loading" : ""}`}
+          className={`claim-button ${pressed ? "pressed" : ""}`}
         >
-          <span className="claim-button-text">
-            {busy
-              ? username
-                ? "Checking..."
-                : "Opening..."
-              : "Claim my link"}
-          </span>
+          <span>{busy ? "Checking…" : "Claim my link"}</span>
 
-          <span className="claim-arrow">
-            {busy ? (
-              <i className="fas fa-spinner fa-spin" />
-            ) : (
-              <i className="fas fa-arrow-up" />
-            )}
-          </span>
+          <i
+            aria-hidden="true"
+            className={
+              busy
+                ? "fas fa-circle-notch fa-spin"
+                : "fas fa-arrow-right"
+            }
+          />
         </button>
       </form>
 
-      <div
-        className={`claim-status ${error ? "error" : ""}`}
-        id={`${id}-status`}
+      <p
+        className={`claim-note ${error ? "error" : ""}`}
         role="status"
-        aria-live="polite"
       >
         {error ? (
-          <>
-            <i className="fas fa-circle-exclamation" />
-
-            {error}
-          </>
+          error
         ) : (
           <>
-            <i className="fas fa-check" />
-
-            Free to create
-
-            <span className="small-dot" />
-
-            No login needed
+            <Icon name="check" />
+            Completely free
+            <span>·</span>
+            No login required
           </>
         )}
+      </p>
+    </div>
+  );
+}
+
+/* =========================================
+   FEATURE SECTION
+   ========================================= */
+
+function Feature({
+  id,
+  icon,
+  brand = false,
+  label,
+  title,
+  description,
+  color = "#8551c4",
+  reverse = false,
+  children,
+}) {
+  return (
+    <section
+      id={id}
+      className={`feature ${reverse ? "reverse" : ""}`}
+      style={{ "--accent": color }}
+    >
+      <Reveal className="feature-copy">
+        <div className="eyebrow">
+          <Icon name={icon} brand={brand} />
+          {label}
+        </div>
+
+        <h2>{title}</h2>
+
+        <p>{description}</p>
+      </Reveal>
+
+      <Reveal className="feature-art">{children}</Reveal>
+    </section>
+  );
+}
+
+/* =========================================
+   WHAT IS LINKITIN
+   ========================================= */
+
+function LinkAnimation() {
+  return (
+    <div
+      className="flow"
+      role="img"
+      aria-label="Photos, social accounts, birthday, music and promotional links come together in one Linkitin link."
+    >
+      <div className="flow-orbit orbit-one" />
+      <div className="flow-orbit orbit-two" />
+
+      {FLOW_ITEMS.map(([icon, label, color], i) => {
+        const angle = (i / FLOW_ITEMS.length) * Math.PI * 2;
+
+        return (
+          <div
+            key={label}
+            className="flow-item"
+            style={{
+              "--x": `${Math.cos(angle) * 34}%`,
+              "--y": `${Math.sin(angle) * 36}%`,
+              "--delay": `${i * 0.16}s`,
+            }}
+          >
+            <div className="flow-chip">
+              <i className={icon} style={{ color }} />
+              <span>{label}</span>
+            </div>
+          </div>
+        );
+      })}
+
+      <div className="flow-center">
+        <div className="flow-person">
+          <Avatar person={PEOPLE[0]} />
+        </div>
+
+        <div className="flow-result">
+          <Icon name="link" />
+          linkitin.site/samarth
+        </div>
       </div>
     </div>
   );
 }
 
 /* =========================================
-   WHAT IS LINKITIN
-========================================= */
+   AI BIO DEMO
+   ========================================= */
 
-function LinkMerge() {
-  const ref = useRef(null);
+function BioDemo({ paused }) {
+  const [index, setIndex] = useState(0);
+  const [length, setLength] = useState(BIOS[0].long.length);
 
-  const [active, setActive] = useState(false);
+  const bio = BIOS[index];
 
   useEffect(() => {
-    const element = ref.current;
-
-    if (!element) return;
-
-    if (!("IntersectionObserver" in window)) {
-      setActive(true);
+    if (
+      paused ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setLength(bio.long.length);
       return;
     }
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setActive(entry.isIntersecting);
-      },
-      {
-        threshold: 0.1,
+    let timer;
+    let current = 0;
+
+    setLength(0);
+
+    function type() {
+      current += 1;
+      setLength(current);
+
+      if (current < bio.long.length) {
+        timer = window.setTimeout(type, 26);
+      } else {
+        timer = window.setTimeout(() => {
+          setIndex((old) => (old + 1) % BIOS.length);
+        }, 3300);
       }
-    );
+    }
 
-    observer.observe(element);
+    timer = window.setTimeout(type, 600);
 
-    return () => observer.disconnect();
-  }, []);
+    return () => window.clearTimeout(timer);
+  }, [bio, paused]);
 
   return (
-    <section
-      id="how-it-works"
-      className="how-section"
-      ref={ref}
-    >
-      <Reveal className="how-copy">
-        <h2 className="heading">
-          What is Linkitin?
-        </h2>
+    <div className="bio-demo">
+      <div className="bio-prompt">
+        <Icon name="pen" />
+        <span>{bio.short}</span>
+      </div>
 
-        <p className="description">
-          Linkitin is your personal space on the
-          internet. A place to introduce yourself,
-          share your photo, show your skills and tell
-          the world what makes you, you.
-        </p>
+      <div className="bio-arrow">
+        <Icon name="arrow-down" />
+      </div>
 
-        <p className="description">
-          From your favourite games and music to
-          your hobbies, projects and social accounts,
-          bring everything together in one link.
-          Connect with friends, share your work and
-          help new people discover you.
-        </p>
-      </Reveal>
-
-      <div
-        className={`merge-stage ${active ? "running" : ""}`}
-        aria-hidden="true"
-      >
-        <div className="merge-aura" />
-
-        <div className="merge-socials">
-          {SOCIALS.slice(0, 5).map(
-            ([name, icon, color], index) => (
-              <div
-                className="merge-social"
-                key={name}
-                style={{
-                  color,
-                  "--position": index - 2,
-                  "--item-delay": `${index * 130}ms`,
-                }}
-              >
-                <i className={icon} />
-              </div>
-            )
-          )}
+      <div className="bio-output">
+        <div className="bio-heading">
+          <Icon name="wand-magic-sparkles" />
+          AI bio example
         </div>
 
-        {MERGE_ITEMS.map((item, index) => (
-          <div
-            key={item.text}
-            className="merge-piece"
-            style={{
-              "--index": index,
-              "--piece-delay": `${0.8 + index * 0.62}s`,
+        <p aria-hidden="true">
+          {bio.long.slice(0, length)}
+          <span className="cursor" />
+        </p>
+
+        <span className="sr-only">{bio.long}</span>
+      </div>
+
+      <div className="demo-dots">
+        {BIOS.map((item, i) => (
+          <button
+            key={item.short}
+            aria-label={`Show bio example ${i + 1}`}
+            aria-pressed={i === index}
+            onClick={() => setIndex(i)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* =========================================
+   ABOUT ME
+   ========================================= */
+
+function AboutExample() {
+  return (
+    <div className="about-example">
+      <Avatar person={PEOPLE[0]} />
+
+      <h3>Samarth</h3>
+
+      <span className="location">
+        <Icon name="location-dot" />
+        Sagara, Karnataka
+      </span>
+
+      <p>
+        Hi, I’m Samarth. I build websites, experiment with new
+        technology and occasionally stay up way too late fixing
+        one tiny bug.
+      </p>
+
+      <div className="about-details">
+        <span>
+          <Icon name="cake-candles" />
+          14 August
+        </span>
+
+        <span>
+          <Icon name="gamepad" />
+          Gaming
+        </span>
+
+        <span>
+          <Icon name="camera" />
+          Photography
+        </span>
+      </div>
+
+      <small>Example profile</small>
+    </div>
+  );
+}
+
+/* =========================================
+   INTERACTIVE BADGES
+   ========================================= */
+
+function BadgeDemo({ paused }) {
+  const [selected, setSelected] = useState(0);
+  const [manual, setManual] = useState(false);
+
+  useEffect(() => {
+    if (
+      manual ||
+      paused ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setSelected((old) => (old + 1) % BADGES.length);
+    }, 2500);
+
+    return () => window.clearInterval(timer);
+  }, [manual, paused]);
+
+  const [name, icon, color, background] = BADGES[selected];
+
+  return (
+    <div className="badge-demo">
+      <div className="badge-preview">
+        <Avatar person={PEOPLE[0]} />
+
+        <h3>Samarth</h3>
+
+        <span
+          key={name}
+          className="profile-badge"
+          style={{ color, background }}
+        >
+          <Icon name={icon} />
+          {name}
+        </span>
+      </div>
+
+      <div className="badge-options">
+        {BADGES.map(([text, symbol, tint], index) => (
+          <button
+            key={text}
+            aria-pressed={selected === index}
+            onClick={() => {
+              setManual(true);
+              setSelected(index);
             }}
           >
             <i
-              className={item.icon}
-              style={{
-                color: item.color,
-              }}
+              aria-hidden="true"
+              className={`fas fa-${symbol}`}
+              style={{ color: tint }}
             />
-
-            <span>{item.text}</span>
-          </div>
+            {text}
+          </button>
         ))}
-
-        <div className="merge-core">
-          <span className="core-ring ring-one" />
-
-          <span className="core-ring ring-two" />
-
-          <i className="fas fa-link" />
-        </div>
-
-        <div className="merge-result">
-          <i className="fas fa-link" />
-
-          <span>
-            linkitin.site/<strong>samartha</strong>
-          </span>
-        </div>
-
-        <div className="merge-caption">
-          Everything about you. One link.
-        </div>
       </div>
 
-      <span className="sr-only">
-        Your photo, skills, hobbies, social accounts
-        and music combine into one personal link.
-      </span>
-    </section>
+      <small>Choose a badge to see how it looks.</small>
+    </div>
   );
 }
 
 /* =========================================
-   MEMORABLE USERNAME
-========================================= */
+   SOCIAL ICONS
+   ========================================= */
 
-function MemorableSection({
-  username,
-  user,
-}) {
-  const handle =
-    user?.username || username || "yourname";
-
+function SocialDemo() {
   return (
-    <Reveal className="feature-section memorable-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="fas fa-link" />
-
-          Your personal address
-        </span>
-
-        <h2 className="heading">
-          Easy to say.
-          <br />
-          Easy to remember.
-        </h2>
-
-        <p className="description">
-          Pick a username that feels like you.
-          Give your friends one simple address
-          they can remember without searching
-          through different apps.
-        </p>
-      </div>
-
-      <div className="feature-visual">
-        <div className="memorable-example">
-          <span className="memorable-domain">
-            linkitin.site
+    <div className="social-grid">
+      {SOCIALS.map(([icon, name, color], index) => (
+        <div
+          className="social-item"
+          key={name}
+          style={{
+            "--delay": `${index * 0.15}s`,
+          }}
+        >
+          <span style={{ color }}>
+            <Icon name={icon} brand />
           </span>
 
-          <div className="memorable-name">
-            <span>/</span>
-
-            <strong key={handle}>
-              {handle}
-            </strong>
-          </div>
-
-          <a href="#welcome" className="choose-link">
-            Choose your username
-
-            <i className="fas fa-arrow-up" />
-          </a>
+          <small>{name}</small>
         </div>
-      </div>
-    </Reveal>
+      ))}
+    </div>
   );
 }
 
 /* =========================================
-   IDENTITY
-========================================= */
+   CREATOR PROMOTIONS
+   ========================================= */
 
-function IdentitySection() {
+function PromotionDemo() {
   return (
-    <Reveal className="feature-section reverse identity-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="far fa-user" />
+    <div className="promotion-list">
+      {PROMOTIONS.map(([icon, title, action, background], index) => (
+        <div
+          key={title}
+          className="promotion-row"
+          style={{ "--delay": `${index * 0.14}s` }}
+        >
+          <span className="promotion-icon" style={{ background }}>
+            <Icon name={icon} />
+          </span>
 
-          About you
-        </span>
-
-        <h2 className="heading">
-          More than
-          <br />
-          a username.
-        </h2>
-
-        <p className="description">
-          Introduce yourself with a photo and
-          a few words. Talk about what you do,
-          what you enjoy and what you are
-          currently working on.
-        </p>
-
-        <p className="description">
-          Need help getting started? Turn one
-          simple sentence into a personal bio
-          with AI.
-        </p>
-      </div>
-
-      <div className="feature-visual">
-        <div className="identity-example">
-          <div className="identity-name">
-            Samarth
+          <div>
+            <strong>{title}</strong>
+            <small>{action}</small>
           </div>
 
-          <div className="identity-location">
-            <i className="fas fa-location-dot" />
-
-            Bengaluru, India
-          </div>
-
-          <blockquote>
-            “I build web apps, explore new
-            technology and rarely turn down
-            a game of chess.”
-          </blockquote>
-
-          <div className="identity-interests">
-            <span>
-              <i className="fas fa-code" />
-
-              Development
-            </span>
-
-            <span>
-              <i className="fas fa-camera" />
-
-              Photography
-            </span>
-
-            <span>
-              <i className="fas fa-gamepad" />
-
-              Gaming
-            </span>
-          </div>
+          <Icon name="arrow-up-right-from-square" />
         </div>
-      </div>
-    </Reveal>
-  );
-}
-
-/* =========================================
-   SOCIAL ACCOUNTS
-========================================= */
-
-function SocialSection() {
-  return (
-    <Reveal className="feature-section social-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="fas fa-share-nodes" />
-
-          Social accounts
-        </span>
-
-        <h2 className="heading">
-          Everywhere
-          <br />
-          you are.
-        </h2>
-
-        <p className="description">
-          Give your friends one place to find
-          your Instagram, YouTube, GitHub,
-          Telegram and other social accounts.
-        </p>
-      </div>
-
-      <div className="feature-visual social-visual">
-        <div className="social-orbit">
-          <div className="orbit-line orbit-outer" />
-
-          <div className="orbit-line orbit-inner" />
-
-          <div className="orbit-center">
-            <i className="fas fa-link" />
-          </div>
-
-          {SOCIALS.map(
-            ([name, icon, color], index) => {
-              const angle =
-                (index * 360) / SOCIALS.length;
-
-              return (
-                <div
-                  className="orbit-position"
-                  key={name}
-                  style={{
-                    "--angle": `${angle}deg`,
-                    "--negative-angle": `${-angle}deg`,
-                    "--item-delay": `${index * 110}ms`,
-                  }}
-                >
-                  <div
-                    className="orbit-icon"
-                    title={name}
-                    style={{ color }}
-                  >
-                    <i className={icon} />
-
-                    <span className="sr-only">
-                      {name}
-                    </span>
-                  </div>
-                </div>
-              );
-            }
-          )}
-        </div>
-      </div>
-    </Reveal>
-  );
-}
-
-/* =========================================
-   PROJECTS AND PROMOTIONS
-========================================= */
-
-function ProjectsSection() {
-  const examples = [
-    {
-      icon: "fas fa-globe",
-      title: "My portfolio",
-      subtitle: "samarthags.in",
-    },
-    {
-      icon: "fab fa-github",
-      title: "Open-source projects",
-      subtitle: "github.com/samarthags",
-    },
-    {
-      icon: "fas fa-bullhorn",
-      title: "Latest announcement",
-      subtitle: "Share something new",
-    },
-  ];
-
-  return (
-    <Reveal className="feature-section reverse projects-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="fas fa-arrow-up-right-from-square" />
-
-          Projects and promotions
-        </span>
-
-        <h2 className="heading">
-          Show what
-          <br />
-          you create.
-        </h2>
-
-        <p className="description">
-          Share your portfolio, promote a project,
-          showcase your latest work or direct
-          visitors to something you are proud of.
-        </p>
-      </div>
-
-      <div className="feature-visual">
-        <div className="project-examples">
-          {examples.map((item, index) => (
-            <div
-              key={item.title}
-              className="project-example"
-              style={{
-                "--item-delay": `${index * 140}ms`,
-              }}
-            >
-              <i className={item.icon} />
-
-              <div>
-                <strong>{item.title}</strong>
-
-                <span>{item.subtitle}</span>
-              </div>
-
-              <i className="fas fa-arrow-up-right-from-square project-arrow" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </Reveal>
+      ))}
+    </div>
   );
 }
 
 /* =========================================
    SPOTIFY
-========================================= */
+   ========================================= */
 
-function SpotifySection() {
+function SpotifyDemo() {
   return (
-    <Reveal className="feature-section spotify-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="fab fa-spotify" />
-
-          Spotify
-        </span>
-
-        <h2 className="heading">
-          What’s on
-          <br />
-          repeat?
-        </h2>
-
-        <p className="description">
-          Music says a lot about you. Add your
-          favourite Spotify track and let friends
-          discover what you have been listening to.
-        </p>
+    <div className="spotify-demo">
+      <div className="spotify-brand">
+        <Icon name="spotify" brand />
+        Spotify
       </div>
 
-      <div className="feature-visual">
-        <div className="spotify-example">
-          <div className="spotify-brand">
-            <i className="fab fa-spotify" />
-
-            <span>Spotify</span>
-          </div>
-
-          <div className="spotify-track">
-            <small>FAVOURITE TRACK</small>
-
-            <strong>Stay</strong>
-
-            <span>King</span>
-          </div>
-
-          <div className="spotify-note">
-            Featured on your Linkitin page
-          </div>
+      <div className="song-row">
+        <div className="song-cover">
+          <Icon name="spotify" brand />
         </div>
+
+        <div className="song-info">
+          <small>MY FAVOURITE SONG</small>
+          <strong>Stay</strong>
+          <span>King</span>
+        </div>
+
+        <a
+          href="https://open.spotify.com/search/Stay%20King"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Find Stay by King on Spotify"
+        >
+          <Icon name="arrow-up-right-from-square" />
+        </a>
       </div>
-    </Reveal>
+
+      <p>A little more about you, through music.</p>
+    </div>
   );
 }
 
 /* =========================================
-   NATIVE SHARING
-========================================= */
+   EASY TO REMEMBER
+   ========================================= */
 
-function ShareSection({ user }) {
-  const [message, setMessage] = useState("");
+function AddressDemo({ username, paused }) {
+  const examples = ["samarth", "aisha", "rohan", "yourname"];
 
-  const timer = useRef(null);
-
-  const link = user?.username
-    ? `${CONFIG.url}/${encodeURIComponent(user.username)}`
-    : CONFIG.url;
+  const [index, setIndex] = useState(0);
 
   useEffect(() => {
-    return () => clearTimeout(timer.current);
-  }, []);
+    if (
+      username ||
+      paused ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
 
-  function showMessage(value) {
-    clearTimeout(timer.current);
+    const timer = window.setInterval(() => {
+      setIndex((old) => (old + 1) % 4);
+    }, 2600);
 
-    setMessage(value);
+    return () => window.clearInterval(timer);
+  }, [username, paused]);
 
-    timer.current = setTimeout(() => {
-      setMessage("");
-    }, 3000);
-  }
+  const current = username || examples[index];
 
-  async function copyLink() {
+  return (
+    <div className="address-demo">
+      <div className="address-icon">
+        <Icon name="link" />
+      </div>
+
+      <div className="address-text">
+        linkitin.site/
+        <strong key={current}>{current}</strong>
+      </div>
+
+      <p>Easy to say. Easy to remember.</p>
+    </div>
+  );
+}
+
+/* =========================================
+   SHARE
+   ========================================= */
+
+function ShareDemo({ me }) {
+  const [message, setMessage] = useState("");
+
+  const url = me
+    ? `${SITE}/${encodeURIComponent(me)}`
+    : SITE;
+
+  async function copy(instagram = false) {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(url);
 
-      showMessage("Link copied!");
+      setMessage(
+        instagram
+          ? "Copied! Paste it into your Instagram profile links."
+          : "Link copied!"
+      );
     } catch {
-      setMessage(`Copy this address: ${link}`);
+      setMessage(`Copy this link manually — ${url}`);
     }
   }
 
-  async function shareLink() {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Linkitin",
-          text: "Check out Linkitin",
-          url: link,
-        });
+  async function share() {
+    if (!navigator.share) {
+      await copy();
+      return;
+    }
 
-        return;
-      } catch (error) {
-        if (error.name === "AbortError") return;
+    try {
+      await navigator.share({
+        title: "Linkitin",
+        text: me ? "Check out my Linkitin page" : "Discover Linkitin",
+        url,
+      });
+
+      setMessage("Shared successfully.");
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        await copy();
       }
     }
-
-    await copyLink();
   }
 
   return (
-    <Reveal className="feature-section reverse share-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="fas fa-share-nodes" />
+    <div className="share-demo">
+      <div className="share-address">
+        <Icon name="link" />
+        <span>{url.replace("https://", "")}</span>
 
-          Sharing
-        </span>
-
-        <h2 className="heading">
-          One link.
-          <br />
-          Anywhere.
-        </h2>
-
-        <p className="description">
-          Add it to your social bio, send it
-          through a group chat or let someone
-          scan your profile QR code when you
-          meet in person.
-        </p>
+        <button
+          onClick={() => copy()}
+          aria-label="Copy link"
+        >
+          <Icon name="copy" />
+        </button>
       </div>
 
-      <div className="feature-visual">
-        <div className="share-example">
-          <div className="share-symbol">
-            <i className="fas fa-share-nodes" />
-          </div>
+      <div className="share-actions">
+        <button onClick={() => copy(true)}>
+          <i className="fab fa-instagram" style={{ color: "#d54879" }} />
+          Instagram bio
+        </button>
 
-          <div className="share-address">
-            {link.replace("https://", "")}
-          </div>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(url)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <i className="fab fa-whatsapp" style={{ color: "#159d53" }} />
+          WhatsApp
+        </a>
 
-          <div className="share-buttons">
-            <button
-              type="button"
-              onClick={copyLink}
-            >
-              <i className="far fa-copy" />
+        <a
+          href={`https://t.me/share/url?url=${encodeURIComponent(url)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <i className="fab fa-telegram" style={{ color: "#278bc4" }} />
+          Telegram
+        </a>
 
-              Copy link
-            </button>
-
-            <button
-              type="button"
-              className="share-main"
-              onClick={shareLink}
-            >
-              <i className="fas fa-share-nodes" />
-
-              Share
-            </button>
-          </div>
-
-          <div
-            className="share-message"
-            role="status"
-          >
-            {message}
-          </div>
-        </div>
+        <button onClick={share}>
+          <Icon name="share-nodes" />
+          More apps
+        </button>
       </div>
-    </Reveal>
+
+      <p className="share-status" role="status">
+        {message ||
+          (me
+            ? "Share your Linkitin profile."
+            : "Try sharing the Linkitin homepage.")}
+      </p>
+    </div>
   );
 }
 
 /* =========================================
    ANALYTICS
-========================================= */
+   ========================================= */
 
-function AnalyticsSection() {
+function AnalyticsDemo() {
   return (
-    <Reveal className="feature-section analytics-section">
-      <div className="feature-copy">
-        <span className="feature-label">
-          <i className="fas fa-chart-simple" />
-
-          Analytics
-        </span>
-
-        <h2 className="heading">
-          See what
-          <br />
-          gets noticed.
-        </h2>
-
-        <p className="description">
-          Understand how people interact with
-          your page. Track profile views, link
-          clicks, shares, song plays and your
-          Itin score.
-        </p>
-
-        <div className="privacy-note">
-          <i className="fas fa-lock" />
-
-          Private analytics for the profile owner
-        </div>
+    <div className="analytics">
+      <div className="analytics-head">
+        <strong>Your activity</strong>
+        <small>Demo · 7 days</small>
       </div>
 
-      <div className="feature-visual">
-        <div className="analytics-example">
-          <div className="analytics-heading">
-            <strong>Profile activity</strong>
-
-            <small>Example data</small>
+      {STATS.map(([label, number, width], index) => (
+        <div key={label} className="analytics-item">
+          <div>
+            <span>{label}</span>
+            <strong>{number}</strong>
           </div>
 
-          <div className="analytics-stats">
-            <div>
-              <strong>
-                <AnimatedNumber value={10248} />
-              </strong>
-
-              <span>Views</span>
-            </div>
-
-            <div>
-              <strong>
-                <AnimatedNumber value={2846} />
-              </strong>
-
-              <span>Clicks</span>
-            </div>
-
-            <div>
-              <strong>
-                <AnimatedNumber value={8460} />
-              </strong>
-
-              <span>Itin score</span>
-            </div>
-          </div>
-
-          <div className="chart" aria-hidden="true">
-            {CHART_DATA.map((height, index) => (
-              <div
-                key={index}
-                className="chart-bar"
-                style={{
-                  height: `${height}%`,
-                  "--bar-delay": `${index * 70}ms`,
-                }}
-              />
-            ))}
-          </div>
-
-          <div className="chart-labels">
-            <span>Mon</span>
-            <span>Wed</span>
-            <span>Fri</span>
-            <span>Sun</span>
+          <div className="bar">
+            <span
+              style={{
+                width: `${width}%`,
+                "--delay": `${index * 0.15}s`,
+              }}
+            />
           </div>
         </div>
-      </div>
-    </Reveal>
+      ))}
+    </div>
   );
 }
 
 /* =========================================
-   BENEFITS
-========================================= */
+   SEARCH DISCOVERY
+   ========================================= */
 
-function Benefits() {
-  const benefits = [
-    {
-      icon: "fas fa-user-check",
-      title: "No login needed.",
-      text: "Create a page without entering an email or remembering another password.",
-      color: "#9343d8",
-    },
-    {
-      icon: "fas fa-ban",
-      title: "No advertisements.",
-      text: "Keep the focus on your profile, your links and the things you share.",
-      color: "#e34071",
-    },
-    {
-      icon: "fas fa-shield-halved",
-      title: "Private editing.",
-      text: "Editing access stays in your browser. Your published profile is public.",
-      color: "#4476df",
-    },
-    {
-      icon: "fas fa-mobile-screen",
-      title: "Every device.",
-      text: "Your page adapts to mobile phones, tablets and desktop screens.",
-      color: "#bf791b",
-    },
-    {
-      icon: "fas fa-wand-magic-sparkles",
-      title: "AI-assisted bios.",
-      text: "Turn a few words about yourself into a personal introduction.",
-      color: "#b041bc",
-    },
-    {
-      icon: "fas fa-gift",
-      title: "Free to create.",
-      text: "Build your personal page and share it without a subscription.",
-      color: "#171717",
-    },
+function SearchDemo() {
+  return (
+    <div className="search-demo">
+      <div className="search-box">
+        <Icon name="magnifying-glass" />
+        Samarth developer Sagara
+      </div>
+
+      <div className="search-result">
+        <div className="search-site">
+          <span>L</span>
+
+          <div>
+            <strong>Linkitin</strong>
+            <small>linkitin.site/samarth</small>
+          </div>
+        </div>
+
+        <h3>Samarth — Full-stack developer</h3>
+
+        <p>
+          Discover Samarth’s projects, social profiles, skills
+          and favourite music in one place.
+        </p>
+      </div>
+
+      <small>Illustrative search result</small>
+    </div>
+  );
+}
+
+/* =========================================
+   PRIVACY
+   ========================================= */
+
+function PrivacyDemo() {
+  const items = [
+    ["lock", "Private editing access", "Keep your editing browser safe."],
+    ["eye", "Public by choice", "Only share details you want people to see."],
+    ["chart-simple", "Owner analytics", "View your page activity privately."],
+    ["rectangle-ad", "Ad-free profiles", "Keep the focus on your content."],
   ];
 
   return (
-    <section
-      className="benefits-section"
-      id="benefits"
-    >
-      <Reveal className="benefits-heading">
-        <h2 className="heading">
-          The little things
-          <br />
-          that matter.
-        </h2>
-      </Reveal>
+    <div className="privacy-list">
+      {items.map(([icon, title, description]) => (
+        <div key={title}>
+          <span>
+            <Icon name={icon} />
+          </span>
 
-      <div className="benefits-grid">
-        {benefits.map((item, index) => (
-          <Reveal
-            className="benefit"
-            key={item.title}
-            delay={(index % 3) * 100}
-          >
-            <i
-              className={item.icon}
-              style={{ color: item.color }}
-            />
-
-            <h3>{item.title}</h3>
-
-            <p>{item.text}</p>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/* =========================================
-   FOOTER
-========================================= */
-
-function Footer() {
-  return (
-    <footer className="footer">
-      <div className="footer-container">
-        <div className="footer-top">
-          <div className="footer-brand">
-            <a
-              className="footer-logo"
-              href="#welcome"
-            >
-              Linkitin
-            </a>
-
-            <p>
-              One link for who you are
-              <br />
-              and everything you share.
-            </p>
+          <div>
+            <strong>{title}</strong>
+            <p>{description}</p>
           </div>
-
-          <nav
-            className="footer-nav"
-            aria-label="Footer navigation"
-          >
-            <a href="#how-it-works">
-              How it works
-            </a>
-
-            <a href="#features">
-              Features
-            </a>
-
-            <a href="#benefits">
-              Benefits
-            </a>
-
-            <a href="/create">
-              Create a page
-            </a>
-          </nav>
         </div>
-
-        <div className="footer-bottom">
-          <span>
-            © {new Date().getFullYear()} Linkitin
-          </span>
-
-          <span>
-            Built by{" "}
-
-            <a
-              href={CONFIG.portfolio}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Samartha GS
-            </a>
-          </span>
-
-          <a
-            href="#welcome"
-            className="back-top"
-          >
-            Back to top
-
-            <i className="fas fa-arrow-up" />
-          </a>
-        </div>
-      </div>
-    </footer>
+      ))}
+    </div>
   );
 }
 
 /* =========================================
-   COMPLETE STYLES
-========================================= */
-
-const CSS = `
-*{
-  margin:0;
-  padding:0;
-  box-sizing:border-box;
-}
-
-html{
-  background:#fff;
-  scroll-behavior:smooth;
-  scroll-padding-top:24px;
-}
-
-body{
-  background:#fff;
-  color:#111;
-  font-family:"DM Sans",sans-serif;
-  -webkit-font-smoothing:antialiased;
-  -moz-osx-font-smoothing:grayscale;
-  text-rendering:optimizeLegibility;
-}
-
-a{
-  color:inherit;
-  text-decoration:none;
-}
-
-button,
-input{
-  font:inherit;
-  color:inherit;
-}
-
-button{
-  cursor:pointer;
-  border:0;
-  background:none;
-  -webkit-tap-highlight-color:transparent;
-}
-
-::selection{
-  background:#e8d6ff;
-  color:#111;
-}
-
-:focus-visible{
-  outline:3px solid #a960dc;
-  outline-offset:5px;
-}
-
-.home{
-  --ease:cubic-bezier(.22,1,.36,1);
-  --ink:#111014;
-  --muted:#656565;
-  --purple:#8740d1;
-  --line:#eceaec;
-
-  width:100%;
-  position:relative;
-  isolation:isolate;
-  overflow:clip;
-}
-
-.container{
-  width:min(1120px,calc(100% - 110px));
-  margin-inline:auto;
-}
-
-.sr-only{
-  position:absolute;
-  width:1px;
-  height:1px;
-  clip-path:inset(50%);
-  overflow:hidden;
-  white-space:nowrap;
-}
-
-.heading{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:clamp(43px,5vw,69px);
-  font-weight:800;
-  line-height:1.13;
-  letter-spacing:-.055em;
-  color:#121115;
-  text-wrap:balance;
-}
-
-.description{
-  font-size:clamp(17px,1.5vw,20px);
-  line-height:1.75;
-  color:#626262;
-  letter-spacing:-.018em;
-}
-
-/* BACKGROUND */
-
-.ambient{
-  position:absolute;
-  inset:0 0 auto;
-  width:100%;
-  height:880px;
-  pointer-events:none;
-  overflow:hidden;
-  z-index:-1;
-}
-
-.ambient-base{
-  position:absolute;
-  inset:0;
-  background:
-    linear-gradient(
-      115deg,
-      #dedfff 0%,
-      #efdfff 35%,
-      #ffe0ea 65%,
-      #ffe4d0 100%
-    );
-}
-
-.orb{
-  position:absolute;
-  border-radius:50%;
-  filter:blur(95px);
-  will-change:transform;
-}
-
-.orb-one{
-  width:65%;
-  height:570px;
-  top:-330px;
-  left:-15%;
-  opacity:.68;
-  background:#ad95ee;
-  animation:orbOne 17s ease-in-out infinite alternate;
-}
-
-.orb-two{
-  width:65%;
-  height:520px;
-  right:-15%;
-  top:-300px;
-  opacity:.65;
-  background:#ffb5ce;
-  animation:orbTwo 21s ease-in-out infinite alternate;
-}
-
-.orb-three{
-  width:50%;
-  height:500px;
-  top:-330px;
-  left:40%;
-  opacity:.65;
-  background:#ffc997;
-  animation:orbThree 19s ease-in-out infinite alternate;
-}
-
-.orb-four{
-  width:60%;
-  height:380px;
-  left:-15%;
-  top:0;
-  background:#bdd3ff;
-  opacity:.4;
-  animation:orbTwo 25s ease-in-out infinite alternate-reverse;
-}
-
-.silk{
-  position:absolute;
-  width:125%;
-  height:510px;
-  border-radius:50%;
-  filter:blur(20px);
-  opacity:.45;
-}
-
-.silk-one{
-  top:-390px;
-  left:-38%;
-  transform:rotate(13deg);
-  box-shadow:
-    0 8px 25px #fff,
-    0 25px 55px #cc9eff,
-    0 55px 110px #dfbdff;
-  animation:silkMove 18s ease-in-out infinite alternate;
-}
-
-.silk-two{
-  top:-355px;
-  left:35%;
-  transform:rotate(-18deg);
-  box-shadow:
-    0 8px 25px #fff,
-    0 20px 50px #ffbdac,
-    0 55px 100px #ffc1db;
-  animation:silkMove 21s ease-in-out infinite alternate-reverse;
-}
-
-.ambient-fade{
-  position:absolute;
-  inset:0;
-  background:linear-gradient(
-    180deg,
-    rgba(255,255,255,0) 0%,
-    rgba(255,255,255,.25) 22%,
-    rgba(255,255,255,.74) 49%,
-    #fff 83%
-  );
-}
-
-@keyframes orbOne{
-  to{
-    transform:translate3d(22%,23%,0) scale(1.18);
-  }
-}
-
-@keyframes orbTwo{
-  to{
-    transform:translate3d(-20%,22%,0) scale(1.14);
-  }
-}
-
-@keyframes orbThree{
-  to{
-    transform:translate3d(-18%,25%,0) scale(1.1);
-  }
-}
-
-@keyframes silkMove{
-  to{
-    translate:6% 12%;
-    rotate:7deg;
-  }
-}
-
-/* HERO */
-
-.hero{
-  position:relative;
-  min-height:100vh;
-  min-height:100svh;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  padding:145px 24px 105px;
-  text-align:center;
-}
-
-.hero-content{
-  position:relative;
-  width:100%;
-  max-width:900px;
-  margin-top:35px;
-}
-
-.hero-title{
-  display:inline-flex;
-  align-items:baseline;
-  justify-content:center;
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-weight:800;
-  font-size:clamp(85px,11.8vw,158px);
-  line-height:1.13;
-  letter-spacing:-.065em;
-  padding-right:.055em;
-  color:#101014;
-  cursor:default;
-}
-
-.hero-title>span{
-  display:inline-block;
-  transform-origin:bottom center;
-
-  animation:
-    letterEnter .85s var(--letter-delay)
-      var(--ease) both,
-    letterWave 5s
-      calc(1.2s + var(--letter-delay))
-      ease-in-out infinite;
-}
-
-@keyframes letterEnter{
-  0%{
-    opacity:0;
-    translate:0 35px;
-    rotate:6deg;
-    filter:blur(8px);
-  }
-
-  100%{
-    opacity:1;
-    translate:0 0;
-    rotate:0deg;
-    filter:blur(0);
-  }
-}
-
-@keyframes letterWave{
-  0%,32%,100%{
-    transform:translateY(0) rotate(0);
-  }
-
-  13%{
-    transform:translateY(-.06em) rotate(-1deg);
-  }
-
-  22%{
-    transform:translateY(.012em) rotate(.5deg);
-  }
-}
-
-.hero-description{
-  max-width:560px;
-  margin:28px auto 0;
-  color:#524f56;
-  font-size:clamp(19px,2vw,25px);
-  font-weight:400;
-  line-height:1.55;
-  letter-spacing:-.028em;
-  text-wrap:balance;
-  animation:fadeUp .9s .3s var(--ease) both;
-}
-
-@keyframes fadeUp{
-  from{
-    opacity:0;
-    transform:translateY(22px);
-  }
-
-  to{
-    opacity:1;
-    transform:translateY(0);
-  }
-}
-
-/* USERNAME FIELD */
-
-.claim-wrapper{
-  max-width:590px;
-  width:100%;
-  margin:42px auto 0;
-  animation:fadeUp 1s .4s var(--ease) both;
-}
-
-.claim-form{
-  display:flex;
-  align-items:center;
-  gap:20px;
-  width:100%;
-}
-
-.username-field{
-  position:relative;
-  display:flex;
-  align-items:center;
-  flex:1;
-  min-width:0;
-  min-height:60px;
-  padding:0 4px;
-  cursor:text;
-}
-
-.domain-prefix{
-  font-family:"DM Sans",sans-serif;
-  font-size:20px;
-  color:#605e65;
-  letter-spacing:-.035em;
-  white-space:nowrap;
-}
-
-.username-field input{
-  width:100%;
-  min-width:0;
-  height:58px;
-  background:transparent;
-  border:0;
-  outline:none;
-  font-size:20px;
-  font-weight:700;
-  letter-spacing:-.035em;
-  color:#813cc8;
-  caret-color:#813cc8;
-}
-
-.username-field input::placeholder{
-  color:#8e45cf;
-  opacity:1;
-  transition:opacity .25s;
-}
-
-.username-field input:focus::placeholder{
-  opacity:.4;
-}
-
-.username-length{
-  font-size:11px;
-  color:#999;
-  white-space:nowrap;
-  padding-left:6px;
-}
-
-.input-line{
-  position:absolute;
-  bottom:0;
-  left:0;
-  right:0;
-  height:2px;
-  border-radius:8px;
-  background:
-    linear-gradient(
-      90deg,
-      #8f41db,
-      #ed55a1,
-      #ffa258,
-      #8f41db
-    );
-  background-size:220% 100%;
-  animation:lineFlow 6s linear infinite;
-  transition:
-    height .25s,
-    box-shadow .25s;
-}
-
-.username-field:focus-within .input-line{
-  height:3px;
-  box-shadow:0 3px 14px #b567e83b;
-}
-
-@keyframes lineFlow{
-  to{
-    background-position:220% 50%;
-  }
-}
-
-/* CLAIM BUTTON */
-
-.claim-button{
-  position:relative;
-  display:inline-flex;
-  align-items:center;
-  justify-content:space-between;
-  overflow:hidden;
-  isolation:isolate;
-  gap:24px;
-  min-height:60px;
-  min-width:210px;
-  padding:7px 7px 7px 25px;
-  border-radius:60px;
-  background:#111014;
-  color:#fff;
-  font-size:16px;
-  font-weight:700;
-  letter-spacing:-.02em;
-  white-space:nowrap;
-
-  transition:
-    transform .3s var(--ease),
-    background .3s,
-    box-shadow .3s;
-}
-
-.claim-button-text{
-  position:relative;
-  z-index:2;
-}
-
-.claim-arrow{
-  display:grid;
-  place-items:center;
-  flex-shrink:0;
-  position:relative;
-  z-index:2;
-  width:46px;
-  height:46px;
-  background:#e8d9ff;
-  border-radius:50%;
-  color:#16121c;
-  font-size:19px;
-
-  transition:
-    transform .45s var(--ease),
-    background .3s;
-}
-
-.claim-arrow .fa-arrow-up{
-  transform:rotate(45deg);
-  transition:transform .4s var(--ease);
-}
-
-.claim-button:hover{
-  transform:translateY(-3px);
-  box-shadow:0 12px 30px #00000020;
-}
-
-.claim-button:hover .claim-arrow{
-  transform:scale(1.04);
-  background:#f2e9ff;
-}
-
-.claim-button:hover .fa-arrow-up{
-  transform:rotate(90deg);
-}
-
-.claim-button:active{
-  transform:scale(.965);
-}
-
-.claim-button::after{
-  content:"";
-  position:absolute;
-  width:40%;
-  height:200%;
-  top:-50%;
-  left:-70%;
-  transform:rotate(25deg);
-
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(255,255,255,.14),
-      transparent
-    );
-
-  transition:left .75s var(--ease);
-}
-
-.claim-button:hover::after{
-  left:140%;
-}
-
-.claim-button.loading::before{
-  content:"";
-  position:absolute;
-  top:var(--ripple-y,50%);
-  left:var(--ripple-x,50%);
-  width:230%;
-  aspect-ratio:1;
-  background:rgba(197,148,255,.38);
-  border-radius:50%;
-  animation:ripple .65s ease-out both;
-}
-
-@keyframes ripple{
-  from{
-    transform:translate(-50%,-50%) scale(0);
-    opacity:1;
-  }
-
-  to{
-    transform:translate(-50%,-50%) scale(1);
-    opacity:0;
-  }
-}
-
-.claim-button:disabled{
-  cursor:wait;
-}
-
-.claim-status{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:9px;
-  min-height:22px;
-  color:#727075;
-  font-size:14px;
-  font-weight:500;
-  margin-top:18px;
-}
-
-.claim-status i{
-  font-size:12px;
-  color:#9e4bd7;
-}
-
-.claim-status.error,
-.claim-status.error i{
-  color:#d23b52;
-}
-
-.claim-form.form-error{
-  animation:shake .35s ease;
-}
-
-@keyframes shake{
-  0%,100%{transform:translateX(0)}
-  25%{transform:translateX(-5px)}
-  50%{transform:translateX(5px)}
-  75%{transform:translateX(-3px)}
-}
-
-.small-dot{
-  width:3px;
-  height:3px;
-  background:#999;
-  border-radius:50%;
-}
-
-.owner-action{
-  margin-top:35px;
-  animation:fadeUp 1s .4s var(--ease) both;
-}
-
-/* PROFILE COUNTER */
-
-.profile-counter{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  margin-top:48px;
-  gap:4px;
-  animation:fadeUp 1s .65s var(--ease) both;
-}
-
-.counter-label{
-  font-size:14px;
-  color:#66636b;
-  font-weight:600;
-  letter-spacing:-.015em;
-}
-
-.counter-number{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  color:#151419;
-  font-size:40px;
-  line-height:1.25;
-  font-weight:800;
-  letter-spacing:-.055em;
-  font-variant-numeric:tabular-nums;
-}
-
-.counter-bottom{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:6px;
-  font-size:13px;
-  color:#77747c;
-}
-
-.counter-pulse{
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  background:#a54cde;
-  animation:counterPulse 2s infinite;
-}
-
-@keyframes counterPulse{
-  0%,100%{
-    box-shadow:0 0 0 0 #aa54dc35;
-  }
-
-  50%{
-    box-shadow:0 0 0 5px #aa54dc00;
-  }
-}
-
-.demo-label{
-  font-size:11px;
-  color:#888;
-}
-
-.scroll-link{
-  position:absolute;
-  bottom:34px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  color:#6e6b73;
-  font-size:14px;
-  font-weight:600;
-  animation:fadeUp .9s .9s var(--ease) both;
-}
-
-.scroll-link i{
-  font-size:12px;
-  animation:scrollBounce 2.5s ease-in-out infinite;
-}
-
-@keyframes scrollBounce{
-  0%,100%{transform:translateY(0)}
-  50%{transform:translateY(5px)}
-}
-
-/* SCROLL REVEAL */
-
-.reveal{
-  opacity:1;
-  transform:none;
-}
-
-.reveal.motion-ready{
-  opacity:0;
-  transition:
-    opacity .8s var(--ease) var(--reveal-delay),
-    transform .9s var(--ease) var(--reveal-delay);
-}
-
-.reveal-up.motion-ready{
-  transform:translateY(42px);
-}
-
-.reveal-left.motion-ready{
-  transform:translateX(-40px);
-}
-
-.reveal-right.motion-ready{
-  transform:translateX(40px);
-}
-
-.reveal.motion-ready.visible,
-.reveal.motion-ready:focus-within{
-  opacity:1;
-  transform:translate(0,0);
-}
-
-/* WHAT IS LINKITIN */
-
-.how-section{
-  width:min(1120px,calc(100% - 110px));
-  margin:auto;
-  padding:125px 0;
-  display:grid;
-  grid-template-columns:
-    minmax(0,1fr)
-    minmax(0,1fr);
-  align-items:center;
-  gap:75px;
-}
-
-.how-copy .description{
-  margin-top:23px;
-}
-
-.merge-stage{
-  --spacing:clamp(52px,6vw,85px);
-  --loop:11s;
-  position:relative;
-  width:100%;
-  height:420px;
-  isolation:isolate;
-}
-
-.merge-aura{
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  background:radial-gradient(
-    ellipse at center,
-    #f8efff,
-    transparent 68%
-  );
-  filter:blur(22px);
-  opacity:.8;
-}
-
-.merge-socials{
-  position:absolute;
-  inset:0;
-}
-
-.merge-social{
-  position:absolute;
-  top:0;
-  left:50%;
-  font-size:32px;
-
-  transform:translateX(
-    calc(-50% + var(--position) * var(--spacing))
-  );
-}
-
-.running .merge-social{
-  animation:
-    mergeSocial var(--loop)
-    var(--item-delay)
-    ease-in-out infinite both;
-}
-
-@keyframes mergeSocial{
-  0%{
-    opacity:0;
-    translate:0 -20px;
-  }
-
-  8%,42%{
-    opacity:1;
-    translate:0 0;
-  }
-
-  58%,100%{
-    opacity:0;
-    transform:translate(-50%,190px) scale(.12);
-  }
-}
-
-.merge-piece{
-  position:absolute;
-  top:calc(67px + var(--index) * 47px);
-  left:50%;
-  transform:translateX(-50%);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:12px;
-  font-size:16px;
-  font-weight:500;
-  color:#49454f;
-  white-space:nowrap;
-}
-
-.merge-piece i{
-  font-size:19px;
-}
-
-.merge-piece .fa-spotify{
-  font-size:23px;
-}
-
-.running .merge-piece{
-  animation:
-    pieceMerge var(--loop)
-    var(--piece-delay)
-    ease-in-out infinite both;
-}
-
-.running .merge-piece span{
-  animation:
-    typeContent var(--loop)
-    var(--piece-delay)
-    steps(24,end) infinite both;
-}
-
-@keyframes typeContent{
-  0%{
-    clip-path:inset(0 100% 0 0);
-  }
-
-  10%,100%{
-    clip-path:inset(0 0 0 0);
-  }
-}
-
-@keyframes pieceMerge{
-  0%{
-    opacity:0;
-    translate:0 15px;
-  }
-
-  9%,31%{
-    opacity:1;
-    translate:0 0;
-  }
-
-  46%,100%{
-    opacity:0;
-    transform:
-      translate(
-        -50%,
-        calc(128px - var(--index) * 47px)
-      )
-      scale(.1);
-  }
-}
-
-.merge-core{
-  position:absolute;
-  width:58px;
-  height:58px;
-  top:295px;
-  left:50%;
-  transform:translateX(-50%);
-  display:grid;
-  place-items:center;
-  background:#111;
-  color:white;
-  font-size:23px;
-  border-radius:50%;
-  z-index:3;
-}
-
-.running .merge-core{
-  animation:
-    coreAnimation var(--loop)
-    ease infinite both;
-}
-
-@keyframes coreAnimation{
-  0%,47%{
-    opacity:0;
-    transform:translate(-50%,-115px) scale(.2);
-  }
-
-  55%,70%{
-    opacity:1;
-    transform:translate(-50%,-115px) scale(1);
-  }
-
-  76%,100%{
-    opacity:0;
-    transform:translate(-50%,-115px) scale(.2);
-  }
-}
-
-.core-ring{
-  position:absolute;
-  inset:0;
-  border-radius:50%;
-  border:1px solid #b776df;
-  opacity:0;
-}
-
-.running .core-ring{
-  animation:corePulse var(--loop) ease-out infinite;
-}
-
-.running .ring-two{
-  animation-delay:.4s;
-}
-
-@keyframes corePulse{
-  0%,53%{
-    opacity:0;
-    transform:scale(1);
-  }
-
-  56%{
-    opacity:.65;
-  }
-
-  70%,100%{
-    opacity:0;
-    transform:scale(3);
-  }
-}
-
-.merge-result{
-  position:absolute;
-  top:365px;
-  left:50%;
-  transform:translateX(-50%);
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  gap:13px;
-  background:#111014;
-  color:#fff;
-  padding:17px 25px;
-  border-radius:40px;
-  font-size:18px;
-  white-space:nowrap;
-  box-shadow:0 15px 40px #00000015;
-}
-
-.running .merge-result{
-  animation:
-    finalMerge var(--loop)
-    var(--ease) infinite both;
-}
-
-@keyframes finalMerge{
-  0%,71%{
-    opacity:0;
-    transform:translate(-50%,-185px) scale(.25);
-  }
-
-  79%{
-    opacity:1;
-    transform:translate(-50%,-185px) scale(1.08);
-  }
-
-  84%,95%{
-    opacity:1;
-    transform:translate(-50%,-185px) scale(1);
-  }
-
-  100%{
-    opacity:0;
-    transform:translate(-50%,-205px) scale(.95);
-  }
-}
-
-.merge-caption{
-  position:absolute;
-  top:436px;
-  left:50%;
-  transform:translateX(-50%);
-  white-space:nowrap;
-  color:#777;
-  font-size:15px;
-}
-
-.running .merge-caption{
-  animation:
-    mergeCaption var(--loop)
-    ease infinite both;
-}
-
-@keyframes mergeCaption{
-  0%,77%{
-    opacity:0;
-    transform:translate(-50%,-165px);
-  }
-
-  84%,95%{
-    opacity:1;
-    transform:translate(-50%,-185px);
-  }
-
-  100%{
-    opacity:0;
-    transform:translate(-50%,-195px);
-  }
-}
-
-/* FEATURE SECTIONS */
-
-.feature-section{
-  display:grid;
-  grid-template-columns:
-    minmax(0,1fr)
-    minmax(0,1fr);
-  align-items:center;
-  gap:75px;
-  padding:120px 0;
-  border-top:1px solid var(--line);
-}
-
-.feature-section.reverse .feature-copy{
-  order:2;
-}
-
-.feature-section.reverse .feature-visual{
-  order:1;
-}
-
-.feature-copy{
-  min-width:0;
-}
-
-.feature-label{
-  display:flex;
-  align-items:center;
-  gap:10px;
-  font-size:16px;
-  font-weight:600;
-  color:#77747c;
-  margin-bottom:22px;
-}
-
-.feature-label i{
-  font-size:17px;
-}
-
-.feature-copy .description{
-  margin-top:23px;
-  max-width:480px;
-}
-
-.feature-visual{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  min-height:290px;
-  min-width:0;
-  position:relative;
-}
-
-/* MEMORABLE USERNAME */
-
-.memorable-section .feature-label i{
-  color:#8a48d4;
-}
-
-.memorable-example{
-  text-align:center;
-  max-width:100%;
-}
-
-.memorable-domain{
-  display:block;
-  font-size:clamp(23px,2.5vw,34px);
-  color:#777;
-  font-weight:500;
-  letter-spacing:-.04em;
-}
-
-.memorable-name{
-  margin-top:7px;
-  display:flex;
-  justify-content:center;
-  align-items:baseline;
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:clamp(36px,4.5vw,65px);
-  line-height:1.2;
-  font-weight:800;
-  letter-spacing:-.055em;
-  max-width:100%;
-}
-
-.memorable-name>span{
-  color:#bab7c0;
-}
-
-.memorable-name strong{
-  min-width:0;
-  overflow-wrap:anywhere;
-
-  background:
-    linear-gradient(
-      100deg,
-      #8037d5,
-      #ce4eb6,
-      #e58057,
-      #8037d5
-    );
-
-  background-size:230% 100%;
-  background-clip:text;
-  -webkit-background-clip:text;
-  color:transparent;
-
-  animation:
-    usernameFlow 7s linear infinite,
-    fadeUp .55s var(--ease) both;
-}
-
-@keyframes usernameFlow{
-  to{
-    background-position:230% 50%;
-  }
-}
-
-.choose-link{
-  display:inline-flex;
-  align-items:center;
-  gap:9px;
-  margin-top:25px;
-  color:#6b6471;
-  font-size:15px;
-  font-weight:600;
-}
-
-.choose-link i{
-  font-size:12px;
-  transition:transform .3s;
-}
-
-.choose-link:hover i{
-  transform:translateY(-4px);
-}
-
-/* PERSONAL IDENTITY */
-
-.identity-section .feature-label i{
-  color:#9c46da;
-}
-
-.identity-example{
-  width:100%;
-  max-width:420px;
-}
-
-.identity-name{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:clamp(35px,4vw,53px);
-  font-weight:800;
-  letter-spacing:-.055em;
-  line-height:1.2;
-}
-
-.identity-location{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  font-size:15px;
-  color:#777;
-  margin-top:10px;
-}
-
-.identity-location i{
-  font-size:13px;
-  color:#a554db;
-}
-
-.identity-example blockquote{
-  margin-top:25px;
-  font-size:clamp(20px,2vw,25px);
-  line-height:1.55;
-  color:#414047;
-  font-weight:500;
-  letter-spacing:-.03em;
-}
-
-.identity-interests{
-  display:flex;
-  align-items:center;
-  gap:20px;
-  flex-wrap:wrap;
-  margin-top:25px;
-}
-
-.identity-interests span{
-  display:inline-flex;
-  align-items:center;
-  gap:7px;
-  font-size:14px;
-  color:#65616a;
-  font-weight:500;
-}
-
-.identity-interests i{
-  color:#9650ce;
-}
-
-.visible .identity-name{
-  animation:fadeUp .7s var(--ease) both;
-}
-
-.visible .identity-location{
-  animation:fadeUp .75s .12s var(--ease) both;
-}
-
-.visible .identity-example blockquote{
-  animation:fadeUp .85s .22s var(--ease) both;
-}
-
-.visible .identity-interests{
-  animation:fadeUp .9s .35s var(--ease) both;
-}
-
-/* SOCIAL ORBIT */
-
-.social-section .feature-label i{
-  color:#4c77df;
-}
-
-.social-orbit{
-  --radius:135px;
-
-  position:relative;
-  width:340px;
-  height:340px;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-}
-
-.orbit-line{
-  position:absolute;
-  border-radius:50%;
-  border:1px dashed #dedbe5;
-}
-
-.orbit-outer{
-  width:270px;
-  height:270px;
-}
-
-.orbit-inner{
-  width:165px;
-  height:165px;
-  opacity:.65;
-}
-
-.orbit-center{
-  width:75px;
-  height:75px;
-  display:grid;
-  place-items:center;
-  background:#111014;
-  color:white;
-  border-radius:23px;
-  font-size:27px;
-  box-shadow:0 12px 28px #00000015;
-}
-
-.visible .orbit-center{
-  animation:floatCenter 5s ease-in-out infinite;
-}
-
-@keyframes floatCenter{
-  0%,100%{transform:translateY(0)}
-  50%{transform:translateY(-6px)}
-}
-
-.orbit-position{
-  position:absolute;
-  top:50%;
-  left:50%;
-  width:60px;
-  height:60px;
-  margin-top:-30px;
-  margin-left:-30px;
-
-  transform:
-    rotate(var(--angle))
-    translateX(var(--radius))
-    rotate(var(--negative-angle));
-}
-
-.visible .orbit-position{
-  animation:orbitMove 40s linear infinite;
-}
-
-@keyframes orbitMove{
-  from{
-    transform:
-      rotate(var(--angle))
-      translateX(var(--radius))
-      rotate(var(--negative-angle));
-  }
-
-  to{
-    transform:
-      rotate(calc(var(--angle) + 360deg))
-      translateX(var(--radius))
-      rotate(calc(var(--negative-angle) - 360deg));
-  }
-}
-
-.orbit-icon{
-  display:grid;
-  place-items:center;
-  width:60px;
-  height:60px;
-  background:white;
-  border:1px solid #eee;
-  border-radius:50%;
-  box-shadow:0 7px 22px #00000008;
-  font-size:26px;
-}
-
-.visible .orbit-icon{
-  animation:
-    orbitEnter .8s var(--item-delay)
-    var(--ease) both;
-}
-
-@keyframes orbitEnter{
-  from{
-    opacity:0;
-    transform:scale(.4);
-  }
-
-  to{
-    opacity:1;
-    transform:scale(1);
-  }
-}
-
-/* PROJECTS */
-
-.projects-section .feature-label i{
-  color:#d96e3b;
-}
-
-.project-examples{
-  width:100%;
-  max-width:430px;
-}
-
-.project-example{
-  display:flex;
-  align-items:center;
-  gap:19px;
-  padding:25px 0;
-  border-bottom:1px solid #eceaec;
-}
-
-.project-example:first-child{
-  border-top:1px solid #eceaec;
-}
-
-.project-example>i:first-child{
-  width:30px;
-  text-align:center;
-  font-size:23px;
-}
-
-.project-example>div{
-  flex:1;
-  display:flex;
-  flex-direction:column;
-  gap:5px;
-  min-width:0;
-}
-
-.project-example strong{
-  font-size:18px;
-  font-weight:700;
-  letter-spacing:-.025em;
-}
-
-.project-example span{
-  font-size:14px;
-  color:#888;
-  overflow-wrap:anywhere;
-}
-
-.project-arrow{
-  font-size:14px;
-  color:#999;
-}
-
-.visible .project-example{
-  animation:
-    projectEnter .8s
-    var(--item-delay)
-    var(--ease) both;
-}
-
-@keyframes projectEnter{
-  from{
-    opacity:0;
-    transform:translateX(-25px);
-  }
-
-  to{
-    opacity:1;
-    transform:translateX(0);
-  }
-}
-
-/* SPOTIFY STATIC FEATURE */
-
-.spotify-section .feature-label i{
-  color:#111;
-  font-size:20px;
-}
-
-.spotify-example{
-  width:100%;
-  max-width:370px;
-}
-
-.spotify-brand{
-  display:flex;
-  align-items:center;
-  gap:11px;
-  color:#111;
-}
-
-.spotify-brand i{
-  font-size:43px;
-}
-
-.spotify-brand span{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:28px;
-  font-weight:800;
-  letter-spacing:-.045em;
-}
-
-.spotify-track{
-  margin-top:30px;
-  padding:25px 0;
-  border-top:1px solid #e9e9e9;
-  border-bottom:1px solid #e9e9e9;
-  display:flex;
-  flex-direction:column;
-  align-items:flex-start;
-}
-
-.spotify-track small{
-  font-size:11px;
-  color:#888;
-  font-weight:700;
-  letter-spacing:1.6px;
-}
-
-.spotify-track strong{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:44px;
-  font-weight:800;
-  line-height:1.2;
-  letter-spacing:-.05em;
-  margin-top:10px;
-}
-
-.spotify-track>span{
-  color:#777;
-  font-size:18px;
-  margin-top:6px;
-}
-
-.spotify-note{
-  margin-top:17px;
-  font-size:14px;
-  color:#777;
-}
-
-/* SHARING */
-
-.share-section .feature-label i{
-  color:#d7782a;
-}
-
-.share-example{
-  display:flex;
-  align-items:center;
-  flex-direction:column;
-  text-align:center;
-  width:100%;
-  min-width:0;
-}
-
-.share-symbol{
-  font-size:49px;
-  color:#151515;
-  margin-bottom:24px;
-}
-
-.visible .share-symbol{
-  animation:shareFloat 5s ease-in-out infinite;
-}
-
-@keyframes shareFloat{
-  0%,100%{
-    transform:translateY(0) rotate(0);
-  }
-
-  50%{
-    transform:translateY(-7px) rotate(-5deg);
-  }
-}
-
-.share-address{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:clamp(23px,2.7vw,36px);
-  font-weight:800;
-  letter-spacing:-.045em;
-  overflow-wrap:anywhere;
-  width:100%;
-}
-
-.share-buttons{
-  display:flex;
-  justify-content:center;
-  gap:12px;
-  margin-top:25px;
-}
-
-.share-buttons button{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  min-height:50px;
-  border:1px solid #e5e5e5;
-  background:white;
-  border-radius:40px;
-  padding:0 22px;
-  font-size:15px;
-  font-weight:700;
-
-  transition:
-    transform .3s var(--ease),
-    box-shadow .25s;
-}
-
-.share-buttons button:hover{
-  transform:translateY(-3px);
-  box-shadow:0 8px 20px #0000000d;
-}
-
-.share-buttons button.share-main{
-  background:#111;
-  color:white;
-  border-color:#111;
-}
-
-.share-message{
-  min-height:22px;
-  margin-top:16px;
-  font-size:14px;
-  color:#777;
-  overflow-wrap:anywhere;
-}
-
-/* ANALYTICS */
-
-.analytics-section .feature-label i{
-  color:#8051d7;
-}
-
-.analytics-example{
-  width:100%;
-  max-width:435px;
-}
-
-.analytics-heading{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:15px;
-}
-
-.analytics-heading strong{
-  font-size:17px;
-  font-weight:700;
-  letter-spacing:-.025em;
-}
-
-.analytics-heading small{
-  color:#888;
-  font-size:12px;
-}
-
-.analytics-stats{
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:14px;
-  margin-top:25px;
-}
-
-.analytics-stats>div{
-  display:flex;
-  flex-direction:column;
-  gap:6px;
-  min-width:0;
-}
-
-.analytics-stats strong{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:clamp(24px,2.8vw,35px);
-  line-height:1.2;
-  font-weight:800;
-  letter-spacing:-.05em;
-  font-variant-numeric:tabular-nums;
-}
-
-.analytics-stats>div>span{
-  font-size:14px;
-  color:#777;
-}
-
-.chart{
-  margin-top:30px;
-  display:flex;
-  align-items:flex-end;
-  gap:9px;
-  width:100%;
-  height:150px;
-  border-bottom:1px solid #eee;
-
-  background:
-    repeating-linear-gradient(
-      to top,
-      transparent 0,
-      transparent 36px,
-      #f4f4f4 37px
-    );
-}
-
-.chart-bar{
-  flex:1;
-  border-radius:6px 6px 0 0;
-  background:#e2d5fc;
-  transform-origin:bottom;
-  transition:background .25s;
-}
-
-.chart-bar:nth-child(4n),
-.chart-bar:last-child{
-  background:#a176eb;
-}
-
-.chart-bar:hover{
-  background:#8049d7;
-}
-
-.visible .chart-bar{
-  animation:
-    growBar .95s
-    var(--bar-delay)
-    var(--ease) both;
-}
-
-@keyframes growBar{
-  from{
-    opacity:0;
-    transform:scaleY(0);
-  }
-
-  to{
-    opacity:1;
-    transform:scaleY(1);
-  }
-}
-
-.chart-labels{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  margin-top:12px;
-  color:#999;
-  font-size:12px;
-}
-
-.privacy-note{
-  display:flex;
-  align-items:center;
-  gap:9px;
-  color:#777;
-  font-size:14px;
-  margin-top:20px;
-  font-weight:500;
-}
-
-/* BENEFITS */
-
-.benefits-section{
-  border-top:1px solid #eee;
-  padding:125px 0;
-}
-
-.benefits-heading{
-  text-align:center;
-}
-
-.benefits-grid{
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  column-gap:60px;
-  row-gap:70px;
-  margin-top:85px;
-}
-
-.benefit>i{
-  font-size:29px;
-  margin-bottom:22px;
-  transition:transform .35s var(--ease);
-}
-
-.benefit:hover>i{
-  transform:translateY(-5px) rotate(-6deg);
-}
-
-.benefit h3{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:25px;
-  font-weight:800;
-  letter-spacing:-.04em;
-  line-height:1.25;
-}
-
-.benefit p{
-  margin-top:12px;
-  font-size:16px;
-  line-height:1.7;
-  color:#686868;
-}
-
-/* FINAL SECTION */
-
-.final-section{
-  position:relative;
-  text-align:center;
-  isolation:isolate;
-  overflow:hidden;
-  padding:150px 24px 120px;
-}
-
-.final-section::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-
-  background:
-    radial-gradient(
-      ellipse at 20% 120%,
-      #e8dcff,
-      transparent 65%
-    ),
-    radial-gradient(
-      ellipse at 85% 120%,
-      #ffdee9,
-      transparent 65%
-    );
-}
-
-.final-content{
-  max-width:900px;
-  margin:auto;
-}
-
-.final-content h2{
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:clamp(53px,7.5vw,102px);
-  line-height:1.08;
-  letter-spacing:-.06em;
-  font-weight:800;
-}
-
-.final-content>p{
-  color:#666;
-  font-size:20px;
-  margin-top:25px;
-  letter-spacing:-.02em;
-}
-
-.access-note{
-  max-width:470px;
-  margin:25px auto 0;
-  font-size:13px;
-  line-height:1.65;
-  color:#777;
-}
-
-/* FOOTER */
-
-.footer{
-  background:white;
-  padding:70px 0 32px;
-}
-
-.footer-container{
-  width:min(1120px,calc(100% - 110px));
-  margin:auto;
-}
-
-.footer-top{
-  display:flex;
-  justify-content:space-between;
-  align-items:flex-start;
-  gap:45px;
-  padding-bottom:45px;
-}
-
-.footer-logo{
-  display:inline-block;
-  font-family:"Plus Jakarta Sans",sans-serif;
-  font-size:35px;
-  font-weight:800;
-  letter-spacing:-.065em;
-}
-
-.footer-brand p{
-  margin-top:15px;
-  font-size:16px;
-  color:#777;
-  line-height:1.65;
-}
-
-.footer-nav{
-  display:grid;
-  grid-template-columns:repeat(2,1fr);
-  gap:22px 55px;
-}
-
-.footer-nav a{
-  font-size:15px;
-  font-weight:600;
-  color:#545158;
-  transition:color .25s;
-}
-
-.footer-nav a:hover{
-  color:#8a45cf;
-}
-
-.footer-bottom{
-  border-top:1px solid #eaeaea;
-  padding-top:25px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:20px;
-  color:#777;
-  font-size:14px;
-}
-
-.footer-bottom a{
-  color:#222;
-  font-weight:700;
-}
-
-.back-top{
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-}
-
-.back-top i{
-  font-size:12px;
-  transition:transform .3s;
-}
-
-.back-top:hover i{
-  transform:translateY(-4px);
-}
-
-/* MOTION CONTROL */
-
-.motion-control{
-  position:fixed;
-  bottom:max(15px,env(safe-area-inset-bottom));
-  right:15px;
-  width:42px;
-  height:42px;
-  background:rgba(255,255,255,.9);
-  backdrop-filter:blur(14px);
-  border:1px solid #e9e7eb;
-  border-radius:50%;
-  display:grid;
-  place-items:center;
-  color:#777;
-  font-size:13px;
-  z-index:20;
-}
-
-.home.paused *,
-.home.paused *::before,
-.home.paused *::after{
-  animation:none!important;
-  transition:none!important;
-}
-
-.home.paused .reveal{
-  opacity:1!important;
-  transform:none!important;
-}
-
-.home.paused .merge-stage{
-  height:480px;
-}
-
-/* TABLET */
-
-@media(max-width:1050px){
-
-  .container,
-  .how-section,
-  .footer-container{
-    width:calc(100% - 70px);
-  }
-
-  .feature-section,
-  .how-section{
-    gap:42px;
-    padding:95px 0;
-  }
-
-  .heading{
-    font-size:clamp(40px,5.1vw,57px);
-  }
-
-  .description{
-    font-size:18px;
-  }
-
-  .social-orbit{
-    --radius:112px;
-    width:295px;
-    height:295px;
-  }
-
-  .orbit-outer{
-    width:224px;
-    height:224px;
-  }
-
-  .orbit-inner{
-    width:140px;
-    height:140px;
-  }
-
-  .benefits-grid{
-    column-gap:35px;
-  }
-
-  .merge-stage{
-    --spacing:60px;
-  }
-}
-
-/* MOBILE */
-
-@media(max-width:760px){
-
-  .container,
-  .how-section,
-  .footer-container{
-    width:calc(100% - 40px);
-    max-width:550px;
-  }
-
-  .ambient{
-    height:680px;
-  }
-
-  .orb{
-    filter:blur(75px);
-  }
-
-  .orb-one{
-    width:95%;
-    top:-370px;
-  }
-
-  .orb-two{
-    width:90%;
-    top:-325px;
-  }
-
-  .orb-three{
-    width:80%;
-    top:-320px;
-  }
-
-  .orb-four{
-    width:85%;
-    top:-40px;
-  }
-
-  .silk{
-    width:165%;
-  }
-
-  .hero{
-    min-height:100vh;
-    min-height:100svh;
-    justify-content:flex-start;
-    padding:190px 20px 105px;
-    padding-top:clamp(145px,27svh,270px);
-  }
-
-  .hero-content{
-    margin-top:0;
-  }
-
-  .hero-title{
-    font-size:clamp(65px,19vw,112px);
-    line-height:1.15;
-    letter-spacing:-.065em;
-  }
-
-  .hero-description{
-    font-size:18px;
-    line-height:1.55;
-    max-width:360px;
-    margin:24px auto 0;
-  }
-
-  .claim-wrapper{
-    max-width:410px;
-    margin-top:32px;
-  }
-
-  .claim-form{
-    display:flex;
-    flex-direction:column;
-    align-items:stretch;
-    gap:17px;
-    width:100%;
-  }
-
-  .username-field{
-    min-height:56px;
-    width:100%;
-    padding:0 3px;
-  }
-
-  .domain-prefix{
-    font-size:19px;
-  }
-
-  .username-field input{
-    font-size:19px;
-    height:55px;
-  }
-
-  .username-length{
-    font-size:10px;
-  }
-
-  .claim-button{
-    min-height:59px;
-    width:100%;
-    font-size:16px;
-    padding:7px 7px 7px 24px;
-  }
-
-  .claim-arrow{
-    height:45px;
-    width:45px;
-    font-size:18px;
-  }
-
-  .claim-status{
-    font-size:13px;
-    margin-top:17px;
-    gap:8px;
-  }
-
-  .owner-action{
-    max-width:380px;
-    margin:30px auto 0;
-  }
-
-  .profile-counter{
-    margin-top:39px;
-    gap:3px;
-  }
-
-  .counter-label{
-    font-size:14px;
-  }
-
-  .counter-number{
-    font-size:36px;
-  }
-
-  .counter-bottom{
-    font-size:12px;
-  }
-
-  .scroll-link{
-    bottom:29px;
-    font-size:13px;
-  }
-
-  .heading{
-    font-size:clamp(36px,9vw,51px);
-    letter-spacing:-.05em;
-    line-height:1.15;
-  }
-
-  .description{
-    font-size:17px;
-    line-height:1.75;
-  }
-
-  .how-section{
-    grid-template-columns:1fr;
-    gap:30px;
-    padding:90px 0 55px;
-  }
-
-  .how-copy .description{
-    margin-top:19px;
-  }
-
-  .merge-stage{
-    --spacing:clamp(48px,15vw,75px);
-    margin-top:20px;
-    height:420px;
-  }
-
-  .merge-social{
-    font-size:28px;
-  }
-
-  .merge-piece{
-    font-size:15px;
-    gap:10px;
-  }
-
-  .merge-piece i{
-    font-size:17px;
-  }
-
-  .merge-result{
-    font-size:16px;
-    padding:16px 22px;
-  }
-
-  .merge-caption{
-    font-size:14px;
-  }
-
-  .feature-section{
-    grid-template-columns:1fr;
-    gap:42px;
-    padding:78px 0;
-  }
-
-  .feature-section.reverse .feature-copy{
-    order:0;
-  }
-
-  .feature-section.reverse .feature-visual{
-    order:1;
-  }
-
-  .feature-label{
-    font-size:15px;
-    margin-bottom:18px;
-  }
-
-  .feature-label i{
-    font-size:16px;
-  }
-
-  .feature-copy .description{
-    margin-top:18px;
-    max-width:100%;
-  }
-
-  .feature-visual{
-    min-height:200px;
-  }
-
-  .memorable-domain{
-    font-size:24px;
-  }
-
-  .memorable-name{
-    font-size:clamp(35px,10vw,53px);
-  }
-
-  .choose-link{
-    font-size:14px;
-    margin-top:20px;
-  }
-
-  .identity-name{
-    font-size:37px;
-  }
-
-  .identity-location{
-    font-size:14px;
-  }
-
-  .identity-example blockquote{
-    font-size:21px;
-    margin-top:22px;
-  }
-
-  .identity-interests{
-    gap:15px;
-  }
-
-  .identity-interests span{
-    font-size:13px;
-  }
-
-  .social-orbit{
-    --radius:116px;
-    width:295px;
-    height:295px;
-  }
-
-  .orbit-outer{
-    width:232px;
-    height:232px;
-  }
-
-  .orbit-inner{
-    width:145px;
-    height:145px;
-  }
-
-  .orbit-position{
-    width:53px;
-    height:53px;
-    margin-top:-26.5px;
-    margin-left:-26.5px;
-  }
-
-  .orbit-icon{
-    width:53px;
-    height:53px;
-    font-size:23px;
-  }
-
-  .orbit-center{
-    width:67px;
-    height:67px;
-    font-size:24px;
-    border-radius:20px;
-  }
-
-  .project-example{
-    padding:21px 0;
-    gap:14px;
-  }
-
-  .project-example strong{
-    font-size:16px;
-  }
-
-  .project-example span{
-    font-size:13px;
-  }
-
-  .project-example>i:first-child{
-    font-size:21px;
-  }
-
-  .spotify-example{
-    max-width:100%;
-  }
-
-  .spotify-brand i{
-    font-size:38px;
-  }
-
-  .spotify-brand span{
-    font-size:25px;
-  }
-
-  .spotify-track{
-    margin-top:25px;
-    padding:23px 0;
-  }
-
-  .spotify-track strong{
-    font-size:39px;
-  }
-
-  .spotify-track>span{
-    font-size:17px;
-  }
-
-  .share-symbol{
-    font-size:44px;
-    margin-bottom:20px;
-  }
-
-  .share-address{
-    font-size:27px;
-  }
-
-  .share-buttons{
-    margin-top:20px;
-  }
-
-  .share-buttons button{
-    padding:0 18px;
-    font-size:14px;
-  }
-
-  .analytics-example{
-    width:100%;
-  }
-
-  .analytics-stats{
-    gap:10px;
-  }
-
-  .analytics-stats strong{
-    font-size:clamp(23px,6.6vw,30px);
-  }
-
-  .analytics-stats>div>span{
-    font-size:13px;
-  }
-
-  .chart{
-    height:130px;
-    gap:7px;
-  }
-
-  .benefits-section{
-    padding:90px 0;
-  }
-
-  .benefits-heading{
-    text-align:left;
-  }
-
-  .benefits-grid{
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    margin-top:55px;
-    column-gap:24px;
-    row-gap:48px;
-  }
-
-  .benefit>i{
-    font-size:24px;
-    margin-bottom:17px;
-  }
-
-  .benefit h3{
-    font-size:20px;
-    line-height:1.3;
-  }
-
-  .benefit p{
-    font-size:14px;
-    line-height:1.7;
-    margin-top:10px;
-  }
-
-  .final-section{
-    padding:110px 20px 85px;
-  }
-
-  .final-content h2{
-    font-size:clamp(48px,12vw,72px);
-  }
-
-  .final-content>p{
-    margin-top:20px;
-    font-size:17px;
-  }
-
-  .access-note{
-    font-size:12px;
-    margin-top:22px;
-  }
-
-  .footer{
-    padding:55px 0 35px;
-  }
-
-  .footer-top{
-    flex-direction:column;
-    gap:35px;
-    padding-bottom:35px;
-  }
-
-  .footer-logo{
-    font-size:32px;
-  }
-
-  .footer-brand p{
-    font-size:15px;
-  }
-
-  .footer-nav{
-    width:100%;
-    gap:20px 25px;
-  }
-
-  .footer-nav a{
-    font-size:14px;
-  }
-
-  .footer-bottom{
-    flex-wrap:wrap;
-    justify-content:flex-start;
-    gap:15px 22px;
-    font-size:13px;
-    padding-right:35px;
-  }
-
-  .motion-control{
-    right:12px;
-    width:39px;
-    height:39px;
-    font-size:12px;
-  }
-}
-
-/* SMALL MOBILE */
-
-@media(max-width:360px){
-
-  .container,
-  .how-section,
-  .footer-container{
-    width:calc(100% - 32px);
-  }
-
-  .hero{
-    padding-inline:16px;
-  }
-
-  .hero-title{
-    font-size:62px;
-  }
-
-  .hero-description{
-    font-size:16px;
-  }
-
-  .heading{
-    font-size:34px;
-  }
-
-  .domain-prefix,
-  .username-field input{
-    font-size:17px;
-  }
-
-  .claim-button{
-    min-height:55px;
-  }
-
-  .claim-arrow{
-    width:41px;
-    height:41px;
-  }
-
-  .claim-status{
-    font-size:12px;
-  }
-
-  .counter-number{
-    font-size:33px;
-  }
-
-  .merge-piece{
-    font-size:13px;
-  }
-
-  .merge-stage{
-    --spacing:48px;
-  }
-
-  .social-orbit{
-    --radius:102px;
-    width:265px;
-    height:265px;
-  }
-
-  .orbit-outer{
-    width:204px;
-    height:204px;
-  }
-
-  .orbit-inner{
-    width:125px;
-    height:125px;
-  }
-
-  .analytics-stats strong{
-    font-size:21px;
-  }
-
-  .benefits-grid{
-    column-gap:18px;
-  }
-
-  .benefit h3{
-    font-size:18px;
-  }
-
-  .benefit p{
-    font-size:13px;
-  }
-
-  .identity-interests{
-    gap:12px;
-  }
-}
-
-/* SHORT MOBILE SCREENS */
-
-@media(max-height:700px) and (max-width:760px){
-
-  .hero{
-    padding-top:110px;
-    padding-top:17svh;
-    padding-bottom:95px;
-  }
-
-  .hero-description{
-    margin-top:18px;
-  }
-
-  .claim-wrapper{
-    margin-top:25px;
-  }
-
-  .profile-counter{
-    margin-top:29px;
-  }
-
-  .scroll-link{
-    bottom:25px;
-  }
-}
-
-/* ACCESSIBILITY */
-
-@media(prefers-reduced-motion:reduce){
-
-  html{
-    scroll-behavior:auto;
-  }
-
-  *,
-  *::before,
-  *::after{
-    animation:none!important;
-    transition:none!important;
-  }
-
-  .reveal,
-  .reveal.motion-ready{
-    opacity:1!important;
-    transform:none!important;
-  }
-
-  .motion-control,
-  .core-ring{
-    display:none;
-  }
-
-  .merge-stage{
-    height:480px;
-  }
-
-  .chart-bar{
-    transform:none!important;
-  }
-}
-`;
-
-/* =========================================
-   MAIN LANDING PAGE
-========================================= */
+   MAIN PAGE
+   ========================================= */
 
 export default function Home() {
-  const [user, setUser] = useState(null);
-  const [username, setUsername] = useState("");
+  const [name, setName] = useState("");
+  const [me, setMe] = useState("");
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     try {
-      const stored = JSON.parse(
+      const saved = JSON.parse(
         localStorage.getItem("mws_v6") || "null"
       );
 
       if (
-        stored &&
-        typeof stored.username === "string" &&
-        /^[a-z0-9_-]{3,24}$/i.test(stored.username)
+        typeof saved?.username === "string" &&
+        /^[a-z0-9_-]{3,24}$/i.test(saved.username)
       ) {
-        setUser(stored);
+        setMe(saved.username);
       }
     } catch {
-      // Continue without saved profile data.
+      // Continue as a new visitor.
+    }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setPaused(true);
     }
   }, []);
 
   const schema = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: CONFIG.name,
-    url: CONFIG.url,
+    name: "Linkitin",
+    url: SITE,
     description: DESCRIPTION,
-    operatingSystem: "Web",
     applicationCategory: "SocialNetworkingApplication",
-
+    operatingSystem: "Any",
     offers: {
       "@type": "Offer",
       price: "0",
       priceCurrency: "INR",
     },
-
     author: {
       "@type": "Person",
-      name: CONFIG.developer,
-      url: CONFIG.portfolio,
+      name: "Samartha GS",
+      url: "https://samarthags.in",
     },
   };
 
   return (
     <>
       <Head>
-        <title>
-          Linkitin — One Link for Who You Are
-        </title>
+        <title>Linkitin — Everything you are, in one link</title>
 
-        <meta
-          name="description"
-          content={DESCRIPTION}
-        />
+        <meta name="description" content={DESCRIPTION} />
 
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
 
-        <meta
-          name="theme-color"
-          content="#ffffff"
-        />
+        <meta name="theme-color" content="#f4e9f7" />
+        <meta name="robots" content="index,follow,max-image-preview:large" />
+        <meta name="author" content="Samartha GS" />
 
-        <meta
-          name="robots"
-          content="index, follow, max-image-preview:large"
-        />
+        <link rel="canonical" href={SITE} />
+        <link rel="icon" href="/icon.png" />
+        <link rel="manifest" href="/manifest.json" />
 
-        <meta
-          name="author"
-          content={CONFIG.developer}
-        />
-
-        <link
-          rel="canonical"
-          href={CONFIG.url}
-        />
-
-        <link
-          rel="icon"
-          href="/icon.png"
-        />
-
-        <link
-          rel="apple-touch-icon"
-          href="/icon.png"
-        />
-
-        <link
-          rel="manifest"
-          href="/manifest.json"
-        />
-
-        <meta
-          property="og:type"
-          content="website"
-        />
-
-        <meta
-          property="og:site_name"
-          content="Linkitin"
-        />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Linkitin" />
+        <meta property="og:url" content={SITE} />
 
         <meta
           property="og:title"
-          content="Linkitin — One Link for Who You Are"
+          content="Linkitin — Everything you are, in one link"
         />
 
-        <meta
-          property="og:description"
-          content={DESCRIPTION}
-        />
+        <meta property="og:description" content={DESCRIPTION} />
+        <meta property="og:image" content={`${SITE}/og-image.png`} />
 
-        <meta
-          property="og:url"
-          content={CONFIG.url}
-        />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Linkitin" />
+        <meta name="twitter:description" content={DESCRIPTION} />
+        <meta name="twitter:image" content={`${SITE}/og-image.png`} />
 
-        <meta
-          property="og:image"
-          content={`${CONFIG.url}/og-image.png`}
-        />
-
-        <meta
-          name="twitter:card"
-          content="summary_large_image"
-        />
-
-        <meta
-          name="twitter:title"
-          content="Linkitin — One Link for Who You Are"
-        />
-
-        <meta
-          name="twitter:description"
-          content={DESCRIPTION}
-        />
-
-        <meta
-          name="twitter:image"
-          content={`${CONFIG.url}/og-image.png`}
-        />
-
-        <link
-          rel="preconnect"
-          href="https://fonts.googleapis.com"
-        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
 
         <link
           rel="preconnect"
@@ -4131,14 +1089,8 @@ export default function Home() {
         />
 
         <link
-          rel="preconnect"
-          href="https://cdnjs.cloudflare.com"
-          crossOrigin="anonymous"
-        />
-
-        <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
         />
 
         <link
@@ -4153,131 +1105,2374 @@ export default function Home() {
           }}
         />
 
-        <style
-          dangerouslySetInnerHTML={{
-            __html: CSS,
-          }}
-        />
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
 
-      <main className={`home ${paused ? "paused" : ""}`}>
-        <Background />
+      <div className={`linkitin ${paused ? "paused" : ""}`}>
+        <main>
+          {/* HERO */}
 
-        {/* WELCOME */}
+          <section className="hero" id="home">
+            <div className="hero-sky" aria-hidden="true" />
 
-        <section className="hero" id="welcome">
-          <div className="hero-content">
-            <AnimatedTitle />
+            <div className="hero-content">
+              <h1 aria-label="Linkitin">
+                {"Linkitin".split("").map((letter, index) => (
+                  <span
+                    key={index}
+                    aria-hidden="true"
+                    style={{ "--delay": `${index * 0.105}s` }}
+                  >
+                    {letter}
+                  </span>
+                ))}
+              </h1>
 
-            <p className="hero-description">
-              A page for who you are, what you make
-              and how friends can find you.
-            </p>
+              <p className="hero-description">
+                One link for who you are, what you do and
+                everything you love.
+              </p>
 
-            <Claim
-              id="hero-username"
-              username={username}
-              setUsername={setUsername}
-              user={user}
-            />
+              <Claim name={name} setName={setName} me={me} />
 
-            <ProfileCounter />
+              <ProfileCount paused={paused} />
+            </div>
+
+            <a className="scroll-link" href="#about">
+              See how it works
+              <Icon name="arrow-down" />
+            </a>
+          </section>
+
+          {/* INTRODUCTION */}
+
+          <section className="intro" id="about">
+            <Reveal>
+              <div className="eyebrow">
+                <Icon name="link" />
+                Meet Linkitin
+              </div>
+
+              <h2>What is Linkitin?</h2>
+
+              <p className="intro-text">
+                Think of it as your own little corner of the
+                internet. Introduce yourself, share your photos,
+                hobbies, birthday, favourite games and music.
+                Add your social accounts, promote your business
+                and give people a way to reach you.
+              </p>
+            </Reveal>
+
+            <Reveal>
+              <LinkAnimation />
+            </Reveal>
+
+            <Reveal>
+              <div className="intro-words">
+                <span>Watch my YouTube</span>
+                <span>Shop now</span>
+                <span>Like & subscribe</span>
+                <span>Book a concert</span>
+                <span>Connect with me</span>
+                <span>Contact for paid edits</span>
+                <span>Follow my journey</span>
+                <span>Work with me</span>
+              </div>
+
+              <p className="intro-ending">
+                All of it. One link.
+              </p>
+            </Reveal>
+          </section>
+
+          <div className="features">
+            {/* AI */}
+
+            <Feature
+              id="ai"
+              icon="wand-magic-sparkles"
+              label="AI-assisted bio"
+              title="A few words are enough."
+              description="Tell Linkitin a little about yourself. Turn a few simple details into a personal introduction, then make it sound like you."
+            >
+              <BioDemo paused={paused} />
+            </Feature>
+
+            {/* IDENTITY */}
+
+            <Feature
+              id="identity"
+              icon="user"
+              label="About you"
+              title="More than a username."
+              description="Your name, your photo, your story. Share where you’re from, what you enjoy, what you’re learning and the little things that make you who you are."
+              color="#b35e82"
+              reverse
+            >
+              <AboutExample />
+            </Feature>
+
+            {/* BADGES */}
+
+            <Feature
+              id="badges"
+              icon="certificate"
+              label="Personal badges"
+              title="Claim your badge."
+              description="A developer today, a traveller tomorrow. Pick a badge that tells visitors something about you before they even read your bio."
+            >
+              <BadgeDemo paused={paused} />
+            </Feature>
+
+            {/* SOCIAL */}
+
+            <Feature
+              id="socials"
+              icon="at"
+              label="Social connections"
+              title="Find you everywhere."
+              description="Instagram, Snapchat, WhatsApp, Telegram, YouTube, Discord and more. Give people the freedom to connect with you wherever they feel at home."
+              color="#477bc2"
+              reverse
+            >
+              <SocialDemo />
+            </Feature>
+
+            {/* PROMOTIONS */}
+
+            <Feature
+              id="promote"
+              icon="bullhorn"
+              label="For creators and businesses"
+              title="Give your work an audience."
+              description="Sell products, take paid editing requests, promote your next concert or invite brands to collaborate. Turn attention into opportunities."
+              color="#b36a38"
+            >
+              <PromotionDemo />
+            </Feature>
+
+            {/* MUSIC */}
+
+            <Feature
+              id="music"
+              icon="spotify"
+              brand
+              label="Favourite song"
+              title="What’s on repeat?"
+              description="Share the Spotify track you can’t stop listening to. Let visitors discover a little more about your taste in music."
+              color="#16894c"
+              reverse
+            >
+              <SpotifyDemo />
+            </Feature>
+
+            {/* ADDRESS */}
+
+            <Feature
+              id="address"
+              icon="link"
+              label="Your personal address"
+              title="Easy to say. Hard to forget."
+              description="Choose a username that feels like you. Put it on your Instagram bio, your résumé, your business card or simply tell a friend."
+              color="#8551c4"
+            >
+              <AddressDemo
+                username={me || name}
+                paused={paused}
+              />
+            </Feature>
+
+            {/* SHARING */}
+
+            <Feature
+              id="share"
+              icon="share-nodes"
+              label="Share anywhere"
+              title="One tap away."
+              description="Copy your link into your Instagram bio or Snapchat profile. Send it through WhatsApp, Telegram, messages and other apps using your phone’s share menu."
+              color="#477bc2"
+              reverse
+            >
+              <ShareDemo me={me} />
+            </Feature>
+
+            {/* ANALYTICS */}
+
+            <Feature
+              id="analytics"
+              icon="chart-simple"
+              label="Your analytics"
+              title="See what connects."
+              description="Understand which links people open, how often your page is shared and what your visitors enjoy. Use those insights to grow your audience."
+              color="#a15882"
+            >
+              <AnalyticsDemo />
+            </Feature>
+
+            {/* SEARCH */}
+
+            <Feature
+              id="discover"
+              icon="magnifying-glass"
+              label="Search visibility"
+              title="Make it easier to find you."
+              description="A clear public profile with your name, skills and relevant links gives search engines more context about you. Eligible pages may appear in Google or ChatGPT search results. Visibility and verification are never guaranteed."
+              color="#477bc2"
+              reverse
+            >
+              <SearchDemo />
+            </Feature>
+
+            {/* PRIVACY */}
+
+            <Feature
+              id="privacy"
+              icon="shield-halved"
+              label="Privacy and access"
+              title="Share on your terms."
+              description="Choose what you want to make public. Your editing access is saved in your browser, so keep that browser safe. Clearing its data can remove your editing access."
+              color="#7458ad"
+            >
+              <PrivacyDemo />
+            </Feature>
           </div>
 
-          <a
-            href="#how-it-works"
-            className="scroll-link"
-          >
-            See how it works
+          {/* GROWTH */}
 
-            <i className="fas fa-arrow-down" />
-          </a>
-        </section>
+          <section className="growth">
+            <Reveal>
+              <div className="eyebrow">
+                <Icon name="arrow-trend-up" />
+                For everyone
+              </div>
 
-        {/* WHAT IS LINKITIN */}
+              <h2>
+                Grow yourself.
+                <br />
+                Grow together.
+              </h2>
 
-        <LinkMerge />
+              <p>
+                Help a friend discover your work. Give a creator
+                their next subscriber. Find your next customer,
+                collaborator or community.
+              </p>
 
-        {/* ALL FEATURES */}
+              <div className="growth-icons" aria-hidden="true">
+                {SOCIALS.slice(0, 7).map(([icon, name, color], i) => (
+                  <span
+                    key={name}
+                    style={{
+                      color,
+                      "--delay": `${i * 0.2}s`,
+                    }}
+                  >
+                    <Icon name={icon} brand />
+                  </span>
+                ))}
+              </div>
+            </Reveal>
+          </section>
 
-        <div className="container" id="features">
-          <MemorableSection
-            username={username}
-            user={user}
-          />
+          {/* FINAL CTA */}
 
-          <IdentitySection />
+          <section className="final-cta">
+            <Reveal>
+              <h2>Your link is waiting.</h2>
 
-          <SocialSection />
+              <p>
+                Start with your name. Make it yours.
+              </p>
 
-          <ProjectsSection />
-
-          <SpotifySection />
-
-          <ShareSection user={user} />
-
-          <AnalyticsSection />
-
-          <Benefits />
-        </div>
-
-        {/* FINAL CTA */}
-
-        <section className="final-section">
-          <Reveal className="final-content">
-            <h2>
-              Your name.
-              <br />
-              Your link.
-            </h2>
-
-            <p>
-              Make your own little corner of the internet.
-            </p>
-
-            <Claim
-              id="footer-username"
-              username={username}
-              setUsername={setUsername}
-              user={user}
-            />
-
-            <div className="access-note">
-              Your editing access is saved in this
-              browser. Clearing browser data removes
-              that access.
-            </div>
-          </Reveal>
-        </section>
+              <Claim name={name} setName={setName} me={me} />
+            </Reveal>
+          </section>
+        </main>
 
         {/* FOOTER */}
 
-        <Footer />
+        <footer className="footer">
+          <div className="footer-main">
+            <div>
+              <a href="#home" className="footer-logo">
+                Linkitin
+              </a>
 
-        {/* ACCESSIBLE MOTION CONTROL */}
+              <p>Everything you are, in one link.</p>
+            </div>
+
+            <div className="footer-links">
+              <div>
+                <strong>Explore</strong>
+
+                <a href="#about">How it works</a>
+                <a href="#badges">Badges</a>
+                <a href="#socials">Social links</a>
+                <a href="#music">Music</a>
+              </div>
+
+              <div>
+                <strong>Features</strong>
+
+                <a href="#ai">AI bio</a>
+                <a href="#promote">Promotions</a>
+                <a href="#analytics">Analytics</a>
+                <a href="#privacy">Privacy & access</a>
+              </div>
+
+              <div>
+                <strong>Linkitin</strong>
+
+                <a href={me ? `/${encodeURIComponent(me)}` : "/create"}>
+                  {me ? "My page" : "Create a page"}
+                </a>
+
+                <a href="#share">Share</a>
+
+                <a
+                  href="https://samarthags.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Developer <Icon name="arrow-up-right-from-square" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="footer-bottom">
+            <span>© {new Date().getFullYear()} Linkitin</span>
+
+            <a
+              href="https://samarthags.in"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Built by Samartha GS
+            </a>
+          </div>
+        </footer>
 
         <button
-          type="button"
-          className="motion-control"
-          aria-label={
-            paused
-              ? "Play animations"
-              : "Pause animations"
-          }
+          className="motion-toggle"
+          aria-label={paused ? "Play animations" : "Pause animations"}
           aria-pressed={paused}
-          onClick={() => {
-            setPaused((previous) => !previous);
-          }}
+          onClick={() => setPaused((old) => !old)}
         >
-          <i
-            className={
-              paused
-                ? "fas fa-play"
-                : "fas fa-pause"
-            }
-          />
+          <Icon name={paused ? "play" : "pause"} />
         </button>
-      </main>
+      </div>
     </>
   );
 }
+
+/* =========================================
+   COMPLETE STYLES
+   ========================================= */
+
+const CSS = `
+*{
+  box-sizing:border-box;
+}
+
+html{
+  scroll-behavior:smooth;
+  scroll-padding-top:30px;
+}
+
+body{
+  margin:0;
+  background:#fff;
+  color:#151515;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+
+.linkitin{
+  --ink:#141414;
+  --muted:#626262;
+  --purple:#8850c9;
+  --line:#ededed;
+  --heading:'Plus Jakarta Sans',Arial,sans-serif;
+  font-family:'DM Sans',Arial,sans-serif;
+  font-size:17px;
+  line-height:1.6;
+  overflow:clip;
+}
+
+.linkitin h1,
+.linkitin h2,
+.linkitin h3,
+.linkitin p{
+  margin:0;
+}
+
+.linkitin h1,
+.linkitin h2,
+.linkitin h3{
+  font-family:var(--heading);
+}
+
+.linkitin a{
+  color:inherit;
+  text-decoration:none;
+}
+
+.linkitin button,
+.linkitin input{
+  font:inherit;
+  color:inherit;
+  -webkit-tap-highlight-color:transparent;
+}
+
+.linkitin button{
+  cursor:pointer;
+  border:0;
+  background:none;
+}
+
+.linkitin button:disabled{
+  cursor:wait;
+  opacity:.75;
+}
+
+.linkitin :focus-visible{
+  outline:3px solid #9167c5;
+  outline-offset:5px;
+}
+
+.linkitin ::selection{
+  background:#e9dafc;
+  color:#111;
+}
+
+.linkitin .sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+/* HERO */
+
+.hero{
+  position:relative;
+  isolation:isolate;
+  min-height:100vh;
+  min-height:100svh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:clamp(120px,18svh,220px) 22px 90px;
+  text-align:center;
+}
+
+.hero-sky{
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  overflow:hidden;
+  background:linear-gradient(
+    180deg,
+    #f3e8f6 0%,
+    #faf6fc 41%,
+    #fff 78%
+  );
+}
+
+.hero-sky:before{
+  content:"";
+  position:absolute;
+  inset:-14%;
+  background:
+    radial-gradient(ellipse at 75% 12%,#f6bfad 0%,transparent 43%),
+    radial-gradient(ellipse at 22% 13%,#d8c2ef 0%,transparent 44%),
+    radial-gradient(ellipse at 83% 32%,#f9d8e6 0%,transparent 42%),
+    radial-gradient(ellipse at 10% 42%,#e7e5fa 0%,transparent 46%);
+  animation:skyDrift 16s ease-in-out infinite alternate;
+  mask-image:linear-gradient(#000 0%,#000 22%,transparent 76%);
+  -webkit-mask-image:linear-gradient(#000 0%,#000 22%,transparent 76%);
+}
+
+.hero-content{
+  width:100%;
+  max-width:780px;
+  margin:auto 0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+.hero h1{
+  font-family:var(--heading);
+  font-size:clamp(76px,12vw,158px);
+  font-weight:800;
+  letter-spacing:-.088em;
+  line-height:1.12;
+  padding-right:.08em;
+  color:#111;
+}
+
+.hero h1 span{
+  display:inline-block;
+  animation:letterWave 5.8s ease-in-out infinite;
+  animation-delay:var(--delay);
+  transform-origin:center bottom;
+}
+
+.hero-description{
+  max-width:500px;
+  font-size:clamp(18px,2.1vw,23px);
+  letter-spacing:-.035em;
+  line-height:1.55;
+  color:#535353;
+  margin:28px auto 34px!important;
+  animation:fadeUp .9s .15s both;
+}
+
+.claim-wrap{
+  width:100%;
+  max-width:570px;
+  margin-inline:auto;
+  animation:fadeUp .85s .25s both;
+}
+
+.claim-form{
+  display:flex;
+  gap:10px;
+  width:100%;
+}
+
+.username-field{
+  flex:1;
+  min-width:0;
+  min-height:59px;
+  display:flex;
+  align-items:center;
+  background:#fff;
+  border:1px solid #dadada;
+  border-radius:17px;
+  padding:0 18px;
+  color:#797979;
+  font-size:16px;
+  letter-spacing:-.025em;
+  box-shadow:0 3px 8px #15151503;
+  transition:border-color .25s,box-shadow .25s,transform .25s;
+}
+
+.username-field:focus-within{
+  border-color:#9d81bb;
+  box-shadow:0 0 0 4px #eee7f6;
+  transform:translateY(-1px);
+}
+
+.username-field input{
+  min-width:0;
+  flex:1;
+  width:100%;
+  color:#171717;
+  border:0;
+  outline:0!important;
+  background:transparent;
+  padding:0;
+  height:56px;
+  font-size:16px;
+  font-weight:600;
+  border-radius:0;
+  appearance:none;
+}
+
+.username-field input::placeholder{
+  font-weight:400;
+  color:#aaa;
+}
+
+.claim-button{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  min-height:59px;
+  padding:0 28px;
+  border-radius:17px;
+  background:#131313!important;
+  color:#fff!important;
+  font-size:16px!important;
+  font-weight:700!important;
+  letter-spacing:-.025em;
+  white-space:nowrap;
+  transition:transform .25s,box-shadow .3s,background .3s;
+}
+
+.claim-button:before{
+  position:absolute;
+  content:"";
+  width:30%;
+  height:250%;
+  left:-55%;
+  top:-70%;
+  background:linear-gradient(
+    90deg,
+    transparent,
+    #ffffff18,
+    transparent
+  );
+  transform:rotate(20deg);
+  animation:buttonSweep 6s infinite;
+  pointer-events:none;
+}
+
+.claim-button:hover{
+  transform:translateY(-3px);
+  box-shadow:0 10px 24px -10px #0005;
+  background:#252525!important;
+}
+
+.claim-button:active{
+  transform:scale(.975);
+}
+
+.claim-button .fa-arrow-right{
+  font-size:14px;
+  transition:transform .25s;
+  animation:arrowMove 3s ease-in-out infinite;
+}
+
+.claim-button:hover .fa-arrow-right{
+  animation:none;
+  transform:translateX(5px);
+}
+
+.claim-button.pressed:after{
+  content:"";
+  position:absolute;
+  width:28px;
+  height:28px;
+  border-radius:100%;
+  background:#ffffff25;
+  animation:ripple .5s ease-out forwards;
+  pointer-events:none;
+}
+
+.claim-note{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+  font-size:13px;
+  color:#696969;
+  font-weight:500;
+  margin-top:17px!important;
+}
+
+.claim-note i{
+  font-size:12px;
+  color:#9558c9;
+}
+
+.claim-note.error{
+  color:#b43343;
+}
+
+/* PROFILE COUNT */
+
+.profile-count{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  margin-top:36px;
+  animation:fadeUp .8s .45s both;
+}
+
+.avatar-stack{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin-bottom:10px;
+}
+
+.avatar{
+  width:39px;
+  height:39px;
+  border-radius:50%;
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  flex-shrink:0;
+  font-weight:800;
+  font-size:13px;
+  border:2.5px solid #fff;
+}
+
+.avatar img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.avatar-stack .avatar{
+  box-shadow:0 4px 9px #2221;
+  animation:avatarEnter .65s cubic-bezier(.2,.8,.25,1.25) both;
+  animation-delay:var(--delay);
+  transition:transform .25s;
+}
+
+.avatar-stack .avatar+.avatar{
+  margin-left:-10px;
+}
+
+.avatar-stack .avatar:hover{
+  z-index:4;
+  transform:translateY(-5px);
+}
+
+.count-label{
+  font-size:13px;
+  font-weight:500;
+  color:#717171;
+}
+
+.count-number{
+  font-family:var(--heading);
+  font-weight:800;
+  font-size:30px;
+  line-height:1.3;
+  letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums;
+}
+
+.count-caption{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:#777;
+  font-size:12px;
+  margin-top:3px;
+}
+
+.demo-label{
+  padding:1px 6px;
+  border-radius:6px;
+  background:#f2f2f2;
+  color:#777;
+  font-size:10px;
+}
+
+.scroll-link{
+  margin-top:48px;
+  display:inline-flex;
+  gap:10px;
+  align-items:center;
+  color:#707070!important;
+  font-size:14px;
+  font-weight:600;
+}
+
+.scroll-link i{
+  animation:scrollArrow 2.4s infinite;
+}
+
+/* INTRO */
+
+.intro{
+  max-width:1050px;
+  margin:auto;
+  text-align:center;
+  padding:120px 24px;
+}
+
+.eyebrow{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:15px;
+  font-weight:600;
+  color:#757575;
+  margin-bottom:18px;
+}
+
+.eyebrow i{
+  color:var(--accent,#8952c8);
+  font-size:17px;
+}
+
+.intro .eyebrow,
+.growth .eyebrow{
+  justify-content:center;
+}
+
+.linkitin h2{
+  font-size:clamp(38px,5vw,65px);
+  line-height:1.12;
+  letter-spacing:-.063em;
+  font-weight:800;
+  color:#151515;
+  text-wrap:balance;
+}
+
+.intro-text{
+  max-width:750px;
+  margin:25px auto 0!important;
+  font-size:clamp(17px,2vw,21px);
+  color:#646464;
+  letter-spacing:-.02em;
+  line-height:1.8;
+}
+
+.flow{
+  position:relative;
+  max-width:760px;
+  width:100%;
+  height:440px;
+  margin:34px auto;
+  isolation:isolate;
+}
+
+.flow-orbit{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  border:1px dashed #e5dfec;
+  border-radius:50%;
+  z-index:-1;
+}
+
+.orbit-one{
+  width:74%;
+  height:76%;
+}
+
+.orbit-two{
+  width:48%;
+  height:52%;
+}
+
+.flow-item{
+  position:absolute;
+  inset:0;
+  display:grid;
+  place-items:center;
+  animation:mergeItem 8s ease-in-out infinite;
+  animation-delay:var(--delay);
+  pointer-events:none;
+}
+
+.flow-chip{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:11px 15px;
+  font-size:13px;
+  font-weight:600;
+  white-space:nowrap;
+  border:1px solid #ededed;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 6px 20px #2015300a;
+}
+
+.flow-chip i{
+  font-size:19px;
+}
+
+.flow-center{
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+}
+
+.flow-person,
+.flow-result{
+  grid-area:1/1;
+}
+
+.flow-person{
+  animation:flowPerson 8s ease-in-out infinite;
+}
+
+.flow-person .avatar{
+  width:84px;
+  height:84px;
+  box-shadow:0 8px 30px #21163013;
+  border:5px solid #fff;
+}
+
+.flow-result{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  font-size:17px;
+  padding:16px 24px;
+  font-weight:700;
+  border-radius:18px;
+  white-space:nowrap;
+  background:#171717;
+  color:#fff;
+  animation:flowResult 8s ease-in-out infinite;
+}
+
+.intro-words{
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:9px;
+  max-width:720px;
+  margin:auto;
+}
+
+.intro-words span{
+  font-size:14px;
+  color:#5a5a5a;
+  background:#f6f5f7;
+  padding:8px 15px;
+  border-radius:50px;
+  transition:transform .25s,background .25s;
+}
+
+.intro-words span:hover{
+  transform:translateY(-3px);
+  background:#eee7f6;
+}
+
+.intro-ending{
+  font-size:26px;
+  font-weight:700;
+  letter-spacing:-.045em;
+  margin-top:32px!important;
+}
+
+/* FEATURE LAYOUT */
+
+.features{
+  max-width:1140px;
+  padding:0 34px;
+  margin:auto;
+}
+
+.feature{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center;
+  gap:clamp(45px,8vw,105px);
+  padding:120px 0;
+  border-top:1px solid var(--line);
+}
+
+.feature.reverse .feature-copy{
+  order:2;
+}
+
+.feature-copy>p{
+  font-size:clamp(17px,1.8vw,20px);
+  line-height:1.75;
+  color:#656565;
+  letter-spacing:-.022em;
+  margin-top:24px;
+}
+
+.feature-art{
+  min-width:0;
+  width:100%;
+  max-width:490px;
+  margin:auto;
+}
+
+.feature-art small{
+  color:#777;
+  font-size:13px;
+}
+
+/* SCROLL ANIMATION */
+
+.reveal-ready{
+  opacity:0;
+  transform:translateY(35px);
+  transition:
+    opacity .8s ease,
+    transform .9s cubic-bezier(.2,.75,.25,1);
+}
+
+.reveal-ready.visible{
+  opacity:1;
+  transform:none;
+}
+
+.feature-art.reveal-ready{
+  transition-delay:.1s;
+}
+
+/* AI DEMO */
+
+.bio-demo{
+  max-width:440px;
+  margin:auto;
+}
+
+.bio-prompt{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:#666;
+  font-size:15px;
+  padding:17px 20px;
+  background:#f6f5f7;
+  border-radius:16px;
+}
+
+.bio-prompt i{
+  color:#8760b0;
+}
+
+.bio-arrow{
+  display:flex;
+  justify-content:center;
+  padding:18px;
+  font-size:15px;
+  color:#9160c7;
+}
+
+.bio-output{
+  min-height:212px;
+  padding:23px;
+  border-left:3px solid #cbb1e9;
+  background:linear-gradient(90deg,#f8f4fd,transparent);
+}
+
+.bio-heading{
+  color:#8554b8;
+  font-weight:700;
+  font-size:14px;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin-bottom:12px;
+}
+
+.bio-output p{
+  font-size:17px;
+  line-height:1.75;
+  color:#444;
+}
+
+.cursor{
+  display:inline-block;
+  height:1em;
+  width:2px;
+  vertical-align:middle;
+  background:#9464c9;
+  animation:blink 1s steps(1) infinite;
+}
+
+.demo-dots{
+  display:flex;
+  justify-content:center;
+  gap:6px;
+  margin-top:17px;
+}
+
+.demo-dots button{
+  width:26px;
+  height:26px;
+  display:grid;
+  place-items:center;
+  padding:0;
+}
+
+.demo-dots button:before{
+  content:"";
+  background:#ddd;
+  height:7px;
+  width:7px;
+  border-radius:20px;
+  transition:width .25s,background .25s;
+}
+
+.demo-dots button[aria-pressed=true]:before{
+  background:#9061c5;
+  width:20px;
+}
+
+/* ABOUT */
+
+.about-example,
+.badge-preview{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+}
+
+.about-example>.avatar,
+.badge-preview>.avatar{
+  width:100px;
+  height:100px;
+  border:4px solid #fff;
+  box-shadow:0 0 0 1px #eee,0 8px 20px #1212120b;
+}
+
+.about-example h3,
+.badge-preview h3{
+  font-size:31px;
+  letter-spacing:-.055em;
+  margin-top:13px;
+}
+
+.location{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  color:#777;
+  font-size:14px;
+}
+
+.about-example>p{
+  margin:20px auto!important;
+  color:#555;
+  max-width:375px;
+  line-height:1.7;
+}
+
+.about-details{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:8px;
+}
+
+.about-details span{
+  font-size:13px;
+  padding:7px 12px;
+  background:#f7f7f7;
+  border-radius:40px;
+  color:#555;
+}
+
+.about-details i{
+  margin-right:5px;
+  color:#965f97;
+}
+
+.about-example>small{
+  margin-top:18px;
+}
+
+/* BADGES */
+
+.badge-demo{
+  text-align:center;
+}
+
+.profile-badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  padding:8px 17px;
+  border-radius:12px;
+  font-size:15px;
+  font-weight:700;
+  margin-top:10px;
+  border:1px solid currentColor;
+  animation:badgeEnter .45s cubic-bezier(.2,.8,.25,1.3) both;
+}
+
+.badge-options{
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:33px auto 16px;
+}
+
+.badge-options button{
+  display:flex;
+  gap:7px;
+  align-items:center;
+  border:1px solid #e6e6e6;
+  border-radius:12px;
+  padding:10px 13px;
+  font-size:13px;
+  font-weight:600;
+  transition:transform .2s,background .2s;
+}
+
+.badge-options button:hover{
+  transform:translateY(-3px);
+}
+
+.badge-options button[aria-pressed=true]{
+  border-color:#bba2db;
+  background:#f8f3fc;
+}
+
+/* SOCIALS */
+
+.social-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:24px 10px;
+}
+
+.social-item{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+}
+
+.social-item>span{
+  width:61px;
+  height:61px;
+  font-size:27px;
+  display:grid;
+  place-items:center;
+  border-radius:19px;
+  border:1px solid #e9e9e9;
+  background:#fff;
+  box-shadow:0 5px 16px #00000005;
+  animation:socialLift 6s ease-in-out infinite;
+  animation-delay:var(--delay);
+}
+
+.social-item small{
+  font-size:12px;
+  color:#666;
+}
+
+/* PROMOTIONS */
+
+.promotion-list{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.promotion-row{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  padding:14px;
+  border:1px solid #e8e8e8;
+  border-radius:19px;
+  box-shadow:0 4px 15px #19191905;
+  transition:transform .25s;
+}
+
+.visible .promotion-row{
+  animation:fadeUp .65s both;
+  animation-delay:var(--delay);
+}
+
+.promotion-row:hover{
+  transform:translateX(4px);
+}
+
+.promotion-icon{
+  flex-shrink:0;
+  width:49px;
+  height:49px;
+  border-radius:13px;
+  display:grid;
+  place-items:center;
+  font-size:19px;
+}
+
+.promotion-row>div{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+}
+
+.promotion-row strong{
+  font-size:15px;
+  line-height:1.35;
+}
+
+.promotion-row>i{
+  color:#aaa;
+  font-size:13px;
+  margin-right:5px;
+}
+
+/* SPOTIFY */
+
+.spotify-demo{
+  max-width:440px;
+  margin:auto;
+}
+
+.spotify-brand{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  font-size:25px;
+  font-weight:800;
+  letter-spacing:-.055em;
+  margin-bottom:25px;
+}
+
+.spotify-brand i{
+  color:#159b4b;
+  font-size:32px;
+}
+
+.song-row{
+  display:flex;
+  align-items:center;
+  gap:16px;
+  padding:17px;
+  border:1px solid #e5e5e5;
+  border-radius:21px;
+  box-shadow:0 5px 20px #00000006;
+}
+
+.song-cover{
+  display:grid;
+  place-items:center;
+  width:65px;
+  height:65px;
+  flex-shrink:0;
+  border-radius:15px;
+  background:#f4f4f4;
+  color:#159b4b;
+  font-size:32px;
+}
+
+.song-info{
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  min-width:0;
+  line-height:1.4;
+}
+
+.song-info small{
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.08em;
+}
+
+.song-info strong{
+  font-size:20px;
+}
+
+.song-info span{
+  color:#777;
+  font-size:14px;
+}
+
+.song-row>a{
+  width:41px;
+  height:41px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#f5f5f5;
+  font-size:14px;
+}
+
+.spotify-demo>p{
+  margin-top:20px;
+  text-align:center;
+  color:#777;
+  font-size:14px;
+}
+
+/* ADDRESS */
+
+.address-demo{
+  text-align:center;
+}
+
+.address-icon{
+  display:grid;
+  place-items:center;
+  width:66px;
+  height:66px;
+  border-radius:22px;
+  margin:0 auto 21px;
+  color:#8551c4;
+  background:#f1eafb;
+  font-size:26px;
+}
+
+.address-text{
+  font-family:var(--heading);
+  font-size:clamp(23px,2.8vw,34px);
+  letter-spacing:-.055em;
+  color:#999;
+  font-weight:600;
+  overflow-wrap:anywhere;
+}
+
+.address-text strong{
+  display:inline-block;
+  color:#161616;
+  max-width:100%;
+  animation:addressEnter .55s ease both;
+}
+
+.address-demo p{
+  margin-top:12px;
+  font-size:15px;
+  color:#777;
+}
+
+/* SHARE */
+
+.share-address{
+  display:flex;
+  align-items:center;
+  gap:13px;
+  background:#f5f5f6;
+  padding:13px 16px;
+  border-radius:16px;
+  font-size:15px;
+}
+
+.share-address>span{
+  flex:1;
+  overflow-wrap:anywhere;
+}
+
+.share-address>i{
+  color:#8551c4;
+}
+
+.share-address button{
+  padding:9px;
+}
+
+.share-actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin:17px 0;
+}
+
+.share-actions button,
+.share-actions a{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  font-size:14px;
+  font-weight:600;
+  border:1px solid #e8e8e8;
+  padding:20px 8px;
+  border-radius:17px;
+  transition:transform .25s,background .25s;
+}
+
+.share-actions i{
+  font-size:26px;
+}
+
+.share-actions button:hover,
+.share-actions a:hover{
+  transform:translateY(-3px);
+  background:#fafafa;
+}
+
+.share-status{
+  font-size:13px;
+  text-align:center;
+  color:#777;
+  overflow-wrap:anywhere;
+}
+
+/* ANALYTICS */
+
+.analytics{
+  padding:26px;
+  border:1px solid #ebebeb;
+  border-radius:24px;
+}
+
+.analytics-head,
+.analytics-item>div:first-child{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+}
+
+.analytics-head{
+  margin-bottom:27px;
+}
+
+.analytics-head>strong{
+  font-size:21px;
+  letter-spacing:-.04em;
+}
+
+.analytics-item{
+  margin-top:23px;
+  font-size:15px;
+}
+
+.analytics-item span{
+  color:#666;
+}
+
+.bar{
+  background:#f2f2f2;
+  height:8px;
+  border-radius:20px;
+  margin-top:8px;
+  overflow:hidden;
+}
+
+.bar>span{
+  display:block;
+  height:100%;
+  border-radius:20px;
+  background:#b99adc;
+  transform-origin:left;
+}
+
+.analytics-item:nth-child(3) .bar>span{
+  background:#98b8e0;
+}
+
+.analytics-item:nth-child(4) .bar>span{
+  background:#e0a5bd;
+}
+
+.analytics-item:nth-child(5) .bar>span{
+  background:#d7b38e;
+}
+
+.visible .bar>span{
+  animation:barGrow 1.2s ease both;
+  animation-delay:var(--delay);
+}
+
+/* SEARCH */
+
+.search-box{
+  display:flex;
+  gap:13px;
+  align-items:center;
+  padding:15px 21px;
+  font-size:15px;
+  color:#555;
+  border:1px solid #e4e4e4;
+  border-radius:60px;
+  box-shadow:0 4px 12px #00000008;
+}
+
+.search-box i{
+  color:#999;
+}
+
+.search-result{
+  margin:25px 6px;
+}
+
+.search-site{
+  display:flex;
+  align-items:center;
+  gap:11px;
+}
+
+.search-site>span{
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:#eee8f6;
+  font-weight:800;
+}
+
+.search-site>div{
+  display:flex;
+  flex-direction:column;
+  font-size:14px;
+}
+
+.search-result h3{
+  margin:12px 0 5px;
+  color:#315cad;
+  font-size:21px;
+  font-weight:600;
+  letter-spacing:-.03em;
+}
+
+.search-result p{
+  font-size:15px;
+  color:#666;
+  line-height:1.65;
+}
+
+/* PRIVACY */
+
+.privacy-list{
+  display:flex;
+  flex-direction:column;
+  gap:25px;
+}
+
+.privacy-list>div{
+  display:flex;
+  gap:17px;
+  align-items:flex-start;
+}
+
+.privacy-list>div>span{
+  width:48px;
+  height:48px;
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+  color:#7952b1;
+  background:#f3edf9;
+  border-radius:15px;
+  font-size:18px;
+}
+
+.privacy-list strong{
+  font-size:17px;
+}
+
+.privacy-list p{
+  color:#747474;
+  font-size:15px;
+  line-height:1.5;
+  margin-top:3px;
+}
+
+/* GROWTH */
+
+.growth{
+  padding:150px 24px;
+  text-align:center;
+  background:#faf9fb;
+}
+
+.growth h2{
+  font-size:clamp(43px,7vw,90px);
+}
+
+.growth p{
+  margin:25px auto 38px;
+  max-width:560px;
+  color:#666;
+  font-size:19px;
+  line-height:1.7;
+}
+
+.growth-icons{
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:13px;
+}
+
+.growth-icons span{
+  display:grid;
+  place-items:center;
+  width:55px;
+  height:55px;
+  background:#fff;
+  border:1px solid #eee;
+  border-radius:17px;
+  font-size:25px;
+  animation:socialLift 5s ease-in-out infinite;
+  animation-delay:var(--delay);
+}
+
+/* FINAL CTA */
+
+.final-cta{
+  padding:160px 24px;
+  text-align:center;
+  background:
+    radial-gradient(ellipse at 20% 110%,#e7dcf4,transparent 65%),
+    radial-gradient(ellipse at 85% 110%,#f8ded6,transparent 65%),
+    #fff;
+}
+
+.final-cta h2{
+  font-size:clamp(42px,6vw,76px);
+}
+
+.final-cta>.reveal>p{
+  color:#666;
+  margin:20px auto 35px;
+  font-size:19px;
+}
+
+/* FOOTER */
+
+.footer{
+  max-width:1130px;
+  padding:70px 28px 30px;
+  margin:auto;
+}
+
+.footer-main{
+  display:flex;
+  justify-content:space-between;
+  gap:50px;
+}
+
+.footer-logo{
+  font-family:var(--heading);
+  font-size:34px;
+  font-weight:800;
+  letter-spacing:-.075em;
+}
+
+.footer-main p{
+  color:#777;
+  font-size:15px;
+  margin-top:6px;
+}
+
+.footer-links{
+  display:flex;
+  gap:65px;
+}
+
+.footer-links>div{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.footer-links strong{
+  font-size:15px;
+  margin-bottom:5px;
+}
+
+.footer-links a{
+  color:#747474;
+  font-size:14px;
+  transition:color .2s;
+}
+
+.footer-links a:hover,
+.footer-bottom a:hover{
+  color:#111;
+}
+
+.footer-links i{
+  font-size:10px;
+}
+
+.footer-bottom{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  margin-top:55px;
+  padding-top:25px;
+  border-top:1px solid #eee;
+  font-size:13px;
+  color:#777;
+}
+
+/* MOTION CONTROL */
+
+.motion-toggle{
+  position:fixed;
+  z-index:20;
+  right:18px;
+  bottom:calc(18px + env(safe-area-inset-bottom));
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  border:1px solid #e4e4e4!important;
+  background:#ffffffed!important;
+  color:#777!important;
+  font-size:13px!important;
+  box-shadow:0 3px 12px #00000006;
+}
+
+.linkitin.paused *,
+.linkitin.paused *:before,
+.linkitin.paused *:after{
+  animation-play-state:paused!important;
+}
+
+.linkitin.paused .reveal-ready{
+  opacity:1;
+  transform:none;
+  transition:none;
+}
+
+.linkitin.paused .hero-description,
+.linkitin.paused .claim-wrap,
+.linkitin.paused .profile-count,
+.linkitin.paused .avatar,
+.linkitin.paused .promotion-row,
+.linkitin.paused .profile-badge,
+.linkitin.paused .address-text strong,
+.linkitin.paused .bar>span{
+  animation:none!important;
+  opacity:1;
+  transform:none;
+}
+
+.linkitin.paused .flow-item{
+  animation:none!important;
+  transform:translate(var(--x),var(--y));
+}
+
+.linkitin.paused .flow-person{
+  display:none;
+}
+
+.linkitin.paused .flow-result{
+  animation:none!important;
+  opacity:1;
+}
+
+/* ANIMATIONS */
+
+@keyframes skyDrift{
+  from{transform:translate3d(-2%,0,0) scale(1)}
+  to{transform:translate3d(4%,3%,0) scale(1.08)}
+}
+
+@keyframes letterWave{
+  0%,55%,100%{transform:translateY(0) rotate(0)}
+  63%{transform:translateY(-.055em) rotate(-1.2deg)}
+  72%{transform:translateY(.012em) rotate(.4deg)}
+  80%{transform:translateY(0) rotate(0)}
+}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(18px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+@keyframes avatarEnter{
+  from{opacity:0;transform:translateX(19px) scale(.7)}
+  to{opacity:1;transform:translateX(0) scale(1)}
+}
+
+@keyframes buttonSweep{
+  0%,70%{left:-55%}
+  95%,100%{left:135%}
+}
+
+@keyframes arrowMove{
+  0%,65%,100%{transform:translateX(0)}
+  78%{transform:translateX(5px)}
+  88%{transform:translateX(1px)}
+}
+
+@keyframes ripple{
+  from{transform:scale(.2);opacity:1}
+  to{transform:scale(25);opacity:0}
+}
+
+@keyframes scrollArrow{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(5px)}
+}
+
+@keyframes mergeItem{
+  0%{
+    opacity:0;
+    transform:translate(var(--x),var(--y)) scale(.75);
+  }
+  10%,39%{
+    opacity:1;
+    transform:translate(var(--x),var(--y)) scale(1);
+  }
+  56%,100%{
+    opacity:0;
+    transform:translate(0,0) scale(.3);
+  }
+}
+
+@keyframes flowPerson{
+  0%,47%{opacity:1;transform:scale(1)}
+  57%,92%{opacity:0;transform:scale(.55)}
+  100%{opacity:1;transform:scale(1)}
+}
+
+@keyframes flowResult{
+  0%,65%{opacity:0;transform:scale(.7)}
+  73%{opacity:1;transform:scale(1.04)}
+  78%,91%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(.8)}
+}
+
+@keyframes blink{
+  0%,49%{opacity:1}
+  50%,100%{opacity:0}
+}
+
+@keyframes badgeEnter{
+  from{opacity:0;transform:translateY(7px) scale(.85)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+
+@keyframes socialLift{
+  0%,60%,100%{transform:translateY(0)}
+  73%{transform:translateY(-6px)}
+  86%{transform:translateY(0)}
+}
+
+@keyframes addressEnter{
+  from{opacity:0;transform:translateY(7px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+@keyframes barGrow{
+  from{transform:scaleX(0)}
+  to{transform:scaleX(1)}
+}
+
+/* TABLET */
+
+@media(max-width:900px){
+  .features{
+    max-width:680px;
+    padding:0 28px;
+  }
+
+  .feature{
+    grid-template-columns:1fr;
+    gap:48px;
+    padding:90px 0;
+  }
+
+  .feature.reverse .feature-copy{
+    order:0;
+  }
+
+  .feature-copy{
+    max-width:580px;
+  }
+
+  .feature-copy h2{
+    max-width:530px;
+  }
+
+  .footer-main{
+    flex-direction:column;
+    gap:40px;
+  }
+
+  .footer-links{
+    justify-content:space-between;
+    gap:25px;
+  }
+
+  .hero h1{
+    font-size:clamp(90px,15vw,135px);
+  }
+}
+
+/* MOBILE */
+
+@media(max-width:600px){
+  .hero{
+    justify-content:flex-start;
+    padding:
+      clamp(135px,22svh,230px)
+      20px
+      calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .hero-content{
+    margin:0 auto;
+  }
+
+  .hero h1{
+    font-size:clamp(70px,17.8vw,100px);
+    letter-spacing:-.085em;
+  }
+
+  .hero-description{
+    font-size:17px;
+    max-width:330px;
+    line-height:1.6;
+    margin:25px auto 29px!important;
+    letter-spacing:-.025em;
+    text-wrap:balance;
+  }
+
+  .claim-form{
+    flex-direction:column;
+    gap:11px;
+  }
+
+  .username-field{
+    border-radius:17px;
+    min-height:56px;
+    padding:0 17px;
+    font-size:16px;
+  }
+
+  .username-field input{
+    height:54px;
+  }
+
+  .claim-button{
+    width:100%;
+    min-height:55px;
+    border-radius:17px;
+    font-size:16px!important;
+    letter-spacing:-.02em;
+  }
+
+  .claim-note{
+    font-size:13px;
+    margin-top:17px!important;
+    gap:7px;
+  }
+
+  .profile-count{
+    margin-top:31px;
+  }
+
+  .avatar-stack .avatar{
+    width:38px;
+    height:38px;
+  }
+
+  .avatar-stack .avatar+.avatar{
+    margin-left:-9px;
+  }
+
+  .count-number{
+    font-size:29px;
+  }
+
+  .scroll-link{
+    margin-top:auto;
+    padding-top:48px;
+    font-size:13px;
+  }
+
+  .intro{
+    padding:105px 20px 85px;
+  }
+
+  .linkitin h2{
+    font-size:clamp(35px,9.3vw,48px);
+    line-height:1.12;
+    letter-spacing:-.057em;
+  }
+
+  .intro-text{
+    font-size:17px;
+    line-height:1.75;
+  }
+
+  .flow{
+    height:340px;
+    margin:22px auto;
+  }
+
+  .flow-chip{
+    padding:11px;
+    width:50px;
+    height:50px;
+    justify-content:center;
+    border-radius:16px;
+  }
+
+  .flow-chip i{
+    font-size:23px;
+  }
+
+  .flow-chip span{
+    display:none;
+  }
+
+  .flow-person .avatar{
+    height:67px;
+    width:67px;
+    border-width:3px;
+  }
+
+  .flow-result{
+    font-size:14px;
+    padding:13px 16px;
+    border-radius:15px;
+  }
+
+  .intro-words{
+    gap:7px;
+  }
+
+  .intro-words span{
+    font-size:12px;
+    padding:7px 11px;
+  }
+
+  .intro-ending{
+    font-size:23px;
+  }
+
+  .features{
+    padding:0 21px;
+  }
+
+  .feature{
+    padding:78px 0;
+    gap:40px;
+  }
+
+  .eyebrow{
+    font-size:15px;
+    margin-bottom:17px;
+  }
+
+  .feature-copy>p{
+    font-size:17px;
+    line-height:1.7;
+    margin-top:20px;
+  }
+
+  .bio-output{
+    min-height:230px;
+    padding:19px;
+  }
+
+  .bio-output p{
+    font-size:16px;
+  }
+
+  .about-example>p{
+    font-size:16px;
+  }
+
+  .about-details span{
+    font-size:12px;
+    padding:7px 10px;
+  }
+
+  .badge-options{
+    gap:7px;
+  }
+
+  .badge-options button{
+    padding:9px 11px;
+    font-size:12px;
+  }
+
+  .social-grid{
+    gap:22px 5px;
+  }
+
+  .social-item>span{
+    height:53px;
+    width:53px;
+    border-radius:16px;
+    font-size:24px;
+  }
+
+  .social-item small{
+    font-size:11px;
+  }
+
+  .promotion-row{
+    padding:12px;
+    border-radius:17px;
+    gap:12px;
+  }
+
+  .promotion-icon{
+    width:45px;
+    height:45px;
+  }
+
+  .promotion-row strong{
+    font-size:14px;
+  }
+
+  .promotion-row small{
+    font-size:12px;
+  }
+
+  .song-row{
+    padding:14px;
+    gap:13px;
+  }
+
+  .song-cover{
+    width:55px;
+    height:55px;
+  }
+
+  .address-text{
+    font-size:clamp(22px,6.5vw,30px);
+  }
+
+  .analytics{
+    padding:21px;
+  }
+
+  .growth{
+    padding:100px 21px;
+  }
+
+  .growth h2{
+    font-size:clamp(40px,10vw,54px);
+  }
+
+  .growth p{
+    font-size:17px;
+  }
+
+  .growth-icons{
+    gap:9px;
+  }
+
+  .growth-icons span{
+    width:39px;
+    height:39px;
+    font-size:19px;
+    border-radius:12px;
+  }
+
+  .final-cta{
+    padding:110px 20px;
+  }
+
+  .final-cta>.reveal>p{
+    font-size:17px;
+    margin:17px auto 28px;
+  }
+
+  .footer{
+    padding:52px 21px 75px;
+  }
+
+  .footer-links{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+  }
+
+  .footer-bottom{
+    margin-top:38px;
+    font-size:12px;
+  }
+
+  .motion-toggle{
+    right:13px;
+    bottom:calc(14px + env(safe-area-inset-bottom));
+    width:37px;
+    height:37px;
+  }
+}
+
+/* SHORT MOBILE SCREENS */
+
+@media(max-width:600px) and (max-height:740px){
+  .hero{
+    padding-top:clamp(80px,14svh,120px);
+  }
+
+  .hero-description{
+    margin:20px auto 24px!important;
+  }
+
+  .profile-count{
+    margin-top:25px;
+  }
+
+  .scroll-link{
+    padding-top:32px;
+  }
+}
+
+@media(max-width:360px){
+  .hero{
+    padding-inline:16px;
+  }
+
+  .hero h1{
+    font-size:65px;
+  }
+
+  .hero-description{
+    font-size:16px;
+  }
+
+  .claim-note{
+    font-size:12px;
+  }
+
+  .features{
+    padding-inline:17px;
+  }
+
+  .social-item>span{
+    width:47px;
+    height:47px;
+  }
+
+  .share-actions button,
+  .share-actions a{
+    font-size:13px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media(prefers-reduced-motion:reduce){
+  html{
+    scroll-behavior:auto;
+  }
+
+  .linkitin *,
+  .linkitin *:before,
+  .linkitin *:after{
+    animation:none!important;
+    transition:none!important;
+  }
+
+  .reveal-ready{
+    opacity:1;
+    transform:none;
+  }
+
+  .flow-item{
+    transform:translate(var(--x),var(--y));
+  }
+
+  .flow-person{
+    display:none;
+  }
+
+  .flow-result{
+    opacity:1;
+  }
+
+  .motion-toggle{
+    display:none;
+  }
+}
+`;
