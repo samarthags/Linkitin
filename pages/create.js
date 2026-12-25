@@ -1,355 +1,2165 @@
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-const KEY = "mws_v6", DRAFT = "linkitin_draft";
+const KEY = "mws_v6";
+const DRAFT = "linkitin_draft";
+
 const EMPTY = {
-  username: "", name: "", dob: "", location: "", bio: "", aboutme: "", avatar: "",
-  socialProfiles: {}, links: [], favSong: "", favArtist: "", favSongUrl: "", favSongTrackId: "",
-  interests: { role: "", hobbies: [], sports: [], vibes: [], music: [], passions: [], skills: [] },
+  username: "",
+  name: "",
+  dob: "",
+  location: "",
+  bio: "",
+  aboutme: "",
+  avatar: "",
+  socialProfiles: {},
+  links: [],
+  favSong: "",
+  favArtist: "",
+  favSongUrl: "",
+  favSongTrackId: "",
+  interests: {
+    role: "",
+    hobbies: [],
+    sports: [],
+    vibes: [],
+    music: [],
+    passions: [],
+    skills: [],
+  },
 };
-const TABS = ["About you", "Badge and bio", "Socials", "Links", "Publish"];
-const SOCIALS = "email:Email,instagram:Instagram,whatsapp:WhatsApp,youtube:YouTube,facebook:Facebook,twitter:Twitter / X,tiktok:TikTok,snapchat:Snapchat,telegram:Telegram,discord:Discord,linkedin:LinkedIn,github:GitHub,twitch:Twitch,spotify:Spotify,reddit:Reddit,pinterest:Pinterest,medium:Medium,codepen:CodePen,stackoverflow:Stack Overflow,behance:Behance,dribbble:Dribbble"
-  .split(",").map((s) => s.split(":"));
-const ROLES = "Student,Coder,Software Dev,web_dev:Web Developer,app_dev:App Developer,data_sci:Data Scientist,ai_eng:AI Engineer,DevOps,cybersec:Cyber Security,Trader,Investor,Crypto,Banker,Accountant,fin_analyst:Fin. Analyst,Designer,ui_ux:UI/UX Designer,Creator,Artist,Photographer,Filmmaker,Musician,Writer,Blogger,Influencer,Podcaster,Streamer,Entrepreneur,Business,Manager,Consultant,Marketer,Sales,Lawyer,Architect,Engineer,Researcher,Doctor,Nurse,Pharmacist,Psychologist,Teacher,Professor,Lecturer,Scientist,Athlete,Traveler,Foodie,Chef,Farmer,Gamer,Parent,Volunteer,Model,Editor,Animator,Illustrator,Copywriter,Journalist,Actor,Dancer,Comedian,Life Coach,Nutritionist,Real Estate,event_mgr:Event Manager,Pilot,Electrician,Mechanic,Other"
-  .split(",").map((s) => (s.includes(":") ? s.split(":") : [s.toLowerCase().replace(/ /g, "_"), s]));
+
+const EMPTY_LINK = {
+  title: "",
+  url: "",
+  icon: "fas fa-link",
+};
+
+const STEPS = [
+  ["Profile", "user"],
+  ["Identity", "certificate"],
+  ["Socials", "at"],
+  ["Links", "link"],
+  ["Publish", "paper-plane"],
+];
+
+const SOCIALS = [
+  ["instagram", "Instagram", "fab fa-instagram", "#d74979"],
+  ["snapchat", "Snapchat", "fab fa-snapchat", "#b58e00"],
+  ["whatsapp", "WhatsApp", "fab fa-whatsapp", "#219d5b"],
+  ["telegram", "Telegram", "fab fa-telegram", "#298fc6"],
+  ["youtube", "YouTube", "fab fa-youtube", "#dc3535"],
+  ["email", "Email", "fas fa-envelope", "#d64e46"],
+  ["github", "GitHub", "fab fa-github", "#171717"],
+  ["linkedin", "LinkedIn", "fab fa-linkedin", "#1769aa"],
+  ["twitter", "Twitter / X", "fab fa-x-twitter", "#171717"],
+  ["facebook", "Facebook", "fab fa-facebook", "#3577d2"],
+  ["discord", "Discord", "fab fa-discord", "#5865f2"],
+  ["spotify", "Spotify", "fab fa-spotify", "#199d50"],
+  ["tiktok", "TikTok", "fab fa-tiktok", "#171717"],
+  ["twitch", "Twitch", "fab fa-twitch", "#8855cc"],
+  ["reddit", "Reddit", "fab fa-reddit", "#d95a2c"],
+  ["pinterest", "Pinterest", "fab fa-pinterest", "#c62939"],
+  ["medium", "Medium", "fab fa-medium", "#171717"],
+  ["codepen", "CodePen", "fab fa-codepen", "#171717"],
+  ["stackoverflow", "Stack Overflow", "fab fa-stack-overflow", "#d47c30"],
+  ["behance", "Behance", "fab fa-behance", "#3067da"],
+  ["dribbble", "Dribbble", "fab fa-dribbble", "#d4528b"],
+];
+
+const ROLES =
+  "Student,Coder,Software Dev,web_dev:Web Developer,app_dev:App Developer,data_sci:Data Scientist,ai_eng:AI Engineer,DevOps,cybersec:Cyber Security,Trader,Investor,Crypto,Banker,Accountant,fin_analyst:Fin. Analyst,Designer,ui_ux:UI/UX Designer,Creator,Artist,Photographer,Filmmaker,Musician,Writer,Blogger,Influencer,Podcaster,Streamer,Entrepreneur,Business,Manager,Consultant,Marketer,Sales,Lawyer,Architect,Engineer,Researcher,Doctor,Nurse,Pharmacist,Psychologist,Teacher,Professor,Lecturer,Scientist,Athlete,Traveler,Foodie,Chef,Farmer,Gamer,Parent,Volunteer,Model,Editor,Animator,Illustrator,Copywriter,Journalist,Actor,Dancer,Comedian,Life Coach,Nutritionist,Real Estate,event_mgr:Event Manager,Pilot,Electrician,Mechanic,Other"
+    .split(",")
+    .map((s) =>
+      s.includes(":")
+        ? s.split(":")
+        : [s.toLowerCase().replace(/ /g, "_"), s]
+    );
+
 const INTERESTS = {
-  hobbies: "Reading,Gaming,Cooking,Traveling,Photography,Painting,Dancing,Singing,Hiking,Gardening,Journaling,Anime",
-  sports: "Cricket,Football,Basketball,Volleyball,Badminton,Tennis,Kabaddi,Chess,Swimming,Cycling,Esports,Formula 1",
-  music: "Pop,Rock,Hip Hop,R&B,Electronic,Jazz,Classical,Indie,K-Pop,Lo-fi,Bollywood,Carnatic",
-  vibes: "Chill,Creative,Ambitious,Funny,Adventurous,Night owl,Early bird,Tech-savvy,Dreamer,Optimist",
-  passions: "Family,Nature,Animals,Fitness,Food,Fashion,Technology,Science,Space,Mental Health",
-  skills: "JavaScript,Python,Java,React,Next.js,Node.js,MongoDB,UI/UX Design,Figma,Video Editing,Public Speaking,Marketing",
+  hobbies:
+    "Reading,Gaming,Cooking,Traveling,Photography,Painting,Dancing,Singing,Hiking,Gardening,Journaling,Anime",
+  sports:
+    "Cricket,Football,Basketball,Volleyball,Badminton,Tennis,Kabaddi,Chess,Swimming,Cycling,Esports,Formula 1",
+  music:
+    "Pop,Rock,Hip Hop,R&B,Electronic,Jazz,Classical,Indie,K-Pop,Lo-fi,Bollywood,Carnatic",
+  vibes:
+    "Chill,Creative,Ambitious,Funny,Adventurous,Night owl,Early bird,Tech-savvy,Dreamer,Optimist",
+  passions:
+    "Family,Nature,Animals,Fitness,Food,Fashion,Technology,Science,Space,Mental Health",
+  skills:
+    "JavaScript,Python,Java,React,Next.js,Node.js,MongoDB,UI/UX Design,Figma,Video Editing,Public Speaking,Marketing",
 };
 
-const CSS = `
-*{box-sizing:border-box;margin:0;padding:0}
-body{font:400 16px/1.5 'Figtree',sans-serif;background:#f6f7fb;color:#17213d}
-h1,h2{font-family:'Bricolage Grotesque',sans-serif;line-height:1.1;letter-spacing:-.02em}
-h1{font-size:clamp(30px,5vw,44px)}h2{font-size:22px;margin-bottom:14px}
-.wrap{max-width:1040px;margin:auto;padding:28px 18px 60px;display:grid;gap:28px}
-@media(min-width:880px){.wrap{grid-template-columns:1fr 320px;align-items:start}.side{position:sticky;top:20px}}
-.wrap>*{min-width:0}
-.tabs{display:flex;gap:6px;overflow-x:auto;margin:18px 0;padding:3px}
-button{font:inherit;color:inherit;cursor:pointer}
-button:disabled{opacity:.45;cursor:default}
-.btn,.chip{border:1px solid #c5cee4;background:#fff;border-radius:10px;padding:11px 18px;font-weight:700;white-space:nowrap}
-.chip{padding:7px 12px;font-weight:600;font-size:14px}
-.on,.main{background:#2f4bd8;border-color:#2f4bd8;color:#fff}
-.panel{background:#fff;border-radius:18px;padding:22px;animation:in .25s ease}
-label{display:block;font-weight:600;font-size:14px;margin-bottom:14px}
-input,textarea,select{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid #c5cee4;border-radius:10px;font:inherit;background:#fff;color:#17213d}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-.grow{flex:1;min-width:0;overflow-wrap:anywhere}
-.hint{font-size:13px;color:#56618a;margin:-8px 0 14px}
-.err{color:#b3261e;font-weight:600;margin:12px 0}
-.pic{width:88px;height:88px;border-radius:50%;object-fit:cover;background:#ffd166}
-.prev{background:#2f4bd8;padding:20px;border-radius:24px}
-.card{background:#fff;border-radius:130px 130px 16px 16px;padding:22px 16px;text-align:center;overflow-wrap:anywhere}
-.card .pic{margin:0 auto 10px}
-.card div{background:#eef1f8;border-radius:10px;padding:10px;margin-top:8px;font-weight:600;font-size:14px}
-.bar{height:8px;background:#dde3f2;border-radius:9px;margin:12px 0 6px;overflow:hidden}
-.bar i{display:block;height:100%;background:#f2a516;transition:width .4s}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
-.stats div{background:#eef1f8;border-radius:12px;padding:14px}
-.stats b{display:block;font-size:28px}
-:focus-visible{outline:3px solid #ff8a3d;outline-offset:2px}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-`;
+const TEMPLATES = [
+  ["Shop now", "fas fa-bag-shopping"],
+  ["Watch my YouTube", "fab fa-youtube"],
+  ["Book a paid edit", "fas fa-film"],
+  ["Book a concert", "fas fa-microphone-lines"],
+  ["My portfolio", "fas fa-briefcase"],
+  ["Work with me", "fas fa-handshake"],
+  ["Contact me", "fas fa-envelope"],
+  ["Custom link", "fas fa-link"],
+];
 
-// Shrink photos so they fit in localStorage and the publish request
-function shrink(file, size, done) {
-  if (!file?.type.startsWith("image/")) return;
-  const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = () => {
-    const c = document.createElement("canvas"), s = Math.min(img.width, img.height);
-    c.width = c.height = size;
-    c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-    URL.revokeObjectURL(url);
-    done(c.toDataURL("image/jpeg", 0.82));
-  };
-  img.src = url;
+/* ========================================
+   STORAGE AND REQUESTS
+   ======================================== */
+
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
 }
-const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
-const write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (_) {} };
-const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+function write(key, value) {
+  try {
+    if (value == null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function normalize(data = {}) {
+  return {
+    ...EMPTY,
+    ...data,
+    socialProfiles: { ...(data.socialProfiles || {}) },
+    links: Array.isArray(data.links) ? data.links : [],
+    interests: {
+      ...EMPTY.interests,
+      ...(data.interests || {}),
+    },
+  };
+}
+
+async function post(url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok || data.success === false) {
+    const error = new Error(
+      data.error || data.message || `Request failed (${response.status}).`
+    );
+
+    error.status = response.status;
+
+    throw error;
+  }
+
+  return data;
+}
+
+/* ========================================
+   IMAGE OPTIMISATION
+   ======================================== */
+
+function shrink(file, size) {
+  return new Promise((resolve, reject) => {
+    if (!file?.type.startsWith("image/")) {
+      reject(new Error("Choose an image file."));
+      return;
+    }
+
+    if (file.size > 12 * 1024 * 1024) {
+      reject(new Error("Choose an image smaller than 12 MB."));
+      return;
+    }
+
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+
+        const side = Math.min(image.width, image.height);
+
+        canvas.width = size;
+        canvas.height = size;
+
+        const context = canvas.getContext("2d");
+
+        context.fillStyle = "#ffffff";
+
+        context.fillRect(0, 0, size, size);
+
+        context.drawImage(
+          image,
+          (image.width - side) / 2,
+          (image.height - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          size,
+          size
+        );
+
+        resolve(canvas.toDataURL("image/jpeg", 0.84));
+      } catch {
+        reject(new Error("Couldn’t process this image."));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Couldn’t read this image."));
+    };
+
+    image.src = url;
+  });
+}
+
+function validAddress(value) {
+  const raw = value.trim();
+
+  if (!raw) return "";
+
+  if (
+    /^[a-z][a-z0-9+.-]*:/i.test(raw) &&
+    !/^https?:\/\//i.test(raw)
+  ) {
+    return "";
+  }
+
+  try {
+    const url = new URL(
+      /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+    );
+
+    if (!["http:", "https:"].includes(url.protocol)) return "";
+
+    if (!url.hostname || url.username || url.password) return "";
+
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function Icon({ name }) {
+  return <i aria-hidden="true" className={`fas fa-${name}`} />;
+}
+
+/* ========================================
+   SPOTIFY SEARCH
+   ======================================== */
 
 function Songs({ form, set }) {
-  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
   const [list, setList] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
   useEffect(() => {
-    if (q.length < 2) return setList([]);
-    let live = true;
-    const t = setTimeout(async () => {
+    const q = query.trim();
+
+    if (q.length < 2) {
+      setList([]);
+      setMessage("");
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    setLoading(true);
+    setMessage("");
+    setList([]);
+
+    const timer = setTimeout(async () => {
       try {
-        const d = await (await fetch(`/api/spotify-search?q=${encodeURIComponent(q)}`)).json();
-        if (live) setList(d.tracks || []);
-      } catch (_) {}
+        const response = await fetch(
+          `/api/spotify-search?q=${encodeURIComponent(q)}`,
+          { signal: controller.signal }
+        );
+
+        if (!response.ok) throw new Error();
+
+        const data = await response.json();
+
+        if (controller.signal.aborted) return;
+
+        const tracks = Array.isArray(data.tracks)
+          ? data.tracks
+          : [];
+
+        setList(tracks);
+
+        if (!tracks.length) {
+          setMessage("No songs found.");
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setMessage("Spotify search is unavailable. Try again.");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
     }, 400);
-    return () => { live = false; clearTimeout(t); };
-  }, [q]);
-  const pick = (t) => { set({ favSong: t?.name || "", favArtist: t?.artist || "", favSongTrackId: t?.id || "", favSongUrl: t?.url || "" }); setQ(""); };
-  if (form.favSongTrackId) return (
-    <div className="row"><span className="grow"><b>{form.favSong}</b> by {form.favArtist}</span><button className="chip" onClick={() => pick()}>Change song</button></div>
-  );
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  function pick(track) {
+    set({
+      favSong: track?.name || "",
+      favArtist: track?.artist || "",
+      favSongTrackId: track?.id || "",
+      favSongUrl: track?.url || "",
+    });
+
+    setQuery("");
+    setList([]);
+  }
+
   return (
-    <>
-      <label>Favourite song<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Spotify" /></label>
-      {list.map((t) => <button key={t.id} className="chip grow" style={{ display: "block", width: "100%", marginBottom: 6, whiteSpace: "normal" }} onClick={() => pick(t)}>{t.name} by {t.artist}</button>)}
-    </>
+    <div className="song-picker">
+      <h3>
+        <i className="fab fa-spotify" />
+        Favourite song
+      </h3>
+
+      {form.favSongTrackId ? (
+        <div className="selected-song">
+          <i className="fab fa-spotify" />
+
+          <div>
+            <strong>{form.favSong}</strong>
+            <small>{form.favArtist}</small>
+          </div>
+
+          <button
+            className="text-button"
+            onClick={() => pick(null)}
+          >
+            Change
+          </button>
+        </div>
+      ) : (
+        <>
+          <input
+            aria-label="Search Spotify"
+            placeholder="Search Spotify for a song"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+
+          {loading && <p className="hint">Searching Spotify…</p>}
+
+          {message && <p className="hint">{message}</p>}
+
+          <div className="song-results">
+            {list.map((track) => (
+              <button
+                key={track.id}
+                onClick={() => pick(track)}
+              >
+                <i className="fab fa-spotify" />
+
+                <div>
+                  <strong>{track.name}</strong>
+                  <small>{track.artist}</small>
+                </div>
+
+                <Icon name="plus" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
+/* ========================================
+   INTEREST PICKER
+   ======================================== */
+
 function Picker({ title, options, picked, toggle }) {
-  const [own, setOwn] = useState("");
-  const add = () => { const v = own.trim(); if (v && !picked.includes(v)) toggle(v); setOwn(""); };
+  const [custom, setCustom] = useState("");
+
+  function add() {
+    const value = custom.trim();
+
+    if (value && !picked.includes(value)) {
+      toggle(value);
+    }
+
+    setCustom("");
+  }
+
   return (
-    <details style={{ marginBottom: 10 }}>
-      <summary><b style={{ textTransform: "capitalize" }}>{title}</b> ({picked.length})</summary>
-      <div className="row" style={{ marginTop: 10 }}>
-        {[...new Set([...options, ...picked])].map((o) => <button key={o} aria-pressed={picked.includes(o)} className={`chip ${picked.includes(o) ? "on" : ""}`} onClick={() => toggle(o)}>{o}</button>)}
+    <details className="interest-picker">
+      <summary>
+        <span>{title}</span>
+        <small>{picked.length} selected</small>
+      </summary>
+
+      <div className="chips">
+        {[...new Set([...options, ...picked])].map((item) => (
+          <button
+            key={item}
+            className={`chip ${picked.includes(item) ? "selected" : ""}`}
+            aria-pressed={picked.includes(item)}
+            onClick={() => toggle(item)}
+          >
+            {item}
+          </button>
+        ))}
       </div>
-      <div className="row">
-        <input className="grow" style={{ width: "auto" }} aria-label={`Add your own ${title}`} placeholder="Add your own" value={own} onChange={(e) => setOwn(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
-        <button className="chip" onClick={add}>Add</button>
+
+      <div className="inline">
+        <input
+          value={custom}
+          maxLength={40}
+          aria-label={`Add your own ${title}`}
+          placeholder="Add your own"
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+        />
+
+        <button className="secondary" onClick={add}>
+          Add
+        </button>
       </div>
     </details>
   );
 }
 
-export default function Create() {
-  const [view, setView] = useState("loading");
-  const [form, setForm] = useState(EMPTY);
-  const [saved, setSaved] = useState(null);
-  const [tab, setTab] = useState(0);
-  const [status, setStatus] = useState("");
-  const [link, setLink] = useState({ title: "", url: "", icon: "fas fa-link" });
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const [note, setNote] = useState("");
-  const [stats, setStats] = useState(null);
-  const [qr, setQr] = useState(false);
+/* ========================================
+   SOCIAL EDITOR
+   ======================================== */
 
-  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-  const editing = !!saved;
-  const url = saved?.publishedUrl || `https://linkitin.site/${saved?.username}`;
-  const role = ROLES.find((r) => r[0] === form.interests.role)?.[1];
+function SocialEditor({ form, set }) {
+  const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    const p = read(KEY);
-    if (p?.username) { setSaved(p); setView("home"); return; }
-    const u = (new URLSearchParams(window.location.search).get("username") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
-    const d = read(DRAFT);
-    setForm({ ...EMPTY, ...d, ...(u && { username: u }) });
-    setView("form");
-  }, []);
+  const [open, setOpen] = useState(() =>
+    SOCIALS.filter(([key]) => form.socialProfiles[key]).map(
+      ([key]) => key
+    )
+  );
 
-  useEffect(() => { if (view === "form" && !editing) write(DRAFT, form); }, [form, view, editing]);
+  const filtered = SOCIALS.filter(([key, title]) =>
+    `${key} ${title}`.toLowerCase().includes(search.toLowerCase())
+  );
 
-  useEffect(() => {
-    const u = form.username;
-    if (editing || u.length < 3) return setStatus("");
-    let live = true;
-    setStatus("Checking…");
-    const t = setTimeout(async () => {
-      try {
-        const d = await (await fetch(`/api/check-username?username=${u}`)).json();
-        if (live) setStatus(d.available ? "Available" : "Taken");
-      } catch (_) { if (live) setStatus(""); }
-    }, 500);
-    return () => { live = false; clearTimeout(t); };
-  }, [form.username, editing]);
+  function update(key, value) {
+    const profiles = { ...form.socialProfiles };
 
-  useEffect(() => {
-    if (view !== "home" || !saved) return;
-    fetch(`/api/analytics?username=${saved.username}`).then((r) => (r.ok ? r.json() : null)).then(setStats).catch(() => {});
-  }, [view, saved]);
+    if (value) {
+      profiles[key] = value;
+    } else {
+      delete profiles[key];
+    }
 
-  const toggle = (k) => (v) => setForm((f) => {
-    const list = f.interests[k] || [];
-    return { ...f, interests: { ...f.interests, [k]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] } };
-  });
-
-  const addLink = () => {
-    if (!link.title.trim() || !link.url.trim()) return setError("Add both a label and an address.");
-    const full = /^https?:\/\//i.test(link.url) ? link.url.trim() : `https://${link.url.trim()}`;
-    set({ links: [...form.links, { ...link, url: full, id: Date.now() }] });
-    setLink({ title: "", url: "", icon: "fas fa-link" });
-    setError("");
-  };
-  const move = (i, d) => {
-    const l = [...form.links];
-    [l[i], l[i + d]] = [l[i + d], l[i]];
-    set({ links: l });
-  };
-
-  const writeBio = async () => {
-    setBusy("bio"); setError("");
-    try {
-      const r = await post("/api/bio", { name: form.name, role, about: form.bio });
-      const d = await r.json();
-      if (!r.ok || !d.bio) throw new Error();
-      set({ aboutme: d.bio });
-    } catch (_) { setError("Couldn’t write a bio. Try again, or type your own."); }
-    setBusy("");
-  };
-
-  const publish = async () => {
-    setBusy("publish"); setError("");
-    const data = { ...form, aboutme: form.aboutme || form.bio };
-    try {
-      const r = await post("/api/create", { ...data, _isEditing: editing });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || `Publishing failed (${r.status}).`);
-      const p = { ...data, savedAt: new Date().toISOString(), publishedUrl: d.url || `${window.location.origin}/${form.username}` };
-      write(KEY, p); write(DRAFT, null);
-      setSaved(p); setNote(editing ? "Your changes are live." : "Your page is live."); setView("home");
-    } catch (e) { setError(e.message); }
-    setBusy("");
-  };
-
-  const remove = async () => {
-    if (busy !== "confirm") return setBusy("confirm");
-    setBusy("delete"); setError("");
-    try {
-      const r = await post("/api/delete", { username: saved.username });
-      if (!r.ok) throw new Error();
-      write(KEY, null); setSaved(null); setForm(EMPTY); setStats(null); setTab(0); setView("form");
-    } catch (_) { setError("Couldn’t delete your page. Try again."); }
-    setBusy("");
-  };
-
-  const track = () => post("/api/track", { username: saved.username, event: "share" }).catch(() => {});
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setNote("Link copied."); track(); }
-    catch (_) { setNote(`Copy this address: ${url}`); }
-  };
-  const share = async () => {
-    if (!navigator.share) return copy();
-    try { await navigator.share({ title: saved.name, url }); track(); } catch (_) {}
-  };
-
-  const checks = [form.username, form.name, form.avatar, form.aboutme || form.bio, role, form.favSong, Object.values(form.socialProfiles).some(Boolean), form.links.length];
-  const done = Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  const ready = form.username.length >= 3 && form.name.trim() && status !== "Taken" && status !== "Checking…";
-  const enc = encodeURIComponent(url);
+    set({ socialProfiles: profiles });
+  }
 
   return (
     <>
-      <Head>
-        <title>Your page | Linkitin</title>
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&family=Figtree:wght@400;600;700&display=swap" />
-        <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      </Head>
+      <input
+        type="search"
+        placeholder="Search social platforms"
+        value={search}
+        aria-label="Search social platforms"
+        onChange={(e) => setSearch(e.target.value)}
+      />
 
-      {view === "loading" && <p className="wrap">Loading…</p>}
+      <div className="social-list">
+        {filtered.map(([key, label, icon, color]) => {
+          const active = open.includes(key);
 
-      {view === "home" && saved && (
-        <main style={{ maxWidth: 640, margin: "auto", padding: "32px 18px" }}>
-          <h1>Hi, {saved.name}</h1>
-          <p style={{ margin: "8px 0 18px" }}><a href={url}>{url}</a></p>
-          <div className="row">
-            <button className="btn main" onClick={share}>Share</button>
-            <button className="btn" onClick={copy}>Copy link</button>
-            <button className="btn" onClick={() => setQr(!qr)}>{qr ? "Hide QR code" : "Show QR code"}</button>
-            <button className="btn" onClick={() => { setForm({ ...EMPTY, ...saved }); setTab(0); setNote(""); setView("form"); }}>Edit page</button>
-          </div>
-          <div className="row">
-            {[["WhatsApp", `https://wa.me/?text=${enc}`], ["Telegram", `https://t.me/share/url?url=${enc}`], ["X", `https://twitter.com/intent/tweet?url=${enc}`], ["LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${enc}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${enc}`], ["Email", `mailto:?body=${enc}`]]
-              .map(([n, h]) => <a key={n} className="chip" href={h} target="_blank" rel="noreferrer" onClick={track}>{n}</a>)}
-          </div>
-          <p role="status">{note}</p>
-          {qr && <img alt="QR code for your page" width="220" height="220" src={`https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=12&data=${enc}`} />}
-          <div className="panel" style={{ margin: "18px 0" }}>
-            <h2>Your numbers</h2>
-            <div className="stats">
-              {[["Profile views", "views"], ["Link clicks", "linkClicks"], ["Song plays", "spotifyPlays"], ["Shares", "shares"], ["Itin score", "itinScore"]]
-                .map(([n, k]) => <div key={k}><b>{stats?.[k] ?? "–"}</b>{n}</div>)}
+          return (
+            <div className="social-entry" key={key}>
+              <button
+                className="social-heading"
+                aria-expanded={active}
+                onClick={() => {
+                  setOpen(
+                    active
+                      ? open.filter((item) => item !== key)
+                      : [...open, key]
+                  );
+                }}
+              >
+                <i className={icon} style={{ color }} />
+
+                <span>{label}</span>
+
+                {form.socialProfiles[key] && (
+                  <i className="fas fa-check connected" />
+                )}
+
+                <Icon name={active ? "minus" : "plus"} />
+              </button>
+
+              {active && (
+                <div className="social-fields">
+                  <input
+                    value={form.socialProfiles[key] || ""}
+                    aria-label={label}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    type={key === "email" ? "email" : "text"}
+                    inputMode={key === "whatsapp" ? "tel" : "text"}
+                    placeholder={
+                      key === "email"
+                        ? "you@example.com"
+                        : key === "whatsapp"
+                        ? "Number with country code"
+                        : "Username"
+                    }
+                    onChange={(e) => update(key, e.target.value)}
+                  />
+
+                  {form.socialProfiles[key] && (
+                    <button
+                      className="danger-text"
+                      onClick={() => update(key, "")}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
-          <button className="btn" style={{ color: "#b3261e" }} onClick={remove} disabled={busy === "delete"}>{busy === "confirm" ? "Tap again to delete for good" : "Delete page"}</button>
-          {busy === "confirm" && <button className="chip" onClick={() => setBusy("")}>Keep my page</button>}
-          {error && <p className="err" role="alert">{error}</p>}
-          <p style={{ marginTop: 18, fontSize: 14 }}>You can edit only from this browser, so don’t clear its data.</p>
-        </main>
-      )}
+          );
+        })}
+      </div>
 
-      {view === "form" && (
-        <main className="wrap">
-          <div>
-            <h1>{editing ? "Edit your page" : "Make your page"}</h1>
-            {editing && <button className="chip" onClick={() => setView("home")}>Cancel editing</button>}
-            <nav className="tabs">{TABS.map((t, i) => <button key={t} className={`chip ${tab === i ? "on" : ""}`} onClick={() => { setTab(i); setError(""); }}>{t}</button>)}</nav>
-
-            <div className="panel" key={tab}>
-              <h2>{TABS[tab]}</h2>
-              {tab === 0 && <>
-                <label>Username<input value={form.username} readOnly={editing} maxLength={24} autoCapitalize="none" onChange={(e) => set({ username: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "") })} /></label>
-                <p className="hint" role="status">linkitin.site/{form.username || "yourname"} {status && `· ${status}`}</p>
-                <label>Full name<input value={form.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></label>
-                <label>Location<input value={form.location} maxLength={60} onChange={(e) => set({ location: e.target.value })} /></label>
-                <label>Date of birth (optional)<input type="date" value={form.dob} onChange={(e) => set({ dob: e.target.value })} /></label>
-                <label>Profile photo<input type="file" accept="image/*" onChange={(e) => shrink(e.target.files[0], 400, (avatar) => set({ avatar }))} /></label>
-                {form.avatar && <div className="row"><img className="pic" src={form.avatar} alt="Your photo" /><button className="chip" onClick={() => set({ avatar: "" })}>Remove photo</button></div>}
-                <Songs form={form} set={set} />
-              </>}
-
-              {tab === 1 && <>
-                <label>Badge<select value={form.interests.role} onChange={(e) => set({ interests: { ...form.interests, role: e.target.value } })}><option value="">No badge</option>{ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                <label>One line about you<input value={form.bio} maxLength={160} placeholder="I love coding and singing" onChange={(e) => set({ bio: e.target.value })} /></label>
-                <button className="btn main" onClick={writeBio} disabled={busy === "bio" || !form.bio}>{busy === "bio" ? "Writing…" : "Write my bio with AI"}</button>
-                <label style={{ marginTop: 14 }}>Bio on your page<textarea rows={3} maxLength={300} value={form.aboutme} onChange={(e) => set({ aboutme: e.target.value })} /></label>
-                {Object.entries(INTERESTS).map(([k, v]) => <Picker key={k} title={k} options={v.split(",")} picked={form.interests[k] || []} toggle={toggle(k)} />)}
-              </>}
-
-              {tab === 2 && SOCIALS.map(([k, l]) => <label key={k}>{l}<input value={form.socialProfiles[k] || ""} placeholder={k === "email" ? "you@example.com" : k === "whatsapp" ? "Number with country code" : "Username"} onChange={(e) => set({ socialProfiles: { ...form.socialProfiles, [k]: e.target.value } })} /></label>)}
-
-              {tab === 3 && <>
-                <label>Label<input value={link.title} maxLength={60} onChange={(e) => setLink({ ...link, title: e.target.value })} /></label>
-                <label>Address<input value={link.url} inputMode="url" placeholder="https://" onChange={(e) => setLink({ ...link, url: e.target.value })} /></label>
-                <label>Image (optional)<input type="file" accept="image/*" onChange={(e) => shrink(e.target.files[0], 96, (icon) => setLink((l) => ({ ...l, icon })))} /></label>
-                <button className="btn main" onClick={addLink}>Add link</button>
-                {form.links.map((l, i) => (
-                  <div className="row" key={l.id} style={{ marginTop: 14 }}>
-                    <span className="grow"><b>{l.title}</b><br />{l.url}</span>
-                    <button className="chip" disabled={!i} onClick={() => move(i, -1)}>Up</button>
-                    <button className="chip" disabled={i === form.links.length - 1} onClick={() => move(i, 1)}>Down</button>
-                    <button className="chip" onClick={() => { setLink(l); set({ links: form.links.filter((x) => x.id !== l.id) }); }}>Edit</button>
-                    <button className="chip" onClick={() => set({ links: form.links.filter((x) => x.id !== l.id) })}>Remove</button>
-                  </div>
-                ))}
-              </>}
-
-              {tab === 4 && <>
-                <p>Your page is {done}% complete.</p>
-                <div className="bar"><i style={{ width: `${done}%` }} /></div>
-                {!ready && <p className="err">Add your name and an available username of at least 3 characters.</p>}
-                <button className="btn main" onClick={publish} disabled={!ready || busy === "publish"}>{busy === "publish" ? "Publishing…" : editing ? "Save changes" : "Publish page"}</button>
-              </>}
-              {error && <p className="err" role="alert">{error}</p>}
-            </div>
-
-            <div className="row" style={{ marginTop: 14 }}>
-              {tab > 0 && <button className="btn" onClick={() => setTab(tab - 1)}>Back</button>}
-              {tab < 4 && <button className="btn main" onClick={() => setTab(tab + 1)}>Next</button>}
-              {!editing && <span>Your draft saves on this device.</span>}
-            </div>
-          </div>
-
-          <aside className="side prev" aria-label="Preview">
-            <div className="card">
-              {form.avatar ? <img className="pic" src={form.avatar} alt="" /> : <div className="pic" />}
-              <h2 style={{ marginBottom: 4 }}>{form.name || "Your name"}</h2>
-              {role && <b>{role}</b>}
-              <p>{form.aboutme || form.bio}</p>
-              {SOCIALS.filter(([k]) => form.socialProfiles[k]).map(([k, l]) => <div key={k}>{l}</div>)}
-              {form.links.map((l) => <div key={l.id}>{l.title}</div>)}
-              {form.favSong && <div>{form.favSong} by {form.favArtist}</div>}
-            </div>
-          </aside>
-        </main>
+      {!filtered.length && (
+        <p className="hint">No matching platform.</p>
       )}
     </>
   );
 }
+
+/* ========================================
+   MAIN CREATE PAGE
+   ======================================== */
+
+export default function Create() {
+  const [view, setView] = useState("loading");
+
+  const [form, setForm] = useState(EMPTY);
+  const [saved, setSaved] = useState(null);
+  const [step, setStep] = useState(0);
+
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+
+  const [stats, setStats] = useState(null);
+  const [statsError, setStatsError] = useState(false);
+
+  const [qr, setQr] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const [link, setLink] = useState(EMPTY_LINK);
+  const [editIndex, setEditIndex] = useState(null);
+
+  const [draftError, setDraftError] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
+
+  const [roleSearch, setRoleSearch] = useState("");
+
+  const top = useRef(null);
+
+  const editing = Boolean(saved);
+
+  const set = (patch) => {
+    setForm((old) => ({ ...old, ...patch }));
+  };
+
+  const role = ROLES.find(
+    ([key]) => key === form.interests.role
+  )?.[1];
+
+  const address = saved?.publishedUrl ||
+    `https://linkitin.site/${saved?.username || ""}`;
+
+  const encoded = encodeURIComponent(address);
+
+  const socialCount = Object.values(form.socialProfiles)
+    .filter((value) => String(value).trim()).length;
+
+  const complete = [
+    form.username,
+    form.name.trim(),
+    form.avatar,
+    form.aboutme.trim() || form.bio.trim(),
+    role,
+    form.favSong,
+    socialCount,
+    form.links.length,
+  ];
+
+  const done = Math.round(
+    complete.filter(Boolean).length / complete.length * 100
+  );
+
+  const validUsername = /^[a-z0-9_-]{3,24}$/.test(form.username);
+
+  const ready = validUsername && Boolean(form.name.trim());
+
+  /* LOAD EXISTING PAGE OR DRAFT */
+
+  useEffect(() => {
+    const existing = read(KEY);
+
+    if (
+      existing?.username &&
+      /^[a-z0-9_-]{3,24}$/i.test(existing.username)
+    ) {
+      const profile = normalize(existing);
+
+      setSaved(profile);
+      setForm(profile);
+      setView("home");
+
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+
+    const username = (params.get("username") || "")
+      .toLowerCase()
+      .trim();
+
+    const draft = read(DRAFT);
+
+    const selected = username || draft?.username || "";
+
+    if (!/^[a-z0-9_-]{3,24}$/.test(selected)) {
+      window.location.replace("/#home");
+      return;
+    }
+
+    setForm(
+      normalize({
+        ...(draft || {}),
+        username: selected,
+      })
+    );
+
+    setView("form");
+  }, []);
+
+  /* AUTO SAVE DRAFT */
+
+  useEffect(() => {
+    if (view !== "form" || editing) return;
+
+    setDraftError(!write(DRAFT, form));
+  }, [form, editing, view]);
+
+  /* LOAD ANALYTICS */
+
+  useEffect(() => {
+    if (view !== "home" || !saved) return;
+
+    const controller = new AbortController();
+
+    setStatsError(false);
+    setStats(null);
+
+    fetch(
+      `/api/analytics?username=${encodeURIComponent(saved.username)}`,
+      {
+        cache: "no-store",
+        signal: controller.signal,
+      }
+    )
+      .then((response) => {
+        if (!response.ok) throw new Error();
+
+        return response.json();
+      })
+      .then((data) => {
+        if (!controller.signal.aborted) setStats(data);
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") setStatsError(true);
+      });
+
+    return () => controller.abort();
+  }, [view, saved]);
+
+  /* NAVIGATION */
+
+  function go(next) {
+    if (busy) return;
+
+    if (next > step && step === 0 && !ready) {
+      setError("Enter your name before continuing.");
+      return;
+    }
+
+    setError("");
+    setStep(next);
+
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }
+
+  /* PHOTO */
+
+  async function upload(file, isLink = false) {
+    if (!file || busy) return;
+
+    setBusy("image");
+    setError("");
+
+    try {
+      const image = await shrink(file, isLink ? 96 : 400);
+
+      if (isLink) {
+        setLink((old) => ({ ...old, icon: image }));
+      } else {
+        set({ avatar: image });
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /* INTERESTS */
+
+  function toggleInterest(key, value) {
+    setForm((old) => {
+      const items = old.interests[key] || [];
+
+      return {
+        ...old,
+        interests: {
+          ...old.interests,
+          [key]: items.includes(value)
+            ? items.filter((item) => item !== value)
+            : [...items, value],
+        },
+      };
+    });
+  }
+
+  /* AI BIO */
+
+  async function writeBio() {
+    if (busy || !form.bio.trim()) return;
+
+    setBusy("bio");
+    setError("");
+
+    try {
+      const result = await post("/api/bio", {
+        name: form.name.trim(),
+        role,
+        about: form.bio.trim(),
+      });
+
+      if (!result.bio || typeof result.bio !== "string") {
+        throw new Error("No bio was returned.");
+      }
+
+      set({ aboutme: result.bio.slice(0, 300) });
+    } catch {
+      setError(
+        "Couldn’t generate a bio. Try again or write your own."
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /* LINKS */
+
+  function addLink() {
+    const title = link.title.trim();
+    const url = validAddress(link.url);
+
+    if (!title || !url) {
+      setError("Enter a label and a valid website address.");
+      return;
+    }
+
+    const links = [...form.links];
+
+    const item = {
+      ...link,
+      title,
+      url,
+      id: link.id || Date.now(),
+    };
+
+    if (editIndex !== null) {
+      links[editIndex] = item;
+    } else {
+      links.push(item);
+    }
+
+    set({ links });
+    setEditIndex(null);
+    setLink(EMPTY_LINK);
+    setError("");
+  }
+
+  function move(index, direction) {
+    const links = [...form.links];
+
+    const next = index + direction;
+
+    if (next < 0 || next >= links.length) return;
+
+    [links[index], links[next]] = [links[next], links[index]];
+
+    set({ links });
+  }
+
+  function removeLink(index) {
+    set({
+      links: form.links.filter((_, i) => i !== index),
+    });
+  }
+
+  /* PUBLISH */
+
+  async function publish() {
+    if (!ready || busy) return;
+
+    setBusy("publish");
+    setError("");
+
+    const data = {
+      ...form,
+      name: form.name.trim(),
+      aboutme: form.aboutme.trim() || form.bio.trim(),
+    };
+
+    try {
+      const result = await post("/api/create", {
+        ...data,
+        _isEditing: editing,
+      });
+
+      const fallback = `${window.location.origin}/${encodeURIComponent(
+        data.username
+      )}`;
+
+      let publishedUrl = fallback;
+
+      if (result.url) {
+        try {
+          const candidate = new URL(result.url, window.location.origin);
+
+          if (
+            ["http:", "https:"].includes(candidate.protocol) &&
+            (
+              candidate.origin === window.location.origin ||
+              candidate.origin === "https://linkitin.site"
+            )
+          ) {
+            publishedUrl = candidate.href;
+          }
+        } catch {}
+      }
+
+      const profile = {
+        ...data,
+        savedAt: new Date().toISOString(),
+        publishedUrl,
+      };
+
+      const stored = write(KEY, profile);
+
+      if (stored) {
+        write(DRAFT, null);
+      }
+
+      setStorageWarning(!stored);
+      setSaved(profile);
+      setForm(profile);
+
+      setNote(
+        editing
+          ? "Your changes are live."
+          : "Your page is live."
+      );
+
+      setView("home");
+      setQr(false);
+
+      window.history.replaceState(null, "", "/create");
+
+      window.scrollTo(0, 0);
+    } catch (err) {
+      if (err.status === 409 && !editing) {
+        setError(
+          "This username is no longer available. Choose another on the homepage."
+        );
+      } else {
+        setError(err.message || "Couldn’t publish your page.");
+      }
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /* SHARING */
+
+  function track() {
+    if (!saved) return;
+
+    post("/api/track", {
+      username: saved.username,
+      event: "share",
+    }).catch(() => {});
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address);
+      setNote("Link copied successfully.");
+      track();
+    } catch {
+      setNote(`Copy this address — ${address}`);
+    }
+  }
+
+  async function share() {
+    if (!navigator.share) {
+      await copy();
+      return;
+    }
+
+    try {
+      await navigator.share({
+        title: saved.name,
+        url: address,
+      });
+
+      track();
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        setNote("Couldn’t share. Try copying your link.");
+      }
+    }
+  }
+
+  /* DELETE */
+
+  async function removePage() {
+    if (!confirmDelete || busy) return;
+
+    setBusy("delete");
+    setError("");
+
+    try {
+      await post("/api/delete", {
+        username: saved.username,
+      });
+
+      write(KEY, null);
+      write(DRAFT, null);
+
+      window.location.replace("/");
+    } catch {
+      setError("Couldn’t delete your page. Try again.");
+    } finally {
+      setBusy("");
+      setConfirmDelete(false);
+    }
+  }
+
+  const filteredRoles = ROLES.filter(([, title]) =>
+    title.toLowerCase().includes(roleSearch.toLowerCase())
+  );
+
+  return (
+    <>
+      <Head>
+        <title>
+          {saved ? "Manage your page" : "Create your page"} | Linkitin
+        </title>
+
+        <meta name="robots" content="noindex,nofollow" />
+
+        <meta
+          name="viewport"
+          content="width=device-width,initial-scale=1,viewport-fit=cover"
+        />
+
+        <meta name="theme-color" content="#f5eef6" />
+
+        <link rel="icon" href="/icon.png" />
+
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        />
+
+        <link
+          rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        />
+
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      </Head>
+
+      <main className="create-page" ref={top}>
+        <div className="background" aria-hidden="true" />
+
+        <div className="shell">
+          <header className="create-header">
+            <a className="logo" href="/">Linkitin</a>
+
+            {view === "form" && (
+              <span className="save-status">
+                <Icon name={draftError ? "triangle-exclamation" : "check"} />
+
+                {editing
+                  ? "Editing"
+                  : draftError
+                  ? "Draft not saved"
+                  : "Draft saved"}
+              </span>
+            )}
+          </header>
+
+          {view === "loading" && (
+            <div className="loading">
+              <i className="fas fa-circle-notch fa-spin" />
+              Loading your page…
+            </div>
+          )}
+
+          {/* =====================================
+              OWNER DASHBOARD
+              ===================================== */}
+
+          {view === "home" && saved && (
+            <div className="dashboard">
+              <div className="dashboard-head">
+                {saved.avatar ? (
+                  <img
+                    className="profile-image"
+                    src={saved.avatar}
+                    alt=""
+                  />
+                ) : (
+                  <div className="profile-image initial">
+                    {saved.name?.charAt(0).toUpperCase()}
+                  </div>
+                )}
+
+                <h1>Hi, {saved.name}</h1>
+
+                <a className="published-url" href={address}>
+                  {address.replace(/^https?:\/\//, "")}
+
+                  <Icon name="arrow-up-right-from-square" />
+                </a>
+
+                {note && (
+                  <p className="success" role="status">
+                    {note}
+                  </p>
+                )}
+
+                {storageWarning && (
+                  <p className="error" role="alert">
+                    Your page was published, but this browser
+                    couldn’t save editing access. Keep this page
+                    open and make space in browser storage.
+                  </p>
+                )}
+
+                <div className="dashboard-actions">
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setForm(normalize(saved));
+                      setStep(0);
+                      setError("");
+                      setNote("");
+                      setView("form");
+                      setConfirmDelete(false);
+                      setEditIndex(null);
+                      setLink(EMPTY_LINK);
+                    }}
+                  >
+                    <Icon name="pen" />
+                    Edit page
+                  </button>
+
+                  <button className="secondary" onClick={share}>
+                    <Icon name="share-nodes" />
+                    Share
+                  </button>
+
+                  <button className="secondary" onClick={copy}>
+                    <Icon name="copy" />
+                    Copy
+                  </button>
+
+                  <button
+                    className="secondary"
+                    onClick={() => setQr((old) => !old)}
+                  >
+                    <Icon name="qrcode" />
+                    QR
+                  </button>
+                </div>
+              </div>
+
+              {qr && (
+                <div className="qr">
+                  <h3>Your QR code</h3>
+
+                  <img
+                    alt="QR code for your Linkitin page"
+                    width="220"
+                    height="220"
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=440x440&margin=12&data=${encoded}`}
+                  />
+
+                  <p>Scan to open your profile.</p>
+                </div>
+              )}
+
+              <section className="dashboard-section">
+                <h2>Share your page</h2>
+
+                <div className="share-list">
+                  {[
+                    ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${encoded}`],
+                    ["Telegram", "fab fa-telegram", `https://t.me/share/url?url=${encoded}`],
+                    ["X", "fab fa-x-twitter", `https://twitter.com/intent/tweet?url=${encoded}`],
+                    ["LinkedIn", "fab fa-linkedin", `https://www.linkedin.com/sharing/share-offsite/?url=${encoded}`],
+                    ["Facebook", "fab fa-facebook", `https://www.facebook.com/sharer/sharer.php?u=${encoded}`],
+                    ["Email", "fas fa-envelope", `mailto:?body=${encoded}`],
+                  ].map(([label, icon, url]) => (
+                    <a
+                      key={label}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={track}
+                    >
+                      <i className={icon} />
+                      {label}
+                    </a>
+                  ))}
+                </div>
+              </section>
+
+              <section className="dashboard-section">
+                <h2>Your activity</h2>
+
+                {statsError && (
+                  <p className="hint">
+                    Analytics are temporarily unavailable.
+                  </p>
+                )}
+
+                <div className="stats">
+                  {[
+                    ["Profile views", "views", "eye"],
+                    ["Link clicks", "linkClicks", "arrow-pointer"],
+                    ["Song plays", "spotifyPlays", "music"],
+                    ["Shares", "shares", "share-nodes"],
+                    ["Itin score", "itinScore", "bolt"],
+                  ].map(([label, key, icon]) => (
+                    <div key={key}>
+                      <Icon name={icon} />
+
+                      <strong>
+                        {stats?.[key] != null
+                          ? Number(stats[key]).toLocaleString("en-US")
+                          : "—"}
+                      </strong>
+
+                      <span>{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <section className="dashboard-section">
+                <h2>Page settings</h2>
+
+                <p className="hint">
+                  Keep this browser’s data to retain your editing
+                  access.
+                </p>
+
+                {!confirmDelete ? (
+                  <button
+                    className="danger-text"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Icon name="trash" />
+                    Delete my page
+                  </button>
+                ) : (
+                  <div className="delete-confirm">
+                    <p>
+                      Permanently delete your profile and its
+                      published content?
+                    </p>
+
+                    <div className="inline">
+                      <button
+                        className="secondary"
+                        disabled={Boolean(busy)}
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        Keep my page
+                      </button>
+
+                      <button
+                        className="delete-button"
+                        disabled={Boolean(busy)}
+                        onClick={removePage}
+                      >
+                        {busy === "delete" ? "Deleting…" : "Delete forever"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {error && (
+                  <p role="alert" className="error">
+                    {error}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* =====================================
+              CREATION EXPERIENCE
+              ===================================== */}
+
+          {view === "form" && (
+            <div className="builder">
+              <div className="builder-title">
+                <small>
+                  {editing ? "YOUR LINKITIN" : "LET’S GET STARTED"}
+                </small>
+
+                <h1>
+                  {editing ? "Edit your page." : "Make it yours."}
+                </h1>
+
+                <div className="chosen-address">
+                  <Icon name="link" />
+
+                  <span>linkitin.site/{form.username}</span>
+
+                  {!editing && (
+                    <a
+                      href={`/?username=${encodeURIComponent(form.username)}`}
+                    >
+                      Change
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <nav className="steps" aria-label="Creation steps">
+                {STEPS.map(([label, icon], i) => (
+                  <button
+                    key={label}
+                    disabled={Boolean(busy)}
+                    aria-current={step === i ? "step" : undefined}
+                    className={step === i ? "active" : ""}
+                    onClick={() => go(i)}
+                  >
+                    <Icon name={icon} />
+
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </nav>
+
+              <div className="step-progress">
+                <span
+                  style={{
+                    width: `${((step + 1) / STEPS.length) * 100}%`,
+                  }}
+                />
+              </div>
+
+              <section className="step-content" key={step}>
+                {/* PROFILE */}
+
+                {step === 0 && (
+                  <>
+                    <div className="section-title">
+                      <h2>Start with yourself.</h2>
+
+                      <p>
+                        Add the details you want visitors to see.
+                      </p>
+                    </div>
+
+                    <div className="photo-editor">
+                      <label className="photo-button">
+                        {form.avatar ? (
+                          <img src={form.avatar} alt="Your profile" />
+                        ) : (
+                          <div className="photo-placeholder">
+                            {form.name
+                              ? form.name.charAt(0).toUpperCase()
+                              : <Icon name="user" />}
+                          </div>
+                        )}
+
+                        <span className="camera">
+                          <Icon name="camera" />
+                        </span>
+
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={Boolean(busy)}
+                          onChange={(e) => {
+                            upload(e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+
+                      <div>
+                        <strong>Profile photo</strong>
+
+                        <p className="hint">
+                          Tap to upload a photo.
+                        </p>
+
+                        {form.avatar && (
+                          <button
+                            className="danger-text"
+                            onClick={() => set({ avatar: "" })}
+                          >
+                            Remove photo
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <label className="field">
+                      Full name
+
+                      <input
+                        value={form.name}
+                        maxLength={60}
+                        autoComplete="name"
+                        placeholder="Your name"
+                        onChange={(e) => set({ name: e.target.value })}
+                      />
+                    </label>
+
+                    <div className="field-grid">
+                      <label className="field">
+                        Location
+
+                        <input
+                          value={form.location}
+                          maxLength={60}
+                          placeholder="Sagara, Karnataka"
+                          onChange={(e) =>
+                            set({ location: e.target.value })
+                          }
+                        />
+                      </label>
+
+                      <label className="field">
+                        Birthday (optional)
+
+                        <input
+                          type="date"
+                          value={form.dob}
+                          max={new Date().toISOString().slice(0, 10)}
+                          onChange={(e) => set({ dob: e.target.value })}
+                        />
+                      </label>
+                    </div>
+
+                    <p className="hint">
+                      Only enter personal details you’re comfortable
+                      sharing with the service.
+                    </p>
+
+                    <Songs form={form} set={set} />
+                  </>
+                )}
+
+                {/* IDENTITY */}
+
+                {step === 1 && (
+                  <>
+                    <div className="section-title">
+                      <h2>What makes you, you?</h2>
+
+                      <p>
+                        Choose a badge and tell your story.
+                      </p>
+                    </div>
+
+                    <h3>Claim your badge</h3>
+
+                    {role && (
+                      <div className="chosen-badge">
+                        <Icon name="certificate" />
+
+                        {role}
+
+                        <button
+                          aria-label="Remove badge"
+                          onClick={() =>
+                            set({
+                              interests: {
+                                ...form.interests,
+                                role: "",
+                              },
+                            })
+                          }
+                        >
+                          <Icon name="xmark" />
+                        </button>
+                      </div>
+                    )}
+
+                    <input
+                      type="search"
+                      value={roleSearch}
+                      placeholder="Search badges"
+                      aria-label="Search badges"
+                      onChange={(e) => setRoleSearch(e.target.value)}
+                    />
+
+                    <div className="chips role-options">
+                      {filteredRoles.map(([key, title]) => (
+                        <button
+                          key={key}
+                          className={`chip ${
+                            form.interests.role === key ? "selected" : ""
+                          }`}
+                          aria-pressed={form.interests.role === key}
+                          onClick={() =>
+                            set({
+                              interests: {
+                                ...form.interests,
+                                role:
+                                  form.interests.role === key
+                                    ? ""
+                                    : key,
+                              },
+                            })
+                          }
+                        >
+                          {title}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="divider" />
+
+                    <h3>Write your introduction</h3>
+
+                    <label className="field">
+                      A little about you
+
+                      <input
+                        value={form.bio}
+                        maxLength={160}
+                        placeholder="I love coding, singing and travelling"
+                        onChange={(e) => set({ bio: e.target.value })}
+                      />
+                    </label>
+
+                    <button
+                      className="ai-button"
+                      disabled={Boolean(busy) || !form.bio.trim()}
+                      onClick={writeBio}
+                    >
+                      <Icon name="wand-magic-sparkles" />
+
+                      {busy === "bio"
+                        ? "Writing your bio…"
+                        : "Write my bio with AI"}
+                    </button>
+
+                    <label className="field">
+                      Your public bio
+
+                      <textarea
+                        rows={5}
+                        maxLength={300}
+                        value={form.aboutme}
+                        placeholder="Write your own introduction or generate one above."
+                        onChange={(e) => set({ aboutme: e.target.value })}
+                      />
+
+                      <small className="counter">
+                        {form.aboutme.length}/300
+                      </small>
+                    </label>
+
+                    <div className="divider" />
+
+                    <h3>Things you love</h3>
+
+                    <p className="hint">
+                      Select your interests or add something new.
+                    </p>
+
+                    {Object.entries(INTERESTS).map(([key, values]) => (
+                      <Picker
+                        key={key}
+                        title={key}
+                        options={values.split(",")}
+                        picked={form.interests[key] || []}
+                        toggle={(value) => toggleInterest(key, value)}
+                      />
+                    ))}
+                  </>
+                )}
+
+                {/* SOCIALS */}
+
+                {step === 2 && (
+                  <>
+                    <div className="section-title">
+                      <h2>Where can people find you?</h2>
+
+                      <p>
+                        Select a platform to add your account.
+                        You’ve added {socialCount}.
+                      </p>
+                    </div>
+
+                    <SocialEditor form={form} set={set} />
+                  </>
+                )}
+
+                {/* LINKS */}
+
+                {step === 3 && (
+                  <>
+                    <div className="section-title">
+                      <h2>Give visitors somewhere to go.</h2>
+
+                      <p>
+                        Promote your shop, portfolio, videos,
+                        services or upcoming events.
+                      </p>
+                    </div>
+
+                    <div className="templates">
+                      {TEMPLATES.map(([title, icon]) => (
+                        <button
+                          key={title}
+                          onClick={() =>
+                            setLink((old) => ({
+                              ...old,
+                              title: title === "Custom link" ? "" : title,
+                              icon,
+                            }))
+                          }
+                        >
+                          <i className={icon} />
+                          {title}
+                        </button>
+                      ))}
+                    </div>
+
+                    <label className="field">
+                      Link title
+
+                      <input
+                        maxLength={60}
+                        value={link.title}
+                        placeholder="Shop my collection"
+                        onChange={(e) =>
+                          setLink({ ...link, title: e.target.value })
+                        }
+                      />
+                    </label>
+
+                    <label className="field">
+                      Website address
+
+                      <input
+                        value={link.url}
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        placeholder="https://example.com"
+                        onChange={(e) =>
+                          setLink({ ...link, url: e.target.value })
+                        }
+                      />
+                    </label>
+
+                    <label className="image-upload">
+                      {link.icon?.startsWith("data:image/") ? (
+                        <img src={link.icon} alt="" />
+                      ) : (
+                        <i className={link.icon || "fas fa-link"} />
+                      )}
+
+                      Add a custom image
+
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={Boolean(busy)}
+                        onChange={(e) => {
+                          upload(e.target.files?.[0], true);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+
+                    <div className="inline">
+                      <button
+                        className="primary"
+                        disabled={Boolean(busy)}
+                        onClick={addLink}
+                      >
+                        <Icon name={editIndex !== null ? "check" : "plus"} />
+
+                        {editIndex !== null ? "Save link" : "Add link"}
+                      </button>
+
+                      {editIndex !== null && (
+                        <button
+                          className="secondary"
+                          onClick={() => {
+                            setLink(EMPTY_LINK);
+                            setEditIndex(null);
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+
+                    {form.links.length > 0 && (
+                      <div className="added-links">
+                        <h3>Your links</h3>
+
+                        {form.links.map((item, i) => (
+                          <div className="added-link" key={item.id || i}>
+                            <div className="link-main">
+                              {item.icon?.startsWith("data:image/") ? (
+                                <img src={item.icon} alt="" />
+                              ) : (
+                                <i className={item.icon || "fas fa-link"} />
+                              )}
+
+                              <div>
+                                <strong>{item.title}</strong>
+                                <small>{item.url}</small>
+                              </div>
+                            </div>
+
+                            <div className="link-controls">
+                              <button
+                                aria-label="Move up"
+                                disabled={!i || editIndex !== null}
+                                onClick={() => move(i, -1)}
+                              >
+                                <Icon name="chevron-up" />
+                              </button>
+
+                              <button
+                                aria-label="Move down"
+                                disabled={
+                                  i === form.links.length - 1 ||
+                                  editIndex !== null
+                                }
+                                onClick={() => move(i, 1)}
+                              >
+                                <Icon name="chevron-down" />
+                              </button>
+
+                              <button
+                                aria-label="Edit link"
+                                disabled={editIndex !== null}
+                                onClick={() => {
+                                  setEditIndex(i);
+                                  setLink({ ...item });
+                                }}
+                              >
+                                <Icon name="pen" />
+                              </button>
+
+                              <button
+                                aria-label="Remove link"
+                                disabled={editIndex !== null}
+                                onClick={() => removeLink(i)}
+                              >
+                                <Icon name="trash" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* PUBLISH */}
+
+                {step === 4 && (
+                  <>
+                    <div className="section-title">
+                      <h2>Ready to meet the world?</h2>
+
+                      <p>
+                        Review your details before publishing.
+                      </p>
+                    </div>
+
+                    <div className="publish-summary">
+                      {form.avatar ? (
+                        <img
+                          className="profile-image"
+                          src={form.avatar}
+                          alt=""
+                        />
+                      ) : (
+                        <div className="profile-image initial">
+                          {form.name.charAt(0).toUpperCase() || "L"}
+                        </div>
+                      )}
+
+                      <h3>{form.name || "Your name"}</h3>
+
+                      <p>linkitin.site/{form.username}</p>
+
+                      {role && (
+                        <div className="chosen-badge">
+                          <Icon name="certificate" />
+                          {role}
+                        </div>
+                      )}
+
+                      <p className="summary-bio">
+                        {form.aboutme || form.bio}
+                      </p>
+                    </div>
+
+                    <div className="completion">
+                      <div>
+                        <strong>Profile completeness</strong>
+                        <span>{done}%</span>
+                      </div>
+
+                      <div className="completion-bar">
+                        <span style={{ width: `${done}%` }} />
+                      </div>
+
+                      <small>
+                        Optional details can be added later.
+                      </small>
+                    </div>
+
+                    <div className="review-list">
+                      {[
+                        ["Name", form.name || "Missing", 0],
+                        ["Location", form.location || "Not added", 0],
+                        ["Favourite song", form.favSong || "Not added", 0],
+                        ["Badge", role || "Not added", 1],
+                        ["Social accounts", socialCount, 2],
+                        ["Custom links", form.links.length, 3],
+                      ].map(([label, value, target]) => (
+                        <button
+                          key={label}
+                          onClick={() => go(target)}
+                        >
+                          <span>{label}</span>
+                          <strong>{value}</strong>
+                          <Icon name="pen" />
+                        </button>
+                      ))}
+                    </div>
+
+                    <p className="access-note">
+                      <Icon name="shield-halved" />
+
+                      Your page will be public. Keep your
+                      current browser’s data to retain editing access.
+                    </p>
+
+                    {!ready && (
+                      <p className="error">
+                        Add your name and a valid username.
+                      </p>
+                    )}
+
+                    <button
+                      className="primary publish-button"
+                      disabled={!ready || Boolean(busy)}
+                      onClick={publish}
+                    >
+                      <Icon name={busy ? "circle-notch" : "paper-plane"} />
+
+                      {busy === "publish"
+                        ? "Publishing…"
+                        : editing
+                        ? "Save changes"
+                        : "Publish my page"}
+                    </button>
+
+                    {!editing && (
+                      <a
+                        className="change-username"
+                        href={`/?username=${encodeURIComponent(
+                          form.username
+                        )}`}
+                      >
+                        Change username
+                      </a>
+                    )}
+                  </>
+                )}
+
+                {error && (
+                  <p className="error" role="alert">
+                    {error}
+                  </p>
+                )}
+
+                {draftError && (
+                  <p className="error">
+                    This browser couldn’t save your draft.
+                    Check available storage.
+                  </p>
+                )}
+              </section>
+
+              <div className="step-navigation">
+                {step > 0 ? (
+                  <button
+                    className="secondary"
+                    disabled={Boolean(busy)}
+                    onClick={() => go(step - 1)}
+                  >
+                    <Icon name="chevron-left" />
+                    Back
+                  </button>
+                ) : (
+                  <span className="step-number">
+                    Step 1 of {STEPS.length}
+                  </span>
+                )}
+
+                {step < STEPS.length - 1 && (
+                  <button
+                    className="primary"
+                    disabled={Boolean(busy)}
+                    onClick={() => go(step + 1)}
+                  >
+                    Continue
+                    <Icon name="chevron-right" />
+                  </button>
+                )}
+              </div>
+
+              {editing && (
+                <button
+                  className="cancel-edit"
+                  disabled={Boolean(busy)}
+                  onClick={() => {
+                    setForm(normalize(saved));
+                    setView("home");
+                    setError("");
+                    setStep(0);
+                  }}
+                >
+                  Cancel editing
+                </button>
+              )}
+            </div>
+          )}
+
+          <footer className="create-footer">
+            <a href="/">Linkitin</a>
+
+            <a
+              href="https://samarthags.in"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Built by Samartha GS
+            </a>
+          </footer>
+        </div>
+      </main>
+    </>
+  );
+}
+
+/* ========================================
+   CREATE PAGE STYLES
+   ======================================== */
+
+const CSS = `
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
+.create-page{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;font:400 16px/1.6 'DM Sans',sans-serif;--heading:'Plus Jakarta Sans',sans-serif;--purple:#8654b7;--line:#e9e9e9;--muted:#717171}
+.create-page h1,.create-page h2,.create-page h3,.create-page p{margin:0}
+.create-page h1,.create-page h2,.create-page h3{font-family:var(--heading);letter-spacing:-.05em;line-height:1.2}
+.create-page h1{font-size:clamp(38px,5vw,58px);font-weight:800;letter-spacing:-.065em}
+.create-page h2{font-size:clamp(27px,3vw,34px);font-weight:800}
+.create-page h3{font-size:19px;font-weight:700}
+.create-page a{color:inherit;text-decoration:none}
+.create-page button,.create-page input,.create-page textarea{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.create-page button{cursor:pointer;background:none;border:0;padding:0}
+.create-page button:disabled{opacity:.45;cursor:default}
+.create-page small{font-size:13px;color:#888}
+.create-page :focus-visible{outline:3px solid #ac8ccb;outline-offset:4px}
+.create-page ::selection{background:#eadff7}
+.create-page .background{position:absolute;z-index:-1;inset:0 0 auto;height:480px;background:radial-gradient(ellipse at 75% 0%,#f7ddd1,transparent 58%),radial-gradient(ellipse at 18% 0%,#e7daf4,transparent 60%);mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
+.shell{max-width:760px;margin:auto;padding:0 28px}
+.create-header{display:flex;align-items:center;justify-content:space-between;padding:30px 0}
+.logo{font-family:var(--heading);font-size:27px;font-weight:800;letter-spacing:-.085em}
+.save-status{display:flex;align-items:center;gap:7px;font-size:13px;color:#707070}
+.save-status i{color:#8d62b7;font-size:12px}
+
+.loading{min-height:55vh;display:flex;justify-content:center;align-items:center;gap:12px;color:#777}
+.builder,.dashboard{animation:rise .5s ease both}
+.builder-title{text-align:center;margin:48px 0 40px}
+.builder-title>small{font-size:11px;font-weight:700;letter-spacing:.15em;color:#8b60ad;display:block;margin-bottom:12px}
+.chosen-address{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:17px;font-size:15px;color:#666;overflow-wrap:anywhere}
+.chosen-address>i{color:#8958b8}
+.chosen-address>a{font-size:13px;font-weight:600;color:#8859b6}
+.chosen-address span{min-width:0;overflow-wrap:anywhere}
+
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:#919191;font-size:13px;font-weight:500;padding:12px 4px;transition:color .25s,transform .25s}
+.steps button>i{font-size:19px}
+.steps button.active{color:#171717;font-weight:700;transform:translateY(-2px)}
+.steps button.active>i{color:#8958b8}
+.step-progress{height:3px;background:#eee;width:100%;border-radius:10px;overflow:hidden;margin-top:7px}
+.step-progress span{display:block;height:100%;background:#a982c8;border-radius:10px;transition:width .4s ease}
+
+.step-content{padding:38px 0 20px;animation:rise .4s ease both}
+.section-title{margin-bottom:30px}
+.section-title p{color:#737373;margin-top:10px;font-size:16px;line-height:1.6}
+.field{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600;margin:20px 0}
+.create-page input:not([type=file]),.create-page textarea{display:block;width:100%;min-width:0;padding:14px 16px;border:1px solid #dedede;background:#fff;border-radius:15px;outline:none;font-size:16px;font-weight:400;transition:border-color .25s,box-shadow .25s}
+.create-page input:not([type=file]){min-height:52px}
+.create-page textarea{resize:vertical;min-height:125px;line-height:1.65}
+.create-page input:focus,.create-page textarea:focus{border-color:#b9a2ce;box-shadow:0 0 0 4px #f3eef8}
+.create-page input::placeholder,.create-page textarea::placeholder{color:#aaa}
+.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.field-grid .field{margin:0}
+.hint{font-size:13px!important;color:#777;margin-top:8px!important;line-height:1.55}
+.error{color:#b73746;font-size:14px;margin-top:15px!important;font-weight:500;overflow-wrap:anywhere}
+.success{color:#8054ae;font-size:14px;margin-top:12px!important;overflow-wrap:anywhere}
+.counter{text-align:right;font-weight:400}
+.divider{height:1px;background:#eee;margin:30px 0}
+
+.photo-editor{display:flex;align-items:center;gap:20px;margin:26px 0}
+.photo-button{position:relative;cursor:pointer;flex-shrink:0}
+.photo-button>img,.photo-placeholder,.profile-image{display:grid;place-items:center;width:100px;height:100px;border-radius:50%;object-fit:cover;background:#eee5f8;color:#8458b0;font-size:35px;font-weight:800;border:3px solid #fff;box-shadow:0 0 0 1px #e9e9e9}
+.photo-button input,.image-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.photo-button:focus-within,.image-upload:focus-within{outline:2px solid #a583c6;outline-offset:5px}
+.camera{position:absolute;bottom:1px;right:0;border:3px solid #fff;background:#171717;color:#fff;width:35px;height:35px;display:grid;place-items:center;border-radius:50%;font-size:13px}
+.photo-editor strong{font-size:17px;font-weight:600}
+
+.primary,.secondary,.ai-button,.delete-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:49px;padding:0 20px!important;border-radius:14px;font-size:15px!important;font-weight:600!important;transition:transform .2s,background .2s}
+.primary{background:#171717!important;color:white!important}
+.secondary{background:#fff!important;border:1px solid #e1e1e1!important}
+.primary:hover,.secondary:hover,.ai-button:hover{transform:translateY(-2px)}
+.primary:active,.secondary:active,.ai-button:active{transform:scale(.97)}
+.primary i,.secondary i{font-size:13px}
+.ai-button{color:#8251b3!important;background:#f3edf9!important;border:1px solid #e5d8f4!important}
+.text-button,.danger-text{font-size:13px!important;font-weight:600!important;padding:7px 0!important}
+.text-button{color:#8555b9!important}
+.danger-text{color:#b33b49!important}
+.danger-text i{margin-right:7px}
+.inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.inline>input{flex:1;min-width:110px!important}
+
+.song-picker{border-top:1px solid #eee;margin-top:31px;padding-top:26px}
+.song-picker h3{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.song-picker .fa-spotify{color:#199d50;font-size:23px}
+.selected-song,.song-results button{display:flex;align-items:center;gap:13px;width:100%;padding:15px 0;border-bottom:1px solid #eee;text-align:left}
+.selected-song>div,.song-results button>div{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.song-results{max-height:340px;overflow-y:auto}
+.song-results button>i:last-child{color:#888;font-size:13px}
+
+.chosen-badge{display:inline-flex;align-items:center;gap:10px;padding:8px 15px;color:#8351b3;background:#f3edf9;border:1px solid #decced;border-radius:50px;font-size:14px;font-weight:700;margin:15px 0}
+.chosen-badge button{margin-left:5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.chip{padding:8px 13px!important;border:1px solid #e5e5e5!important;border-radius:30px;font-size:13px!important;font-weight:500!important;background:#fff!important;transition:background .2s,border-color .2s}
+.chip.selected{background:#f2ebfa!important;border-color:#cbb3e4!important;color:#8051ae!important;font-weight:700!important}
+.role-options{max-height:220px;overflow-y:auto;padding:3px}
+.interest-picker{padding:17px 0;border-bottom:1px solid #eee}
+.interest-picker summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;text-transform:capitalize;font-weight:600;list-style:none}
+.interest-picker summary::-webkit-details-marker{display:none}
+.interest-picker summary small{font-weight:400;text-transform:none}
+.interest-picker[open] summary{color:#8757b8}
+
+.social-list{margin-top:20px}
+.social-entry{border-bottom:1px solid #ededed}
+.social-heading{width:100%;display:flex;align-items:center;gap:15px;text-align:left;padding:19px 3px!important}
+.social-heading>i:first-child{width:26px;text-align:center;font-size:23px}
+.social-heading>span{flex:1;font-size:16px;font-weight:600}
+.social-heading>i:last-child{font-size:13px;color:#888}
+.connected{color:#8b5db6;font-size:13px}
+.social-fields{padding-bottom:17px;animation:rise .3s both}
+.social-fields .danger-text{margin-top:7px}
+
+.templates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:24px}
+.templates button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e8e8e8;border-radius:13px;padding:14px!important;font-size:14px;font-weight:500;transition:background .2s}
+.templates button:hover{background:#f7f3fb}
+.templates button i{color:#8856b7;font-size:16px;width:20px}
+.image-upload{display:flex;align-items:center;gap:12px;position:relative;cursor:pointer;margin:18px 0 23px;font-size:14px;font-weight:600;color:#8054b0}
+.image-upload img,.link-main img{width:42px;height:42px;border-radius:12px;object-fit:cover}
+.image-upload>i{font-size:19px}
+.added-links{margin-top:32px}
+.added-link{padding:17px 0;border-bottom:1px solid #eee}
+.link-main{display:flex;align-items:center;gap:14px}
+.link-main>div{display:flex;flex:1;min-width:0;flex-direction:column;overflow-wrap:anywhere}
+.link-main>i{width:35px;text-align:center;color:#8856b7;font-size:20px}
+.link-controls{display:flex;justify-content:flex-end;gap:5px;margin-top:8px}
+.link-controls button{width:37px;height:37px;color:#777;font-size:13px;border-radius:10px}
+.link-controls button:hover{background:#f4f4f4}
+
+.publish-summary{text-align:center;padding:15px 0}
+.publish-summary .profile-image{margin:0 auto 15px}
+.publish-summary h3{font-size:27px;overflow-wrap:anywhere}
+.publish-summary>p{color:#777;font-size:15px;margin-top:6px;overflow-wrap:anywhere}
+.summary-bio{max-width:480px;margin-inline:auto!important;line-height:1.7}
+.completion{margin:30px 0}
+.completion>div:first-child{display:flex;justify-content:space-between;font-size:14px}
+.completion-bar{height:7px;background:#eee;border-radius:10px;margin:12px 0 6px;overflow:hidden}
+.completion-bar span{display:block;height:100%;background:#aa84c9;border-radius:10px;transition:width .4s}
+.review-list button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:17px 0;border-bottom:1px solid #eee;font-size:14px}
+.review-list button>span{flex:1;color:#777}
+.review-list strong{max-width:53%;overflow-wrap:anywhere;text-align:right;font-weight:600}
+.review-list i{font-size:11px;color:#999}
+.access-note{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:#777;margin:24px 0!important}
+.access-note i{color:#8856b7;margin-top:4px}
+.publish-button{width:100%;min-height:55px}
+.change-username,.cancel-edit{display:block;text-align:center;font-size:14px!important;color:#777!important;margin:17px auto!important}
+
+.step-navigation{display:flex;align-items:center;justify-content:space-between;gap:13px;padding:22px 0;border-top:1px solid #eee}
+.step-number{color:#888;font-size:13px}
+
+.dashboard-head{text-align:center;margin:35px 0}
+.dashboard-head .profile-image{margin:0 auto 18px}
+.dashboard-head h1{overflow-wrap:anywhere}
+.published-url{display:inline-flex;align-items:center;gap:9px;margin-top:12px;color:#8555b8!important;font-size:16px;overflow-wrap:anywhere}
+.published-url i{font-size:12px}
+.dashboard-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:25px}
+.dashboard-section{border-top:1px solid #e9e9e9;padding:30px 0}
+.dashboard-section h2{font-size:25px;margin-bottom:17px}
+.share-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.share-list a{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:#707070;padding:12px 0}
+.share-list i{font-size:24px;color:#252525}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stats>div{display:flex;flex-direction:column;gap:5px;padding:17px;border:1px solid #e9e9e9;border-radius:17px}
+.stats i{color:#8c61b7;font-size:17px}
+.stats strong{font-size:27px;font-weight:800;letter-spacing:-.055em}
+.stats span{font-size:13px;color:#777}
+.qr{text-align:center;padding:20px 0 30px}
+.qr img{display:block;margin:15px auto}
+.qr p{font-size:14px;color:#777}
+.delete-confirm{margin-top:15px}
+.delete-confirm p{font-size:15px;margin-bottom:13px}
+.delete-button{background:#b33b49!important;color:#fff!important}
+
+.create-footer{display:flex;justify-content:space-between;align-items:center;gap:15px;font-size:13px;color:#888;border-top:1px solid #eee;padding:23px 0 35px;margin-top:20px}
+
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+@media(max-width:600px){
+  .shell{padding:0 20px}
+  .create-header{padding:21px 0}
+  .logo{font-size:25px}
+  .save-status{font-size:12px}
+  .builder-title{margin:32px 0 28px}
+  .create-page h1{font-size:39px}
+  .create-page h2{font-size:28px}
+  .chosen-address{font-size:14px;gap:7px}
+  .chosen-address>a{font-size:12px}
+  .steps{gap:2px}
+  .steps button{font-size:11px;gap:6px;padding:10px 0}
+  .steps button>i{font-size:17px}
+  .step-content{padding:30px 0 18px}
+  .section-title{margin-bottom:24px}
+  .section-title p{font-size:15px}
+  .field-grid{grid-template-columns:1fr;gap:17px}
+  .field{margin:18px 0}
+  .photo-editor{gap:17px}
+  .photo-button>img,.photo-placeholder,.profile-image{width:86px;height:86px}
+  .camera{width:32px;height:32px;font-size:12px}
+  .create-page input:not([type=file]),.create-page textarea{padding:13px 14px;border-radius:14px}
+  .primary,.secondary,.ai-button,.delete-button{padding:0 17px!important;font-size:14px!important}
+  .templates{gap:8px}
+  .templates button{padding:12px 10px!important;font-size:13px;gap:8px}
+  .templates button i{width:16px;font-size:14px}
+  .chip{font-size:13px!important}
+  .dashboard-actions{display:grid;grid-template-columns:1fr 1fr}
+  .share-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats strong{font-size:25px}
+  .dashboard-head{margin:25px 0 30px}
+  .dashboard-section{padding:25px 0}
+  .create-footer{font-size:12px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+}
+
+@media(max-width:360px){
+  .shell{padding:0 16px}
+  .steps button{font-size:10px}
+  .create-page h1{font-size:35px}
+  .templates button{font-size:12px}
+  .primary,.secondary{padding:0 14px!important}
+}
+
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .create-page *{animation:none!important;transition:none!important}
+}
+`;
