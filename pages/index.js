@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
 /* =========================================
-   LINKITIN CONFIGURATION
+   CONFIGURATION
 ========================================= */
 
 const CONFIG = {
@@ -11,48 +11,20 @@ const CONFIG = {
   url: "https://linkitin.site",
   developer: "Samartha GS",
   portfolio: "https://samarthags.in",
-
-  // Replace with database value later.
   profileCount: 10032,
-
-  // Keep enabled while using example data.
   demoMode: true,
 };
 
 const DESCRIPTION =
-  "Create your personal Linkitin page with social links, photos, music, badges and analytics. Completely free. No login required.";
+  "Create your personal Linkitin page with social links, photos, music, badges and private analytics. Free, with no login required.";
 
 const SOCIALS = [
-  {
-    name: "Instagram",
-    icon: "fab fa-instagram",
-    color: "#ef3670",
-  },
-  {
-    name: "YouTube",
-    icon: "fab fa-youtube",
-    color: "#ff2424",
-  },
-  {
-    name: "Telegram",
-    icon: "fab fa-telegram",
-    color: "#209dd8",
-  },
-  {
-    name: "GitHub",
-    icon: "fab fa-github",
-    color: "#171717",
-  },
-  {
-    name: "Discord",
-    icon: "fab fa-discord",
-    color: "#5865f2",
-  },
-  {
-    name: "LinkedIn",
-    icon: "fab fa-linkedin-in",
-    color: "#1476d2",
-  },
+  ["Instagram", "fab fa-instagram", "#ef3670"],
+  ["YouTube", "fab fa-youtube", "#ff2424"],
+  ["Telegram", "fab fa-telegram", "#209dd8"],
+  ["GitHub", "fab fa-github", "#171717"],
+  ["Discord", "fab fa-discord", "#5865f2"],
+  ["LinkedIn", "fab fa-linkedin-in", "#1476d2"],
 ];
 
 const AVATARS = [
@@ -69,14 +41,13 @@ const CHART_DATA = [
 ];
 
 /* =========================================
-   SCROLL ANIMATION
+   SCROLL REVEAL
 ========================================= */
 
 function Reveal({
   children,
   className = "",
   delay = 0,
-  direction = "up",
 }) {
   const ref = useRef(null);
 
@@ -85,13 +56,11 @@ function Reveal({
 
     if (!element) return;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
     if (
       !("IntersectionObserver" in window) ||
-      reducedMotion
+      window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches
     ) {
       element.classList.add("visible");
       return;
@@ -108,7 +77,7 @@ function Reveal({
       },
       {
         threshold: 0.06,
-        rootMargin: "0px 0px -25px 0px",
+        rootMargin: "0px 0px -20px 0px",
       }
     );
 
@@ -120,7 +89,7 @@ function Reveal({
   return (
     <div
       ref={ref}
-      className={`reveal reveal-${direction} ${className}`}
+      className={`reveal ${className}`}
       style={{
         "--reveal-delay": `${delay}ms`,
       }}
@@ -131,7 +100,7 @@ function Reveal({
 }
 
 /* =========================================
-   ANIMATED NUMBER COUNTER
+   ANIMATED NUMBER
 ========================================= */
 
 function AnimatedNumber({
@@ -175,7 +144,7 @@ function AnimatedNumber({
           const eased =
             1 - Math.pow(1 - progress, 4);
 
-          setNumber(Math.floor(value * eased));
+          setNumber(Math.round(value * eased));
 
           if (progress < 1) {
             frame = requestAnimationFrame(animate);
@@ -205,7 +174,7 @@ function AnimatedNumber({
 }
 
 /* =========================================
-   ADVANCED BACKGROUND
+   ANIMATED BACKGROUND
 ========================================= */
 
 function Background() {
@@ -220,7 +189,6 @@ function Background() {
 
       <div className="silk silk-one" />
       <div className="silk silk-two" />
-      <div className="silk silk-three" />
 
       <div className="ambient-fade" />
     </div>
@@ -228,7 +196,7 @@ function Background() {
 }
 
 /* =========================================
-   ANIMATED LINKITIN TITLE
+   LINKITIN TITLE
 ========================================= */
 
 function AnimatedTitle() {
@@ -250,7 +218,7 @@ function AnimatedTitle() {
 }
 
 /* =========================================
-   COMMUNITY PROFILES
+   COMMUNITY COUNTER
 ========================================= */
 
 function Community() {
@@ -263,9 +231,9 @@ function Community() {
             className="avatar"
             style={{
               backgroundColor: bg,
-              color: color,
+              color,
               zIndex: AVATARS.length - index,
-              animationDelay: `${400 + index * 145}ms`,
+              animationDelay: `${400 + index * 140}ms`,
             }}
           >
             {letter}
@@ -290,7 +258,7 @@ function Community() {
 
           {CONFIG.demoMode && (
             <span className="demo-text">
-              · Demo
+              {" "}· Demo
             </span>
           )}
         </div>
@@ -319,7 +287,6 @@ function Claim({ id }) {
 
   function handleRipple(event) {
     const button = event.currentTarget;
-
     const rect = button.getBoundingClientRect();
 
     button.style.setProperty(
@@ -333,8 +300,8 @@ function Claim({ id }) {
     );
   }
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submit(event) {
+    event.preventDefault();
 
     if (busy || requestRef.current) return;
 
@@ -405,9 +372,7 @@ function Claim({ id }) {
       );
     } finally {
       clearTimeout(timeout);
-
       requestRef.current = null;
-
       setBusy(false);
     }
   }
@@ -439,8 +404,8 @@ function Claim({ id }) {
             aria-label="Choose your username"
             aria-invalid={Boolean(error)}
             aria-describedby={`${id}-status`}
-            onChange={(e) => {
-              const value = e.target.value
+            onChange={(event) => {
+              const value = event.target.value
                 .toLowerCase()
                 .replace(/[^a-z0-9_-]/g, "");
 
@@ -505,7 +470,7 @@ function Claim({ id }) {
 }
 
 /* =========================================
-   AUDIO WAVE ANIMATION
+   MUSIC WAVE
 ========================================= */
 
 function AudioWave() {
@@ -515,7 +480,7 @@ function AudioWave() {
         <span
           key={index}
           style={{
-            animationDelay: `-${index * 0.19}s`,
+            animationDelay: `${index * -0.19}s`,
           }}
         />
       ))}
@@ -525,19 +490,10 @@ function AudioWave() {
 
 /* =========================================
    LOOPING LINK MERGE ANIMATION
-
-   Social icons
-   Photo
-   Raw bio data
-   Favourite song
-   Everything merges
-   Personal link appears
-   Repeats
 ========================================= */
 
 function LinkMerge() {
   const ref = useRef(null);
-
   const [active, setActive] = useState(false);
 
   useEffect(() => {
@@ -555,7 +511,7 @@ function LinkMerge() {
         setActive(entry.isIntersecting);
       },
       {
-        threshold: 0.15,
+        threshold: 0.12,
       }
     );
 
@@ -588,25 +544,23 @@ function LinkMerge() {
       >
         <div className="merge-aura" />
 
-        {/* Social icons */}
-
         <div className="merge-socials">
-          {SOCIALS.slice(0, 5).map((social, index) => (
-            <div
-              className="merge-social"
-              key={social.name}
-              style={{
-                color: social.color,
-                "--position": index - 2,
-                "--item-delay": `${index * 120}ms`,
-              }}
-            >
-              <i className={social.icon} />
-            </div>
-          ))}
+          {SOCIALS.slice(0, 5).map(
+            ([name, icon, color], index) => (
+              <div
+                className="merge-social"
+                key={name}
+                style={{
+                  color,
+                  "--position": index - 2,
+                  "--item-delay": `${index * 120}ms`,
+                }}
+              >
+                <i className={icon} />
+              </div>
+            )
+          )}
         </div>
-
-        {/* Photo and identity */}
 
         <div className="merge-identity">
           <div className="mini-avatar">
@@ -618,12 +572,10 @@ function LinkMerge() {
 
             <span>
               <i className="fas fa-bolt" />
-              Coder
+              {" "}Coder
             </span>
           </div>
         </div>
-
-        {/* Raw text */}
 
         <div className="merge-data">
           <div className="data-line">
@@ -631,7 +583,9 @@ function LinkMerge() {
 
             <b>:</b>
 
-            <em>"Developer by night."</em>
+            <em>
+              &quot;Developer by night.&quot;
+            </em>
           </div>
 
           <div className="data-line second-line">
@@ -639,11 +593,11 @@ function LinkMerge() {
 
             <b>:</b>
 
-            <em>"samarthags.in"</em>
+            <em>
+              &quot;samarthags.in&quot;
+            </em>
           </div>
         </div>
-
-        {/* Favourite song */}
 
         <div className="merge-music">
           <i className="fas fa-music" />
@@ -653,19 +607,15 @@ function LinkMerge() {
           <AudioWave />
         </div>
 
-        {/* Center conversion */}
-
         <div className="merge-core">
-          <div className="core-ring core-ring-one" />
+          <div className="core-ring ring-one" />
 
-          <div className="core-ring core-ring-two" />
+          <div className="core-ring ring-two" />
 
-          <div className="core-ring core-ring-three" />
+          <div className="core-ring ring-three" />
 
           <i className="fas fa-link" />
         </div>
-
-        {/* Final generated link */}
 
         <div className="merge-result">
           <i className="fas fa-link" />
@@ -682,14 +632,14 @@ function LinkMerge() {
 
       <span className="sr-only">
         Your personal information, social accounts
-        and music combine into a single Linkitin address.
+        and music combine into one Linkitin address.
       </span>
     </section>
   );
 }
 
 /* =========================================
-   PERSONAL IDENTITY SECTION
+   PERSONAL IDENTITY
 ========================================= */
 
 function IdentitySection() {
@@ -786,13 +736,13 @@ function SocialSection() {
             <i className="fas fa-link" />
           </div>
 
-          {SOCIALS.map((social, index) => {
+          {SOCIALS.map(([name, icon, color], index) => {
             const angle = (index * 360) / SOCIALS.length;
 
             return (
               <div
                 className="orbit-position"
-                key={social.name}
+                key={name}
                 style={{
                   "--angle": `${angle}deg`,
                   "--negative-angle": `${-angle}deg`,
@@ -801,15 +751,13 @@ function SocialSection() {
               >
                 <div
                   className="orbit-icon"
-                  title={social.name}
-                  style={{
-                    color: social.color,
-                  }}
+                  title={name}
+                  style={{ color }}
                 >
-                  <i className={social.icon} />
+                  <i className={icon} />
 
                   <span className="sr-only">
-                    {social.name}
+                    {name}
                   </span>
                 </div>
               </div>
@@ -822,7 +770,7 @@ function SocialSection() {
 }
 
 /* =========================================
-   SPOTIFY SECTION
+   SPOTIFY FEATURE
 ========================================= */
 
 function MusicSection() {
@@ -881,17 +829,17 @@ function MusicSection() {
 }
 
 /* =========================================
-   SHARING SECTION
+   SHARING
 ========================================= */
 
 function ShareSection({ username }) {
   const [message, setMessage] = useState("");
 
+  const timer = useRef(null);
+
   const link = username
     ? `${CONFIG.url}/${encodeURIComponent(username)}`
     : CONFIG.url;
-
-  const timer = useRef(null);
 
   useEffect(() => {
     return () => clearTimeout(timer.current);
@@ -968,8 +916,8 @@ function ShareSection({ username }) {
 
           <div className="share-buttons">
             <button
-              onClick={copyLink}
               type="button"
+              onClick={copyLink}
             >
               <i className="far fa-copy" />
 
@@ -977,9 +925,9 @@ function ShareSection({ username }) {
             </button>
 
             <button
-              onClick={shareLink}
               type="button"
               className="share-main"
+              onClick={shareLink}
             >
               <i className="fas fa-share-nodes" />
 
@@ -1000,7 +948,7 @@ function ShareSection({ username }) {
 }
 
 /* =========================================
-   ANALYTICS SECTION
+   ANALYTICS
 ========================================= */
 
 function AnalyticsSection() {
@@ -1068,8 +1016,8 @@ function AnalyticsSection() {
           <div className="chart" aria-hidden="true">
             {CHART_DATA.map((height, index) => (
               <div
-                key={index}
                 className="chart-bar"
+                key={index}
                 style={{
                   height: `${height}%`,
                   "--bar-delay": `${index * 70}ms`,
@@ -1095,7 +1043,7 @@ function AnalyticsSection() {
 ========================================= */
 
 function Benefits() {
-  const benefits = [
+  const items = [
     {
       icon: "fas fa-user-check",
       title: "No login.",
@@ -1145,7 +1093,7 @@ function Benefits() {
       </Reveal>
 
       <div className="benefits-grid">
-        {benefits.map((item, index) => (
+        {items.map((item, index) => (
           <Reveal
             key={item.title}
             className="benefit"
@@ -1167,10 +1115,10 @@ function Benefits() {
 }
 
 /* =========================================
-   CSS
+   CSS — CORRECTED TEMPLATE LITERAL
 ========================================= */
 
-const CSS = \`
+const CSS = `
 *{
   margin:0;
   padding:0;
@@ -1192,8 +1140,7 @@ body{
   text-rendering:optimizeLegibility;
 }
 
-button,
-input{
+button,input{
   font:inherit;
   color:inherit;
 }
@@ -1264,9 +1211,7 @@ a{
   letter-spacing:-.018em;
 }
 
-/* ----------------------------------
-   BACKGROUND
----------------------------------- */
+/* BACKGROUND */
 
 .ambient{
   position:absolute;
@@ -1281,7 +1226,6 @@ a{
 .ambient-base{
   position:absolute;
   inset:0;
-
   background:linear-gradient(
     115deg,
     #d9e4ff 0%,
@@ -1351,12 +1295,10 @@ a{
   top:-390px;
   left:-38%;
   transform:rotate(13deg);
-
   box-shadow:
     0 8px 25px #fff,
     0 25px 55px #cc9eff,
     0 55px 110px #dfbdff;
-
   animation:silkMove 18s ease-in-out infinite alternate;
 }
 
@@ -1364,31 +1306,16 @@ a{
   top:-355px;
   left:35%;
   transform:rotate(-18deg);
-
   box-shadow:
     0 8px 25px #fff,
     0 20px 50px #ffbdac,
     0 55px 100px #ffc1db;
-
   animation:silkMove 21s ease-in-out infinite alternate-reverse;
-}
-
-.silk-three{
-  top:-440px;
-  left:4%;
-  transform:rotate(4deg);
-
-  box-shadow:
-    0 18px 40px #ffffff,
-    0 45px 90px #c9c7ff;
-
-  animation:silkMove 15s ease-in-out infinite alternate;
 }
 
 .ambient-fade{
   position:absolute;
   inset:0;
-
   background:linear-gradient(
     180deg,
     rgba(255,255,255,0) 0%,
@@ -1423,9 +1350,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   HERO
----------------------------------- */
+/* HERO */
 
 .hero{
   position:relative;
@@ -1462,14 +1387,9 @@ a{
 
 .hero-title>span{
   display:inline-block;
-
   animation:
-    letterEnter .85s
-      var(--letter-delay)
-      var(--ease) both,
-
-    letterWave 6.5s
-      calc(1.2s + var(--letter-delay))
+    letterEnter .85s var(--letter-delay) var(--ease) both,
+    letterWave 6.5s calc(1.2s + var(--letter-delay))
       ease-in-out infinite;
 }
 
@@ -1523,9 +1443,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   CLAIM FORM
----------------------------------- */
+/* CLAIM FORM */
 
 .claim-wrapper{
   margin:35px auto 0;
@@ -1542,11 +1460,9 @@ a{
   border-radius:22px;
   border:1px solid #e1e1e1;
   background:#fff;
-
   box-shadow:
     0 3px 6px rgba(0,0,0,.025),
     0 14px 40px rgba(0,0,0,.048);
-
   transition:
     border-color .25s,
     box-shadow .25s,
@@ -1555,7 +1471,6 @@ a{
 
 .claim-form:focus-within{
   border-color:#b977de;
-
   box-shadow:
     0 0 0 4px rgba(176,83,215,.09),
     0 14px 40px rgba(0,0,0,.045);
@@ -1616,7 +1531,6 @@ a{
   font-weight:700;
   letter-spacing:-.015em;
   white-space:nowrap;
-
   transition:
     transform .3s var(--ease),
     background .3s,
@@ -1639,14 +1553,12 @@ a{
   top:-50%;
   height:200%;
   left:-80%;
-
   background:linear-gradient(
     90deg,
     transparent,
     rgba(255,255,255,.13),
     transparent
   );
-
   transform:rotate(22deg);
   pointer-events:none;
   transition:left .7s var(--ease);
@@ -1773,9 +1685,7 @@ a{
   animation:fadeUp 1s .4s var(--ease) both;
 }
 
-/* ----------------------------------
-   PROFILE COUNTER
----------------------------------- */
+/* PROFILE COUNTER */
 
 .community{
   display:flex;
@@ -1804,9 +1714,7 @@ a{
   font-size:14px;
   font-weight:800;
   box-shadow:0 3px 7px #0000000c;
-
   animation:avatarJoin .8s var(--ease) both;
-
   transition:translate .3s var(--ease);
 }
 
@@ -1890,9 +1798,7 @@ a{
   50%{transform:translateY(5px)}
 }
 
-/* ----------------------------------
-   REPEATING SCROLL ANIMATIONS
----------------------------------- */
+/* SCROLL ANIMATIONS */
 
 .reveal{
   opacity:1;
@@ -1901,33 +1807,19 @@ a{
 
 .reveal.motion-ready{
   opacity:0;
-
+  transform:translateY(42px);
   transition:
     opacity .8s var(--ease) var(--reveal-delay),
     transform .9s var(--ease) var(--reveal-delay);
 }
 
-.reveal-up.motion-ready{
-  transform:translateY(42px);
-}
-
-.reveal-left.motion-ready{
-  transform:translateX(-45px);
-}
-
-.reveal-right.motion-ready{
-  transform:translateX(45px);
-}
-
 .reveal.motion-ready.visible,
 .reveal.motion-ready:focus-within{
   opacity:1;
-  transform:translate(0,0);
+  transform:translateY(0);
 }
 
-/* ----------------------------------
-   HOW IT WORKS
----------------------------------- */
+/* HOW LINKITIN WORKS */
 
 .how-section{
   padding:125px 20px 100px;
@@ -1946,11 +1838,10 @@ a{
 .merge-stage{
   --spacing:clamp(50px,13vw,105px);
   --loop:10s;
-
   position:relative;
   width:100%;
   max-width:740px;
-  height:420px;
+  height:445px;
   margin:65px auto 0;
   isolation:isolate;
 }
@@ -1959,14 +1850,11 @@ a{
   position:absolute;
   inset:0;
   z-index:-1;
-
-  background:
-    radial-gradient(
-      ellipse at center,
-      #f7eeff 0%,
-      transparent 65%
-    );
-
+  background:radial-gradient(
+    ellipse at center,
+    #f7eeff 0%,
+    transparent 65%
+  );
   filter:blur(20px);
   opacity:.8;
 }
@@ -1981,7 +1869,6 @@ a{
   left:50%;
   top:0;
   font-size:clamp(26px,4vw,39px);
-
   transform:translateX(
     calc(-50% + var(--position) * var(--spacing))
   );
@@ -1989,12 +1876,9 @@ a{
 
 .running .merge-social{
   animation:
-    mergeSocial
-    var(--loop)
+    mergeSocial var(--loop)
     var(--item-delay)
-    ease-in-out
-    infinite
-    both;
+    ease-in-out infinite both;
 }
 
 @keyframes mergeSocial{
@@ -2062,11 +1946,8 @@ a{
 
 .running .merge-identity{
   animation:
-    mergeIdentity
-    var(--loop)
-    ease-in-out
-    infinite
-    both;
+    mergeIdentity var(--loop)
+    ease-in-out infinite both;
 }
 
 @keyframes mergeIdentity{
@@ -2115,20 +1996,14 @@ a{
 
 .running .merge-data{
   animation:
-    mergeData
-    var(--loop)
-    ease-in-out
-    infinite
-    both;
+    mergeData var(--loop)
+    ease-in-out infinite both;
 }
 
 .running .data-line{
   animation:
-    typeData
-    var(--loop)
-    steps(25,end)
-    infinite
-    both;
+    typeData var(--loop)
+    steps(25,end) infinite both;
 }
 
 .running .second-line{
@@ -2181,11 +2056,8 @@ a{
 
 .running .merge-music{
   animation:
-    mergeMusic
-    var(--loop)
-    ease-in-out
-    infinite
-    both;
+    mergeMusic var(--loop)
+    ease-in-out infinite both;
 }
 
 @keyframes mergeMusic{
@@ -2211,7 +2083,7 @@ a{
   position:absolute;
   z-index:3;
   left:50%;
-  top:255px;
+  top:265px;
   transform:translateX(-50%);
   color:white;
   background:#111;
@@ -2222,12 +2094,7 @@ a{
 }
 
 .running .merge-core{
-  animation:
-    mergeCore
-    var(--loop)
-    ease
-    infinite
-    both;
+  animation:mergeCore var(--loop) ease infinite both;
 }
 
 @keyframes mergeCore{
@@ -2261,18 +2128,14 @@ a{
 }
 
 .running .core-ring{
-  animation:
-    corePulse
-    var(--loop)
-    ease-out
-    infinite;
+  animation:corePulse var(--loop) ease-out infinite;
 }
 
-.running .core-ring-two{
+.running .ring-two{
   animation-delay:.25s;
 }
 
-.running .core-ring-three{
+.running .ring-three{
   animation-delay:.5s;
 }
 
@@ -2294,7 +2157,7 @@ a{
 
 .merge-result{
   position:absolute;
-  top:335px;
+  top:340px;
   left:50%;
   transform:translateX(-50%);
   display:flex;
@@ -2317,11 +2180,8 @@ a{
 
 .running .merge-result{
   animation:
-    mergeResult
-    var(--loop)
-    var(--ease)
-    infinite
-    both;
+    mergeResult var(--loop)
+    var(--ease) infinite both;
 }
 
 @keyframes mergeResult{
@@ -2348,7 +2208,7 @@ a{
 
 .merge-caption{
   position:absolute;
-  top:410px;
+  top:415px;
   left:50%;
   transform:translateX(-50%);
   white-space:nowrap;
@@ -2358,12 +2218,7 @@ a{
 }
 
 .running .merge-caption{
-  animation:
-    mergeCaption
-    var(--loop)
-    ease
-    infinite
-    both;
+  animation:mergeCaption var(--loop) ease infinite both;
 }
 
 @keyframes mergeCaption{
@@ -2383,9 +2238,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   AUDIO WAVE
----------------------------------- */
+/* MUSIC WAVE */
 
 .audio-wave{
   display:flex;
@@ -2408,9 +2261,7 @@ a{
   to{transform:scaleY(1)}
 }
 
-/* ----------------------------------
-   OPEN FEATURE SECTIONS
----------------------------------- */
+/* FEATURE SECTIONS */
 
 .feature-section{
   display:grid;
@@ -2463,9 +2314,7 @@ a{
   min-width:0;
 }
 
-/* ----------------------------------
-   IDENTITY FEATURE
----------------------------------- */
+/* IDENTITY */
 
 .identity-section .feature-label i{
   color:#9c46da;
@@ -2504,7 +2353,6 @@ a{
 .badge.coder{
   border:1.5px solid transparent;
   color:#111;
-
   background:
     linear-gradient(#fff,#fff) padding-box,
     linear-gradient(
@@ -2586,9 +2434,7 @@ a{
   animation:fadeUp .85s .55s var(--ease) both;
 }
 
-/* ----------------------------------
-   SOCIAL ORBIT
----------------------------------- */
+/* SOCIAL ORBIT */
 
 .social-section .feature-label i{
   color:#4e76e5;
@@ -2596,7 +2442,6 @@ a{
 
 .social-orbit{
   --radius:135px;
-
   position:relative;
   width:340px;
   height:340px;
@@ -2651,7 +2496,6 @@ a{
   height:60px;
   margin-top:-30px;
   margin-left:-30px;
-
   transform:
     rotate(var(--angle))
     translateX(var(--radius))
@@ -2659,11 +2503,7 @@ a{
 }
 
 .visible .orbit-position{
-  animation:
-    orbitMove
-    36s
-    linear
-    infinite;
+  animation:orbitMove 36s linear infinite;
 }
 
 @keyframes orbitMove{
@@ -2696,16 +2536,11 @@ a{
 
 .visible .orbit-icon{
   animation:
-    badgeEnter
-    .8s
-    var(--item-delay)
-    var(--ease)
-    both;
+    badgeEnter .8s var(--item-delay)
+    var(--ease) both;
 }
 
-/* ----------------------------------
-   MUSIC FEATURE
----------------------------------- */
+/* SPOTIFY */
 
 .music-section .feature-label i{
   color:#151515;
@@ -2730,7 +2565,6 @@ a{
   display:grid;
   place-items:center;
   border-radius:50%;
-
   background:
     conic-gradient(
       transparent,
@@ -2746,7 +2580,6 @@ a{
       #303030 4px,
       #161616 5px
     );
-
   box-shadow:
     0 15px 35px #00000015,
     inset 0 0 0 3px #171717;
@@ -2757,9 +2590,7 @@ a{
 }
 
 @keyframes spinVinyl{
-  to{
-    transform:rotate(360deg);
-  }
+  to{transform:rotate(360deg)}
 }
 
 .vinyl-middle{
@@ -2768,14 +2599,12 @@ a{
   border-radius:50%;
   display:grid;
   place-items:center;
-
-  background:
-    conic-gradient(
-      #f5abc8,
-      #d6acff,
-      #ffca9b,
-      #f5abc8
-    );
+  background:conic-gradient(
+    #f5abc8,
+    #d6acff,
+    #ffca9b,
+    #f5abc8
+  );
 }
 
 .vinyl-hole{
@@ -2850,13 +2679,10 @@ a{
 
 @keyframes musicProgress{
   0%{width:0}
-  95%{width:100%}
-  100%{width:100%}
+  95%,100%{width:100%}
 }
 
-/* ----------------------------------
-   SHARING
----------------------------------- */
+/* SHARING */
 
 .share-section .feature-label i{
   color:#d7782a;
@@ -2919,7 +2745,6 @@ a{
   background:#fff;
   font-size:15px;
   font-weight:700;
-
   transition:
     transform .3s var(--ease),
     box-shadow .25s;
@@ -2944,9 +2769,7 @@ a{
   overflow-wrap:anywhere;
 }
 
-/* ----------------------------------
-   ANALYTICS
----------------------------------- */
+/* ANALYTICS */
 
 .analytics-section .feature-label i{
   color:#8150db;
@@ -3011,14 +2834,12 @@ a{
   align-items:flex-end;
   gap:9px;
   border-bottom:1px solid #eee;
-
-  background:
-    repeating-linear-gradient(
-      to top,
-      transparent 0,
-      transparent 36px,
-      #f4f4f4 37px
-    );
+  background:repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent 36px,
+    #f4f4f4 37px
+  );
 }
 
 .chart-bar{
@@ -3040,8 +2861,7 @@ a{
 
 .visible .chart-bar{
   animation:
-    growBar .95s
-    var(--bar-delay)
+    growBar .95s var(--bar-delay)
     var(--ease) both;
 }
 
@@ -3079,9 +2899,7 @@ a{
   font-size:13px;
 }
 
-/* ----------------------------------
-   BENEFITS SECTION
----------------------------------- */
+/* BENEFITS */
 
 .benefits-section{
   border-top:1px solid #eee;
@@ -3125,9 +2943,7 @@ a{
   margin-top:12px;
 }
 
-/* ----------------------------------
-   FINAL SECTION
----------------------------------- */
+/* FINAL CTA */
 
 .final-section{
   position:relative;
@@ -3142,7 +2958,6 @@ a{
   position:absolute;
   inset:0;
   z-index:-1;
-
   background:
     radial-gradient(
       ellipse at 20% 120%,
@@ -3205,9 +3020,7 @@ a{
   text-decoration:underline;
 }
 
-/* ----------------------------------
-   MOTION CONTROL
----------------------------------- */
+/* MOTION CONTROL */
 
 .motion-control{
   position:fixed;
@@ -3245,7 +3058,9 @@ a{
 .home.paused .community-info,
 .home.paused .hero-description,
 .home.paused .chart-bar,
-.home.paused .badge{
+.home.paused .badge,
+.home.paused .identity-quote span,
+.home.paused .orbit-icon{
   animation:none!important;
 }
 
@@ -3255,9 +3070,7 @@ a{
   transition:none!important;
 }
 
-/* ----------------------------------
-   TABLETS
----------------------------------- */
+/* TABLET */
 
 @media(max-width:1050px){
 
@@ -3304,9 +3117,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   MOBILE RESPONSIVE
----------------------------------- */
+/* MOBILE */
 
 @media(max-width:760px){
 
@@ -3390,7 +3201,7 @@ a{
   .input-wrapper{
     border:1px solid #dedede;
     border-radius:17px;
-    height:58px;
+    min-height:58px;
     background:white;
     padding:0 17px;
     box-shadow:0 4px 17px #00000005;
@@ -3478,7 +3289,7 @@ a{
   .merge-stage{
     --spacing:clamp(47px,15vw,75px);
     margin-top:48px;
-    height:425px;
+    height:445px;
   }
 
   .merge-social{
@@ -3733,9 +3544,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   SMALL PHONES
----------------------------------- */
+/* SMALL PHONES */
 
 @media(max-width:360px){
 
@@ -3824,9 +3633,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   SHORT SCREENS
----------------------------------- */
+/* SHORT SCREENS */
 
 @media(max-height:700px){
 
@@ -3844,9 +3651,7 @@ a{
   }
 }
 
-/* ----------------------------------
-   REDUCED MOTION
----------------------------------- */
+/* ACCESSIBILITY */
 
 @media(prefers-reduced-motion:reduce){
 
@@ -3876,7 +3681,7 @@ a{
     transform:none!important;
   }
 }
-\`;
+`;
 
 /* =========================================
    MAIN LANDING PAGE
@@ -3916,13 +3721,11 @@ export default function Home() {
     description: DESCRIPTION,
     operatingSystem: "Web",
     applicationCategory: "SocialNetworkingApplication",
-
     offers: {
       "@type": "Offer",
       price: "0",
       priceCurrency: "INR",
     },
-
     author: {
       "@type": "Person",
       name: CONFIG.developer,
@@ -3933,9 +3736,7 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>
-          Linkitin — One Link. Everything You.
-        </title>
+        <title>Linkitin — One Link. Everything You.</title>
 
         <meta
           name="description"
@@ -4119,11 +3920,11 @@ export default function Home() {
           </a>
         </section>
 
-        {/* LOOPING ANIMATED EXPLANATION */}
+        {/* ANIMATED EXPLANATION */}
 
         <LinkMerge />
 
-        {/* INDIVIDUAL FEATURES */}
+        {/* FEATURES */}
 
         <div className="container">
           <IdentitySection />
