@@ -1,75 +1,82 @@
 import Head from "next/head";
 import { useEffect, useState } from "react";
 
-const DESC = "One link for your photo, bio, badge, social links and favourite song. Free, with no sign-up form.";
-
-// [background, text, heading, description, sample rows]
+const DESC = "A personal page with your photo, bio, links and favourite song. Free, with no sign-up form.";
+const WORDS = ["music", "work", "videos", "socials", "story"];
 const FEATURES = [
-  ["#d9f36b", "#17331f", "Your whole self on one page", "Photo, name, badge and bio. AI can write your bio from one line.",
-    [["fas fa-camera", "Profile photo"], ["fas fa-star", "Your badge"], ["fas fa-wand-magic-sparkles", "AI-written bio"]]],
-  ["#3b2bb5", "#ffffff", "Every link, one address", "Put your socials, portfolio, videos and projects together.",
-    [["fab fa-instagram", "Instagram"], ["fab fa-youtube", "YouTube"], ["fas fa-globe", "Portfolio"]]],
-  ["#ffc4e1", "#4a1033", "Play your favourite song", "Add a Spotify song that visitors can play on your page.",
-    [["fas fa-music", "Favourite song"], ["fas fa-play", "Tap to play"]]],
-  ["#5a1a12", "#ffe3b0", "Share it anywhere", "Send your link to any app, or let people scan your QR code.",
-    [["fas fa-link", "Copy link"], ["fas fa-qrcode", "QR code"], ["fas fa-share-nodes", "Share"]]],
-  ["#f1f0ea", "#111111", "See what people open", "Track your views, link clicks, song plays, shares and Itin score.",
-    [["fas fa-eye", "Profile views"], ["fas fa-arrow-pointer", "Link clicks"], ["fas fa-chart-line", "Itin score"]]],
+  ["Introduce yourself", "Add your photo, name and a badge from student to pilot. Write one line about yourself and AI turns it into a bio you can edit."],
+  ["Bring your socials", "Instagram, YouTube, WhatsApp, GitHub, LinkedIn and more. Only the ones you fill in appear."],
+  ["Add any link", "Projects, shops, videos or blogs. Give each one an icon or your own image, and put them in your order."],
+  ["Pick your song", "Search Spotify and let visitors play your favourite track on your page."],
+  ["Share it anywhere", "Send your link to any app, copy it, or let people scan your QR code."],
+  ["See what people open", "Follow your profile views, link clicks, song plays, shares and Itin score."],
 ];
 const FAQS = [
   ["Is Linkitin free?", "Yes, it is free."],
   ["Do I need an account?", "No. Editing access is saved in the browser you used to create your page, so clearing browser data removes it."],
-  ["Who can see my analytics?", "Only the owner, on the device that holds the editing access."],
+  ["Who can see my analytics?", "Only you, on the device that holds the editing access."],
   ["Who built Linkitin?", "Linkitin is an independent project by Samartha GS."],
 ];
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{font:400 17px/1.6 'Sora',sans-serif;background:#fff;color:#111}
-a{color:inherit;text-decoration:none}
+body{font:400 17px/1.6 'Figtree',sans-serif;background:#f6f7fb;color:#17213d}
+a{color:inherit}
 button,input{font:inherit;color:inherit}
-nav{position:fixed;z-index:10;top:12px;left:12px;right:12px;max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 22px;background:#fff;border-radius:99px;box-shadow:0 6px 24px rgba(0,0,0,.12)}
-nav b{font-size:20px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:0;border-radius:99px;background:#111;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
-.screen{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:24px;padding:96px 20px 48px}
-.hero{background:#2a1c8f;color:#fff}
-h1{font-size:clamp(56px,15vw,180px);font-weight:800;letter-spacing:-.05em;line-height:1}
-h2{font-size:clamp(34px,6vw,68px);font-weight:800;letter-spacing:-.03em;line-height:1.08;max-width:850px}
-.lead{max-width:560px;font-size:clamp(17px,2.4vw,22px)}
-.claim{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;max-width:560px}
-.claim label{flex:1;min-width:240px;display:flex;align-items:center;padding:0 20px;background:#fff;color:#555;border-radius:99px}
-.claim input{flex:1;min-width:0;height:56px;border:0;outline:0;background:none;color:#111;font-weight:600}
-.claim label:focus-within{outline:3px solid #d9f36b}
-.claim .btn{min-height:56px;background:#d9f36b;color:#17331f}
-.cards{display:grid;gap:12px;width:100%;max-width:400px}
-.card{display:flex;align-items:center;gap:14px;padding:18px 20px;background:#fff;color:#111;border-radius:99px;font-weight:600;text-align:left;box-shadow:0 14px 30px -18px rgba(0,0,0,.4)}
-.card i{width:24px;text-align:center}
-.faq{width:100%;max-width:640px;text-align:left}
-details{background:#f4f4f6;border-radius:20px;padding:0 22px;margin-bottom:10px}
-summary{cursor:pointer;padding:18px 0;font-weight:600}
-details p{padding-bottom:18px}
-footer{padding:28px 20px;text-align:center;font-size:13px}
-:focus-visible{outline:3px solid #7c3aed;outline-offset:3px}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;line-height:1.05;letter-spacing:-.025em}
+h1{font-size:clamp(46px,7.4vw,94px);font-weight:800}
+h2{font-size:clamp(32px,4.5vw,52px)}
+h3{font-size:24px}
+.wrap{max-width:1120px;margin:auto;padding:0 22px}
+.hero{background:#2f4bd8;color:#fff;overflow:hidden}
+.hero .wrap{min-height:100svh;display:grid;align-content:center;gap:48px;padding-top:48px;padding-bottom:48px}
+.line{display:block;animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+.line:nth-child(2){animation-delay:.12s}
+.word{display:inline-block;color:#ffd166;animation:flip .5s ease both}
+.lead{max-width:480px;font-size:20px;margin:22px 0 28px}
+.claim{display:flex;flex-wrap:wrap;gap:8px;max-width:540px}
+.claim label{flex:1;min-width:230px;display:flex;align-items:center;padding-left:16px;background:#fff;color:#5b6585;border-radius:12px}
+.claim input{flex:1;min-width:0;height:54px;border:0;background:none;color:#17213d;font-weight:600;outline:0}
+.claim label:focus-within{box-shadow:0 0 0 3px #ffd166}
+.btn{min-height:54px;padding:0 24px;border:0;border-radius:12px;background:#ffd166;color:#17213d;font-weight:700;cursor:pointer;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.6}
+.note{margin-top:12px;font-size:15px}
+.page{justify-self:center;width:100%;max-width:320px;background:#fff;color:#17213d;border-radius:160px 160px 20px 20px;padding:28px 24px 24px;text-align:center}
+.face{width:128px;height:128px;margin:0 auto 16px;border-radius:50%;background:#ffd166;display:grid;place-items:center;font:800 56px 'Bricolage Grotesque',sans-serif}
+.page p{color:#5b6585;font-size:15px;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px;font-weight:600;font-size:14px}
+.tiles span{padding:14px 8px;border-radius:10px;background:#eef1f8}
+.tiles span:last-child{grid-column:1/-1;background:#17213d;color:#fff}
+section.wrap{padding-top:96px;padding-bottom:64px}
+.row{display:grid;gap:8px;padding:30px 0;border-top:1px solid #cdd5e8}
+.row p{max-width:560px;color:#46507a}
+h2{margin-bottom:36px}
+details{border-top:1px solid #cdd5e8}
+summary{cursor:pointer;padding:20px 0;font-weight:700}
+details p{padding-bottom:20px;max-width:640px}
+.end{background:#17213d;color:#fff;padding:88px 0}
+footer{padding:28px 22px;text-align:center;font-size:14px}
+:focus-visible{outline:3px solid #ff8a3d;outline-offset:3px}
 @media(min-width:900px){
-.feature{flex-direction:row;gap:80px;text-align:left}
-.feature>div:first-child{max-width:520px}
-.feature h2{margin-bottom:20px}
-.feature:nth-of-type(odd){flex-direction:row-reverse}
+.hero .wrap{grid-template-columns:1.35fr 1fr;align-items:center}
+.row{grid-template-columns:1fr 1.4fr;gap:40px}
 }
-@supports(animation-timeline:view()){.cards{animation:rise both;animation-timeline:view();animation-range:entry 10% cover 35%}}
-@keyframes rise{from{opacity:0;transform:translateY(60px)}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important}}
+@supports(animation-timeline:view()){.row h3{animation:slide both;animation-timeline:view();animation-range:entry 0% cover 25%}}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}}
+@keyframes flip{from{opacity:0;transform:translateY(.4em) rotateX(-70deg)}}
+@keyframes slide{from{opacity:.2;transform:translateX(-24px)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 `;
 
-function Claim() {
-  const [name, setName] = useState("");
+function Claim({ name, setName, mine }) {
   const [msg, setMsg] = useState("Free. No sign-up form.");
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!name) return (window.location.href = "/create");
+    if (!name) return window.location.assign("/create");
     if (name.length < 3) return setMsg("Use at least 3 characters.");
     setBusy(true);
     try {
@@ -79,8 +86,16 @@ function Claim() {
         return setMsg("That username is taken. Try another.");
       }
     } catch (_) {}
-    window.location.href = `/create?username=${encodeURIComponent(name)}`;
+    window.location.assign(`/create?username=${encodeURIComponent(name)}`);
   };
+
+  if (mine) {
+    return (
+      <p className="note">
+        Your page is <a href={`/${mine}`}>linkitin.site/{mine}</a>. <a href="/create">Edit it or see your stats</a>.
+      </p>
+    );
+  }
 
   return (
     <>
@@ -88,20 +103,28 @@ function Claim() {
         <label>
           linkitin.site/
           <input value={name} aria-label="Username" placeholder="yourname" maxLength={24} autoCapitalize="none" autoComplete="off" spellCheck="false"
-            onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))} />
+            onChange={(e) => { setName(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "")); setMsg("Free. No sign-up form."); }} />
         </label>
         <button className="btn" disabled={busy}>{busy ? "Checking…" : "Claim my link"}</button>
       </form>
-      <p role="status">{msg}</p>
+      <p className="note" role="status">{msg}</p>
     </>
   );
 }
 
 export default function Home() {
-  const [me, setMe] = useState(null);
+  const [name, setName] = useState("");
+  const [mine, setMine] = useState("");
+  const [word, setWord] = useState(0);
+
   useEffect(() => {
-    try { setMe(JSON.parse(localStorage.getItem("mws_v6"))); } catch (_) {}
+    try { setMine(JSON.parse(localStorage.getItem("mws_v6"))?.username || ""); } catch (_) {}
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setWord((w) => (w + 1) % WORDS.length), 2200);
+    return () => clearInterval(t);
   }, []);
+
+  const shown = name || mine || "yourname";
 
   return (
     <>
@@ -116,55 +139,57 @@ export default function Home() {
         <meta property="og:description" content={DESC} />
         <meta property="og:image" content="https://linkitin.site/og-image.png" />
         <meta name="twitter:card" content="summary_large_image" />
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600;700&display=swap" />
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
 
-      <nav>
-        <b>Linkitin</b>
-        <a className="btn" href={me?.username ? `/${me.username}` : "/create"}>
-          {me?.username ? "My page" : "Get started"}
-        </a>
-      </nav>
-
       <main>
-        <section className="screen hero">
-          <h1>Linkitin</h1>
-          <p className="lead">Welcome. Everything you are and everything you make, in one link.</p>
-          <Claim />
-          <a href="#features">See the features <i className="fas fa-chevron-down" /></a>
-        </section>
+        <header className="hero">
+          <div className="wrap">
+            <div>
+              <h1 aria-label="One page for all your music, work, videos and socials">
+                <span className="line" aria-hidden="true">One page for</span>
+                <span className="line" aria-hidden="true">your <span className="word" key={word}>{WORDS[word]}</span></span>
+              </h1>
+              <p className="lead">Linkitin puts everything you are and everything you make at one address.</p>
+              <Claim name={name} setName={setName} mine={mine} />
+            </div>
 
-        <div id="features">
-          {FEATURES.map(([bg, color, title, text, rows]) => (
-            <section key={title} className="screen feature" style={{ background: bg, color }}>
-              <div>
-                <h2>{title}</h2>
-                <p className="lead">{text}</p>
+            <div className="page" aria-hidden="true">
+              <div className="face">{shown[0].toUpperCase()}</div>
+              <h3>{shown}</h3>
+              <p>linkitin.site/{shown}</p>
+              <div className="tiles">
+                <span>Instagram</span><span>YouTube</span><span>Portfolio</span><span>Projects</span>
+                <span>Play my favourite song</span>
               </div>
-              <div className="cards">
-                {rows.map(([icon, label]) => (
-                  <div className="card" key={label}><i className={icon} />{label}</div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-
-        <section className="screen">
-          <h2>Questions? Answered</h2>
-          <div className="faq">
-            {FAQS.map(([q, a]) => (
-              <details key={q}><summary>{q}</summary><p>{a}</p></details>
-            ))}
+            </div>
           </div>
+        </header>
+
+        <section className="wrap">
+          <h2>What goes on your page</h2>
+          {FEATURES.map(([title, text]) => (
+            <div className="row" key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </div>
+          ))}
         </section>
 
-        <section className="screen hero">
-          <h2>Claim your Linkitin today</h2>
-          <Claim />
+        <section className="wrap">
+          <h2>Questions, answered</h2>
+          {FAQS.map(([q, a]) => (
+            <details key={q}><summary>{q}</summary><p>{a}</p></details>
+          ))}
         </section>
+
+        <div className="end">
+          <div className="wrap">
+            <h2>Claim your name</h2>
+            <Claim name={name} setName={setName} mine={mine} />
+          </div>
+        </div>
       </main>
 
       <footer>
