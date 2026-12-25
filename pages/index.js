@@ -2,83 +2,82 @@ import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
 /* =========================================
-   CONFIGURATION
+   LINKITIN CONFIGURATION
 ========================================= */
 
 const CONFIG = {
   name: "Linkitin",
   domain: "linkitin.site",
   url: "https://linkitin.site",
-  creator: "Samartha GS",
+  developer: "Samartha GS",
   portfolio: "https://samarthags.in",
 
-  // Connect your database endpoint later.
-  profileCountAPI:
-    process.env.NEXT_PUBLIC_PROFILE_COUNT_URL || "",
+  // Replace with database value later.
+  profileCount: 10032,
 
-  // Sample count shown during development.
-  demoProfiles: 1000,
+  // Keep enabled while using example data.
+  demoMode: true,
 };
 
 const DESCRIPTION =
-  "Create your personal Linkitin page with social links, photos, music, badges and private analytics. Free, with no login required.";
+  "Create your personal Linkitin page with social links, photos, music, badges and analytics. Completely free. No login required.";
 
 const SOCIALS = [
   {
     name: "Instagram",
     icon: "fab fa-instagram",
-    color: "#f03673",
+    color: "#ef3670",
   },
   {
     name: "YouTube",
     icon: "fab fa-youtube",
-    color: "#ff2525",
+    color: "#ff2424",
   },
   {
     name: "Telegram",
     icon: "fab fa-telegram",
-    color: "#229ed9",
+    color: "#209dd8",
   },
   {
     name: "GitHub",
     icon: "fab fa-github",
-    color: "#151515",
-  },
-  {
-    name: "LinkedIn",
-    icon: "fab fa-linkedin-in",
-    color: "#1674d1",
+    color: "#171717",
   },
   {
     name: "Discord",
     icon: "fab fa-discord",
     color: "#5865f2",
   },
-];
-
-const MERGE_ICONS = [
-  ["fas fa-image", "#4478ed", "Photo"],
-  ["fab fa-instagram", "#ed3675", "Instagram"],
-  ["fas fa-user", "#a344df", "Profile"],
-  ["fab fa-github", "#151515", "GitHub"],
-  ["fas fa-music", "#ed4769", "Music"],
+  {
+    name: "LinkedIn",
+    icon: "fab fa-linkedin-in",
+    color: "#1476d2",
+  },
 ];
 
 const AVATARS = [
-  ["S", "#e8dcff", "#7544bc"],
-  ["A", "#ffe1d5", "#c56340"],
-  ["K", "#dceaff", "#356ed4"],
-  ["R", "#ffdeeb", "#c43874"],
-  ["M", "#fff0cc", "#a87512"],
+  ["S", "#e9ddff", "#763ec4"],
+  ["A", "#ffdfd0", "#bc5836"],
+  ["R", "#dbe9ff", "#3266c9"],
+  ["K", "#ffdce9", "#bf386b"],
+  ["M", "#fff0ca", "#a97611"],
 ];
 
-const BARS = [28, 42, 35, 61, 48, 73, 56, 85, 64, 92, 78, 100];
+const CHART_DATA = [
+  27, 43, 34, 58, 42, 75, 61,
+  81, 58, 92, 76, 88, 70, 100,
+];
 
 /* =========================================
-   SCROLL REVEAL
+   SCROLL ANIMATION
 ========================================= */
 
-function Reveal({ children, className = "", delay = 0 }) {
+function Reveal({
+  children,
+  className = "",
+  delay = 0,
+  direction = "up",
+}) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -86,9 +85,13 @@ function Reveal({ children, className = "", delay = 0 }) {
 
     if (!element) return;
 
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
     if (
       !("IntersectionObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      reducedMotion
     ) {
       element.classList.add("visible");
       return;
@@ -98,14 +101,14 @@ function Reveal({ children, className = "", delay = 0 }) {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          element.classList.add("visible");
-          observer.disconnect();
-        }
+        element.classList.toggle(
+          "visible",
+          entry.isIntersecting
+        );
       },
       {
-        threshold: 0.08,
-        rootMargin: "0px 0px -30px 0px",
+        threshold: 0.06,
+        rootMargin: "0px 0px -25px 0px",
       }
     );
 
@@ -117,8 +120,10 @@ function Reveal({ children, className = "", delay = 0 }) {
   return (
     <div
       ref={ref}
-      className={`reveal ${className}`}
-      style={{ "--delay": `${delay}ms` }}
+      className={`reveal reveal-${direction} ${className}`}
+      style={{
+        "--reveal-delay": `${delay}ms`,
+      }}
     >
       {children}
     </div>
@@ -126,10 +131,13 @@ function Reveal({ children, className = "", delay = 0 }) {
 }
 
 /* =========================================
-   ANIMATED NUMBER
+   ANIMATED NUMBER COUNTER
 ========================================= */
 
-function AnimatedNumber({ value, duration = 1600 }) {
+function AnimatedNumber({
+  value,
+  duration = 1800,
+}) {
   const ref = useRef(null);
   const [number, setNumber] = useState(value);
 
@@ -140,7 +148,9 @@ function AnimatedNumber({ value, duration = 1600 }) {
 
     if (
       !("IntersectionObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches
     ) {
       setNumber(value);
       return;
@@ -156,24 +166,27 @@ function AnimatedNumber({ value, duration = 1600 }) {
 
         const start = performance.now();
 
-        function update(now) {
+        function animate(now) {
           const progress = Math.min(
-            (now - start) / duration,
+            Math.max((now - start) / duration, 0),
             1
           );
 
-          const eased = 1 - Math.pow(1 - progress, 4);
+          const eased =
+            1 - Math.pow(1 - progress, 4);
 
-          setNumber(Math.round(value * eased));
+          setNumber(Math.floor(value * eased));
 
           if (progress < 1) {
-            frame = requestAnimationFrame(update);
+            frame = requestAnimationFrame(animate);
           }
         }
 
-        frame = requestAnimationFrame(update);
+        frame = requestAnimationFrame(animate);
       },
-      { threshold: 0.3 }
+      {
+        threshold: 0.2,
+      }
     );
 
     observer.observe(element);
@@ -192,7 +205,7 @@ function AnimatedNumber({ value, duration = 1600 }) {
 }
 
 /* =========================================
-   ANIMATED BACKGROUND
+   ADVANCED BACKGROUND
 ========================================= */
 
 function Background() {
@@ -207,6 +220,7 @@ function Background() {
 
       <div className="silk silk-one" />
       <div className="silk silk-two" />
+      <div className="silk silk-three" />
 
       <div className="ambient-fade" />
     </div>
@@ -214,29 +228,119 @@ function Background() {
 }
 
 /* =========================================
-   USERNAME CLAIM
+   ANIMATED LINKITIN TITLE
 ========================================= */
 
-function Claim({ id = "username" }) {
+function AnimatedTitle() {
+  return (
+    <h1 className="hero-title" aria-label="Linkitin">
+      {"Linkitin".split("").map((letter, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          style={{
+            "--letter-delay": `${index * 75}ms`,
+          }}
+        >
+          {letter}
+        </span>
+      ))}
+    </h1>
+  );
+}
+
+/* =========================================
+   COMMUNITY PROFILES
+========================================= */
+
+function Community() {
+  return (
+    <div className="community">
+      <div className="avatar-stack" aria-hidden="true">
+        {AVATARS.map(([letter, bg, color], index) => (
+          <div
+            key={letter}
+            className="avatar"
+            style={{
+              backgroundColor: bg,
+              color: color,
+              zIndex: AVATARS.length - index,
+              animationDelay: `${400 + index * 145}ms`,
+            }}
+          >
+            {letter}
+          </div>
+        ))}
+      </div>
+
+      <div className="community-info">
+        <div className="community-count">
+          <strong>
+            <AnimatedNumber
+              value={CONFIG.profileCount}
+              duration={2200}
+            />
+          </strong>
+
+          {" "}profiles created
+        </div>
+
+        <div className="community-sub">
+          and counting
+
+          {CONFIG.demoMode && (
+            <span className="demo-text">
+              · Demo
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* =========================================
+   CLAIM MY LINK
+========================================= */
+
+function Claim({ id }) {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const inputRef = useRef(null);
+  const requestRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort();
+    };
+  }, []);
+
+  function handleRipple(event) {
+    const button = event.currentTarget;
+
+    const rect = button.getBoundingClientRect();
+
+    button.style.setProperty(
+      "--ripple-x",
+      `${event.clientX - rect.left}px`
+    );
+
+    button.style.setProperty(
+      "--ripple-y",
+      `${event.clientY - rect.top}px`
+    );
+  }
 
   async function submit(e) {
     e.preventDefault();
 
-    if (busy) return;
+    if (busy || requestRef.current) return;
 
     const name = username.trim();
 
-    if (!name) {
-      window.location.href = "/create";
-      return;
-    }
-
-    if (name.length < 3) {
+    if (name && name.length < 3) {
       setError("Use at least 3 characters.");
       inputRef.current?.focus();
       return;
@@ -247,60 +351,91 @@ function Claim({ id = "username" }) {
 
     const controller = new AbortController();
 
+    requestRef.current = controller;
+
     const timeout = window.setTimeout(() => {
       controller.abort();
     }, 8000);
 
-    try {
-      const response = await fetch(
-        `/api/check-username?username=${encodeURIComponent(name)}`,
-        {
-          cache: "no-store",
-          signal: controller.signal,
-        }
-      );
+    const animationDelay = new Promise((resolve) => {
+      setTimeout(resolve, 350);
+    });
 
-      if (response.ok) {
+    try {
+      if (name) {
+        const response = await fetch(
+          `/api/check-username?username=${encodeURIComponent(name)}`,
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Username check failed");
+        }
+
         const data = await response.json();
 
         if (data.available === false) {
-          setError("That username is already taken.");
-          setBusy(false);
+          setError(
+            "That username is taken. Try another one."
+          );
+
           return;
         }
+
+        if (data.available !== true) {
+          throw new Error("Invalid API response");
+        }
       }
+
+      await animationDelay;
+
+      if (controller.signal.aborted) return;
+
+      window.location.assign(
+        name
+          ? `/create?username=${encodeURIComponent(name)}`
+          : "/create"
+      );
     } catch {
-      // Preserve the existing creation flow.
-      // Final availability must be checked by the backend.
+      setError(
+        "Couldn't check your username. Please try again."
+      );
     } finally {
       clearTimeout(timeout);
-    }
 
-    window.location.href =
-      `/create?username=${encodeURIComponent(name)}`;
+      requestRef.current = null;
+
+      setBusy(false);
+    }
   }
 
   return (
     <div className="claim-wrapper">
-      <form className="claim-form" onSubmit={submit}>
+      <form
+        className={`claim-form ${error ? "form-error" : ""}`}
+        onSubmit={submit}
+      >
         <label className="input-wrapper" htmlFor={id}>
           <span className="domain">
-            {CONFIG.domain}/
+            linkitin.site/
           </span>
 
           <input
             ref={inputRef}
-            type="text"
-            name="username"
             id={id}
-            placeholder="yourname"
+            name="username"
+            type="text"
             value={username}
+            placeholder="yourname"
             maxLength={24}
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            disabled={busy}
+            readOnly={busy}
             aria-label="Choose your username"
             aria-invalid={Boolean(error)}
             aria-describedby={`${id}-status`}
@@ -318,27 +453,34 @@ function Claim({ id = "username" }) {
         <button
           type="submit"
           disabled={busy}
-          className="primary-button"
+          aria-busy={busy}
+          onPointerDown={handleRipple}
+          className={`primary-button ${busy ? "loading" : ""}`}
         >
-          {busy ? (
-            <>
-              <i className="fas fa-spinner fa-spin" />
-              Checking
-            </>
-          ) : (
-            <>
-              Claim my link
+          <span className="button-content">
+            {busy ? (
+              <>
+                <i className="fas fa-spinner fa-spin" />
 
-              <i className="fas fa-arrow-right" />
-            </>
-          )}
+                {username ? "Checking..." : "Opening..."}
+              </>
+            ) : (
+              <>
+                Claim my link
+
+                <span className="button-arrow">
+                  <i className="fas fa-arrow-right" />
+                </span>
+              </>
+            )}
+          </span>
         </button>
       </form>
 
       <div
-        id={`${id}-status`}
-        className={`claim-status ${error ? "has-error" : ""}`}
+        className={`claim-status ${error ? "error" : ""}`}
         role="status"
+        id={`${id}-status`}
         aria-live="polite"
       >
         {error ? (
@@ -349,9 +491,10 @@ function Claim({ id = "username" }) {
         ) : (
           <>
             <i className="fas fa-check" />
+
             Completely free
 
-            <span className="separator" />
+            <span className="small-dot" />
 
             No login required
           </>
@@ -362,126 +505,58 @@ function Claim({ id = "username" }) {
 }
 
 /* =========================================
-   PROFILE COMMUNITY COUNTER
+   AUDIO WAVE ANIMATION
 ========================================= */
 
-function Community() {
-  const [count, setCount] = useState(null);
-
-  useEffect(() => {
-    if (!CONFIG.profileCountAPI) return;
-
-    const controller = new AbortController();
-
-    async function loadCount() {
-      try {
-        const response = await fetch(
-          CONFIG.profileCountAPI,
-          {
-            signal: controller.signal,
-            cache: "no-store",
-          }
-        );
-
-        if (!response.ok) return;
-
-        const data = await response.json();
-
-        if (
-          Number.isSafeInteger(data.count) &&
-          data.count > 0
-        ) {
-          setCount(data.count);
-        }
-      } catch {
-        // Keep the landing page usable if the API fails.
-      }
-    }
-
-    loadCount();
-
-    return () => controller.abort();
-  }, []);
-
-  const demo =
-    count === null &&
-    process.env.NODE_ENV === "development";
-
-  if (!count && !demo) return null;
-
-  const total = count ?? CONFIG.demoProfiles;
-
+function AudioWave() {
   return (
-    <div className="community">
-      <div className="avatar-stack" aria-hidden="true">
-        {AVATARS.map(([letter, bg, color], i) => (
-          <div
-            className="avatar"
-            key={letter}
-            style={{
-              background: bg,
-              color,
-              animationDelay: `${450 + i * 140}ms`,
-              zIndex: AVATARS.length - i,
-            }}
-          >
-            {letter}
-          </div>
-        ))}
-      </div>
-
-      <div className="community-text">
-        <strong>
-          <AnimatedNumber value={total} />
-          {demo ? "+" : ""}
-        </strong>
-
-        {" "}profiles created
-
-        <span className="counting">
-          and counting
-        </span>
-
-        {demo && (
-          <small className="demo-label">
-            Demo count
-          </small>
-        )}
-      </div>
+    <div className="audio-wave" aria-hidden="true">
+      {Array.from({ length: 5 }).map((_, index) => (
+        <span
+          key={index}
+          style={{
+            animationDelay: `-${index * 0.19}s`,
+          }}
+        />
+      ))}
     </div>
   );
 }
 
 /* =========================================
-   EVERYTHING INTO ONE LINK
+   LOOPING LINK MERGE ANIMATION
+
+   Social icons
+   Photo
+   Raw bio data
+   Favourite song
+   Everything merges
+   Personal link appears
+   Repeats
 ========================================= */
 
 function LinkMerge() {
   const ref = useRef(null);
 
-  const [playing, setPlaying] = useState(false);
-  const [run, setRun] = useState(0);
+  const [active, setActive] = useState(false);
 
   useEffect(() => {
     const element = ref.current;
 
     if (!element) return;
 
-    if (
-      !("IntersectionObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (!("IntersectionObserver" in window)) {
+      setActive(true);
       return;
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setPlaying(true);
-          observer.disconnect();
-        }
+        setActive(entry.isIntersecting);
       },
-      { threshold: 0.3 }
+      {
+        threshold: 0.15,
+      }
     );
 
     observer.observe(element);
@@ -489,134 +564,184 @@ function LinkMerge() {
     return () => observer.disconnect();
   }, []);
 
-  function replay() {
-    setPlaying(true);
-    setRun((previous) => previous + 1);
-  }
-
   return (
     <section
-      className="how-section"
-      id="how-it-works"
       ref={ref}
+      id="how-it-works"
+      className="how-section"
     >
-      <Reveal className="how-copy">
+      <Reveal>
         <h2 className="heading">
           What is Linkitin?
         </h2>
 
-        <p className="description">
-          Linkitin turns your photos, social accounts,
-          favourite music and personal links into one
-          beautiful page you can share anywhere.
+        <p className="how-description">
+          Linkitin brings your photo, bio, social
+          accounts, projects and favourite music
+          together on one personal page.
         </p>
       </Reveal>
 
       <div
-        className={`merge-stage ${playing ? "playing" : ""}`}
-        key={run}
+        className={`merge-stage ${active ? "running" : ""}`}
         aria-hidden="true"
       >
-        <div className="merge-glow" />
+        <div className="merge-aura" />
 
-        <div className="merge-icons">
-          {MERGE_ICONS.map(([icon, color, name], i) => (
+        {/* Social icons */}
+
+        <div className="merge-socials">
+          {SOCIALS.slice(0, 5).map((social, index) => (
             <div
-              key={name}
-              className="merge-icon"
+              className="merge-social"
+              key={social.name}
               style={{
-                "--position": i - 2,
-                "--item-delay": `${i * 150}ms`,
-                color,
+                color: social.color,
+                "--position": index - 2,
+                "--item-delay": `${index * 120}ms`,
               }}
             >
-              <i className={icon} />
+              <i className={social.icon} />
             </div>
           ))}
         </div>
 
-        <div className="merge-center">
-          <div className="pulse-ring ring-one" />
-          <div className="pulse-ring ring-two" />
+        {/* Photo and identity */}
+
+        <div className="merge-identity">
+          <div className="mini-avatar">
+            <i className="fas fa-user" />
+          </div>
+
+          <div className="identity-info">
+            <strong>Samarth</strong>
+
+            <span>
+              <i className="fas fa-bolt" />
+              Coder
+            </span>
+          </div>
+        </div>
+
+        {/* Raw text */}
+
+        <div className="merge-data">
+          <div className="data-line">
+            <span>bio</span>
+
+            <b>:</b>
+
+            <em>"Developer by night."</em>
+          </div>
+
+          <div className="data-line second-line">
+            <span>web</span>
+
+            <b>:</b>
+
+            <em>"samarthags.in"</em>
+          </div>
+        </div>
+
+        {/* Favourite song */}
+
+        <div className="merge-music">
+          <i className="fas fa-music" />
+
+          <span>Stay · King</span>
+
+          <AudioWave />
+        </div>
+
+        {/* Center conversion */}
+
+        <div className="merge-core">
+          <div className="core-ring core-ring-one" />
+
+          <div className="core-ring core-ring-two" />
+
+          <div className="core-ring core-ring-three" />
 
           <i className="fas fa-link" />
         </div>
 
-        <div className="merged-result">
+        {/* Final generated link */}
+
+        <div className="merge-result">
           <i className="fas fa-link" />
 
           <span>
             linkitin.site/<strong>samartha</strong>
           </span>
         </div>
+
+        <div className="merge-caption">
+          One link. All of you.
+        </div>
       </div>
 
-      <button
-        className="replay-button"
-        onClick={replay}
-        type="button"
-      >
-        <i className="fas fa-rotate-right" />
-        Replay animation
-      </button>
+      <span className="sr-only">
+        Your personal information, social accounts
+        and music combine into a single Linkitin address.
+      </span>
     </section>
   );
 }
 
 /* =========================================
-   PROFILE AND AI BIO
+   PERSONAL IDENTITY SECTION
 ========================================= */
 
-function ProfileFeature() {
+function IdentitySection() {
   return (
-    <Reveal className="feature-section profile-section">
+    <Reveal className="feature-section identity-section">
       <div className="feature-copy">
-        <span className="feature-label">
+        <div className="feature-label">
           <i className="fas fa-user" />
           Your identity
-        </span>
+        </div>
 
         <h2 className="heading">
-          A little more
+          Make it
           <br />
-          about you.
+          yours.
         </h2>
 
         <p className="description">
-          Add your photo, name and personal badge.
-          Tell your story in your own words or turn
-          a simple idea into a bio with AI.
+          Start with your photo, name and personal
+          badge. Write your own story or let AI turn
+          a simple idea into a bio that sounds like you.
         </p>
       </div>
 
-      <div className="feature-visual profile-visual">
-        <div className="bio-example">
-          <div className="bio-badges">
+      <div className="feature-visual identity-visual">
+        <div className="identity-example">
+          <div className="identity-badges">
             <span className="badge">
               <i className="fas fa-user" />
               19 y/o
             </span>
 
-            <span className="badge coder-badge">
+            <span className="badge coder">
               <i className="fas fa-bolt" />
               Coder
             </span>
 
-            <span className="badge score-badge">
+            <span className="badge score">
               <i className="fas fa-bolt" />
               8460
             </span>
           </div>
 
-          <div className="bio-text">
-            <p>
-              Student by day, developer by night.
-              Always building something new.
-            </p>
+          <div className="identity-quote">
+            <span>Student by day,</span>
+
+            <span>developer by night.</span>
           </div>
 
-          <div className="ai-example">
+          <div className="identity-ai">
             <i className="fas fa-wand-magic-sparkles" />
+
             AI-assisted bio
           </div>
         </div>
@@ -626,62 +751,70 @@ function ProfileFeature() {
 }
 
 /* =========================================
-   SOCIAL LINKS
+   SOCIAL PLATFORMS
 ========================================= */
 
-function SocialFeature() {
+function SocialSection() {
   return (
     <Reveal className="feature-section reverse social-section">
       <div className="feature-copy">
-        <span className="feature-label">
+        <div className="feature-label">
           <i className="fas fa-link" />
           Social links
-        </span>
+        </div>
 
         <h2 className="heading">
-          Every platform.
+          Everywhere
           <br />
-          One address.
+          you are.
         </h2>
 
         <p className="description">
-          Give people one place to find your socials,
-          portfolio, projects, videos and everything
-          else you create.
+          Give people one place to discover your
+          Instagram, YouTube, GitHub, portfolio and
+          everything else you create.
         </p>
       </div>
 
       <div className="feature-visual social-visual">
-        <div className="social-board">
-          <div className="social-grid">
-            {SOCIALS.map((social, i) => (
+        <div className="social-orbit">
+          <div className="orbit-line orbit-line-one" />
+
+          <div className="orbit-line orbit-line-two" />
+
+          <div className="orbit-center">
+            <i className="fas fa-link" />
+          </div>
+
+          {SOCIALS.map((social, index) => {
+            const angle = (index * 360) / SOCIALS.length;
+
+            return (
               <div
+                className="orbit-position"
                 key={social.name}
-                className="social-item"
                 style={{
-                  "--item-delay": `${i * 110}ms`,
+                  "--angle": `${angle}deg`,
+                  "--negative-angle": `${-angle}deg`,
+                  "--item-delay": `${index * 120}ms`,
                 }}
               >
                 <div
-                  className="social-symbol"
-                  style={{ color: social.color }}
+                  className="orbit-icon"
+                  title={social.name}
+                  style={{
+                    color: social.color,
+                  }}
                 >
                   <i className={social.icon} />
+
+                  <span className="sr-only">
+                    {social.name}
+                  </span>
                 </div>
-
-                <span>{social.name}</span>
               </div>
-            ))}
-          </div>
-
-          <div className="example-link">
-            <span>
-              <i className="fas fa-globe" />
-              My portfolio
-            </span>
-
-            <i className="fas fa-arrow-up-right-from-square" />
-          </div>
+            );
+          })}
         </div>
       </div>
     </Reveal>
@@ -689,63 +822,56 @@ function SocialFeature() {
 }
 
 /* =========================================
-   SPOTIFY FEATURE
+   SPOTIFY SECTION
 ========================================= */
 
-function MusicFeature() {
+function MusicSection() {
   return (
     <Reveal className="feature-section music-section">
       <div className="feature-copy">
-        <span className="feature-label">
+        <div className="feature-label">
           <i className="fab fa-spotify" />
           Spotify
-        </span>
+        </div>
 
         <h2 className="heading">
-          Let them hear
+          Your page
           <br />
-          your vibe.
+          has a sound.
         </h2>
 
         <p className="description">
-          Add the song you have on repeat.
-          Visitors can discover your favourite
-          Spotify track while exploring your page.
+          Share the song you have on repeat.
+          Let visitors discover your favourite
+          music while exploring your page.
         </p>
       </div>
 
       <div className="feature-visual music-visual">
-        <div className="music-board">
-          <div className="vinyl">
+        <div className="music-example">
+          <div className="vinyl-wrapper">
             <div className="vinyl-disc">
-              <div className="vinyl-label">
-                <i className="fas fa-music" />
+              <div className="vinyl-middle">
+                <div className="vinyl-hole" />
               </div>
             </div>
+
+            <div className="vinyl-shadow" />
           </div>
 
-          <div className="song-card">
-            <div className="song-icon">
-              <i className="fas fa-music" />
+          <div className="music-information">
+            <div className="music-top">
+              <span>ON REPEAT</span>
+
+              <AudioWave />
             </div>
 
-            <div className="song-information">
-              <small>FAVOURITE ONE</small>
+            <strong>Stay</strong>
 
-              <strong>Stay</strong>
+            <p>King</p>
 
-              <span>King</span>
-            </div>
-
-            <div className="equalizer" aria-hidden="true">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <span
-                  key={index}
-                  style={{
-                    animationDelay: `-${index * 0.17}s`,
-                  }}
-                />
-              ))}
+            <div className="music-progress">
+              <div className="music-progress-fill" />
             </div>
           </div>
         </div>
@@ -755,32 +881,49 @@ function MusicFeature() {
 }
 
 /* =========================================
-   NATIVE SHARE
+   SHARING SECTION
 ========================================= */
 
-function ShareFeature({ username }) {
+function ShareSection({ username }) {
   const [message, setMessage] = useState("");
 
-  const url = username
+  const link = username
     ? `${CONFIG.url}/${encodeURIComponent(username)}`
     : CONFIG.url;
 
-  async function copy() {
+  const timer = useRef(null);
+
+  useEffect(() => {
+    return () => clearTimeout(timer.current);
+  }, []);
+
+  function showMessage(value) {
+    clearTimeout(timer.current);
+
+    setMessage(value);
+
+    timer.current = setTimeout(() => {
+      setMessage("");
+    }, 3000);
+  }
+
+  async function copyLink() {
     try {
-      await navigator.clipboard.writeText(url);
-      setMessage("Link copied!");
+      await navigator.clipboard.writeText(link);
+
+      showMessage("Link copied!");
     } catch {
-      setMessage(url);
+      setMessage(`Copy this address: ${link}`);
     }
   }
 
-  async function share() {
+  async function shareLink() {
     if (navigator.share) {
       try {
         await navigator.share({
           title: "Linkitin",
           text: "Check out Linkitin",
-          url,
+          url: link,
         });
 
         return;
@@ -789,81 +932,65 @@ function ShareFeature({ username }) {
       }
     }
 
-    await copy();
+    await copyLink();
   }
 
   return (
     <Reveal className="feature-section reverse share-section">
       <div className="feature-copy">
-        <span className="feature-label">
+        <div className="feature-label">
           <i className="fas fa-share-nodes" />
           Sharing
-        </span>
+        </div>
 
         <h2 className="heading">
-          Take your link
+          Send it
           <br />
-          everywhere.
+          anywhere.
         </h2>
 
         <p className="description">
-          Put it in your Instagram bio, send it to
-          friends or share your profile QR code in
-          person. One address works everywhere.
+          Drop your link into a conversation, add
+          it to your bio or share your profile QR
+          code when you meet someone in person.
         </p>
       </div>
 
       <div className="feature-visual share-visual">
-        <div className="share-board">
-          <div className="share-url">
-            <i className="fas fa-link" />
-
-            <span>
-              {url.replace("https://", "")}
-            </span>
-
-            <button
-              onClick={copy}
-              type="button"
-              aria-label="Copy link"
-            >
-              <i className="far fa-copy" />
-            </button>
+        <div className="share-example">
+          <div className="share-symbol">
+            <i className="fas fa-share-nodes" />
           </div>
 
-          <div className="share-options">
+          <div className="share-address">
+            {link.replace("https://", "")}
+          </div>
+
+          <div className="share-buttons">
             <button
+              onClick={copyLink}
               type="button"
-              onClick={copy}
             >
-              <span>
-                <i className="far fa-copy" />
-              </span>
+              <i className="far fa-copy" />
 
               Copy link
             </button>
 
             <button
+              onClick={shareLink}
               type="button"
-              onClick={share}
+              className="share-main"
             >
-              <span>
-                <i className="fas fa-share-nodes" />
-              </span>
+              <i className="fas fa-share-nodes" />
 
               Share
             </button>
-
-            <div className="qr-example">
-              <span>
-                <i className="fas fa-qrcode" />
-              </span>
-
-              Profile QR
-            </div>
           </div>
 
-          <div className="share-feedback" role="status">
+          <div
+            className="share-message"
+            role="status"
+          >
             {message}
           </div>
         </div>
@@ -873,93 +1000,89 @@ function ShareFeature({ username }) {
 }
 
 /* =========================================
-   ANALYTICS
+   ANALYTICS SECTION
 ========================================= */
 
-function AnalyticsFeature() {
+function AnalyticsSection() {
   return (
     <Reveal className="feature-section analytics-section">
       <div className="feature-copy">
-        <span className="feature-label">
+        <div className="feature-label">
           <i className="fas fa-chart-simple" />
           Analytics
-        </span>
+        </div>
 
         <h2 className="heading">
-          See what
+          Know what
           <br />
-          people love.
+          clicks.
         </h2>
 
         <p className="description">
-          Understand how people interact with your
-          profile. Track views, link clicks, song
-          plays, shares and your Itin score.
+          Follow your profile views, link clicks,
+          song plays and shares. Track your Itin
+          score as your page grows.
         </p>
 
-        <div className="private-note">
+        <div className="privacy-note">
           <i className="fas fa-lock" />
-          Private to your editing access
+
+          Private analytics for the profile owner
         </div>
       </div>
 
       <div className="feature-visual analytics-visual">
-        <div className="analytics-board">
-          <div className="analytics-top">
-            <strong>Overview</strong>
+        <div className="analytics-example">
+          <div className="analytics-heading">
+            <span>Profile activity</span>
 
-            <span>Example data</span>
+            <small>Example data</small>
           </div>
 
-          <div className="stats">
+          <div className="analytics-stats">
             <div>
-              <small>Views</small>
-
               <strong>
-                <AnimatedNumber value={2480} />
+                <AnimatedNumber value={10248} />
               </strong>
+
+              <span>Views</span>
             </div>
 
             <div>
-              <small>Clicks</small>
-
               <strong>
-                <AnimatedNumber value={846} />
+                <AnimatedNumber value={2846} />
               </strong>
+
+              <span>Clicks</span>
             </div>
 
             <div>
-              <small>Itin score</small>
-
               <strong>
                 <AnimatedNumber value={8460} />
               </strong>
+
+              <span>Itin score</span>
             </div>
           </div>
 
           <div className="chart" aria-hidden="true">
-            {BARS.map((value, i) => (
+            {CHART_DATA.map((height, index) => (
               <div
+                key={index}
                 className="chart-bar"
-                key={i}
                 style={{
-                  height: `${value}%`,
-                  "--item-delay": `${i * 65}ms`,
+                  height: `${height}%`,
+                  "--bar-delay": `${index * 70}ms`,
                 }}
               />
             ))}
           </div>
 
-          <div className="chart-bottom">
-            <span>
-              <i className="fas fa-music" />
-              Song plays
-            </span>
-
-            <span>
-              <i className="fas fa-share-nodes" />
-              Shares
-            </span>
+          <div className="chart-labels">
+            <span>Mon</span>
+            <span>Wed</span>
+            <span>Fri</span>
+            <span>Sun</span>
           </div>
         </div>
       </div>
@@ -968,83 +1091,70 @@ function AnalyticsFeature() {
 }
 
 /* =========================================
-   PRIVACY AND BENEFITS
+   BENEFITS
 ========================================= */
 
 function Benefits() {
-  const items = [
+  const benefits = [
     {
       icon: "fas fa-user-check",
-      title: "No login",
-      text: "Start creating without an email, password or sign-up form.",
-      color: "#9342df",
-      bg: "#f5edff",
+      title: "No login.",
+      text: "Create a profile without entering your email or setting a password.",
+      color: "#9a45dc",
     },
     {
       icon: "fas fa-ban",
-      title: "No ads",
-      text: "Keep the attention on your content with an ad-free profile.",
-      color: "#e24b74",
-      bg: "#fff0f4",
+      title: "No ads.",
+      text: "A distraction-free page that keeps the focus on your content.",
+      color: "#e4406d",
     },
     {
       icon: "fas fa-shield-halved",
-      title: "Private editing",
-      text: "Editing access stays in your browser. Your published profile is public.",
-      color: "#426cdf",
-      bg: "#edf3ff",
+      title: "Private editing.",
+      text: "Your editing access stays in your browser. You choose what to publish.",
+      color: "#4277de",
     },
     {
       icon: "fas fa-mobile-screen",
-      title: "Made for mobile",
-      text: "A clean personal page that adapts to phones, tablets and desktops.",
-      color: "#bf741b",
-      bg: "#fff4e5",
+      title: "Every screen.",
+      text: "A personal page that adapts to phones, tablets and desktops.",
+      color: "#bf791b",
     },
     {
       icon: "fas fa-palette",
-      title: "Your own style",
-      text: "Express yourself with your photo, bio, music and personal badge.",
-      color: "#ac44ba",
-      bg: "#fceeff",
+      title: "Your style.",
+      text: "Make your page personal with photos, badges, music and your own bio.",
+      color: "#b44abd",
     },
     {
       icon: "fas fa-gift",
-      title: "Free to use",
-      text: "Create and share your personal Linkitin page without a subscription.",
-      color: "#282828",
-      bg: "#f2f2f2",
+      title: "Free to use.",
+      text: "Create and share your Linkitin page without a subscription.",
+      color: "#171717",
     },
   ];
 
   return (
-    <section className="benefits">
+    <section className="benefits-section">
       <Reveal className="benefits-heading">
         <h2 className="heading">
-          Simple by design.
+          The little things
+          <br />
+          that matter.
         </h2>
-
-        <p className="description">
-          Everything you need for your personal page.
-        </p>
       </Reveal>
 
       <div className="benefits-grid">
-        {items.map((item, index) => (
+        {benefits.map((item, index) => (
           <Reveal
-            className="benefit"
             key={item.title}
+            className="benefit"
             delay={(index % 3) * 100}
           >
-            <div
-              className="benefit-icon"
-              style={{
-                color: item.color,
-                background: item.bg,
-              }}
-            >
-              <i className={item.icon} />
-            </div>
+            <i
+              className={item.icon}
+              style={{ color: item.color }}
+            />
 
             <h3>{item.title}</h3>
 
@@ -1060,7 +1170,7 @@ function Benefits() {
    CSS
 ========================================= */
 
-const CSS = `
+const CSS = \`
 *{
   margin:0;
   padding:0;
@@ -1069,8 +1179,8 @@ const CSS = `
 
 html{
   scroll-behavior:smooth;
+  scroll-padding-top:35px;
   background:#fff;
-  scroll-padding-top:30px;
 }
 
 body{
@@ -1082,11 +1192,6 @@ body{
   text-rendering:optimizeLegibility;
 }
 
-a{
-  color:inherit;
-  text-decoration:none;
-}
-
 button,
 input{
   font:inherit;
@@ -1094,267 +1199,316 @@ input{
 }
 
 button{
-  cursor:pointer;
   border:0;
+  cursor:pointer;
+  background:none;
   -webkit-tap-highlight-color:transparent;
 }
 
+a{
+  color:inherit;
+  text-decoration:none;
+}
+
 ::selection{
-  background:#e9d8ff;
+  background:#ecdfff;
   color:#111;
 }
 
 :focus-visible{
-  outline:3px solid #ad65da;
+  outline:3px solid #a456d8;
   outline-offset:5px;
 }
 
 .home{
-  --ink:#111;
-  --muted:#636363;
-  --border:#e8e8e8;
   --ease:cubic-bezier(.22,1,.36,1);
+  --ink:#111;
+  --muted:#646464;
+  --line:#ececec;
 
+  width:100%;
+  overflow:clip;
   position:relative;
   isolation:isolate;
-  overflow:clip;
-  width:100%;
 }
 
 .container{
-  width:min(1120px,calc(100% - 100px));
+  width:min(1120px,calc(100% - 110px));
   margin-inline:auto;
 }
 
-.heading,
-.hero-title{
-  font-family:"Bricolage Grotesque",sans-serif;
-  font-weight:800;
+.sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
 }
 
 .heading{
-  font-size:clamp(43px,5vw,69px);
-  line-height:1.06;
-  letter-spacing:-.052em;
+  font-family:"Bricolage Grotesque",sans-serif;
+  font-size:clamp(45px,5.4vw,76px);
+  font-weight:800;
+  line-height:1.04;
+  color:#111;
+  letter-spacing:-.048em;
   text-wrap:balance;
 }
 
 .description{
-  font-size:clamp(17px,1.45vw,20px);
+  font-size:clamp(17px,1.5vw,21px);
   color:#626262;
   line-height:1.7;
   letter-spacing:-.018em;
 }
 
-/* -----------------------------
-   AMBIENT BACKGROUND
------------------------------ */
+/* ----------------------------------
+   BACKGROUND
+---------------------------------- */
 
 .ambient{
   position:absolute;
-  width:100%;
-  height:850px;
   inset:0 0 auto;
-  pointer-events:none;
+  width:100%;
+  height:900px;
   overflow:hidden;
+  pointer-events:none;
   z-index:-1;
 }
 
 .ambient-base{
   position:absolute;
   inset:0;
-  background:
-    linear-gradient(
-      110deg,
-      #e0e7ff 0%,
-      #f5eaff 38%,
-      #ffe5ed 68%,
-      #fff1df 100%
-    );
+
+  background:linear-gradient(
+    115deg,
+    #d9e4ff 0%,
+    #efddff 35%,
+    #ffdce9 68%,
+    #ffe6cf 100%
+  );
 }
 
 .orb{
   position:absolute;
   border-radius:50%;
-  filter:blur(95px);
+  filter:blur(100px);
   will-change:transform;
 }
 
 .orb-one{
   width:65%;
-  height:550px;
-  top:-350px;
+  height:570px;
   left:-15%;
-  background:#aa92ed;
-  opacity:.75;
+  top:-330px;
+  background:#a987ee;
+  opacity:.68;
   animation:orbOne 16s ease-in-out infinite alternate;
 }
 
 .orb-two{
-  width:60%;
-  height:480px;
-  top:-270px;
-  right:-10%;
-  background:#ffadcc;
-  opacity:.6;
-  animation:orbTwo 18s ease-in-out infinite alternate;
+  width:65%;
+  height:520px;
+  right:-15%;
+  top:-300px;
+  background:#ffa7c6;
+  opacity:.65;
+  animation:orbTwo 21s ease-in-out infinite alternate;
 }
 
 .orb-three{
-  width:45%;
-  height:430px;
-  top:-260px;
-  left:38%;
-  background:#ffd09a;
-  opacity:.55;
-  animation:orbThree 21s ease-in-out infinite alternate;
+  width:50%;
+  height:500px;
+  top:-330px;
+  left:40%;
+  background:#ffc997;
+  opacity:.65;
+  animation:orbThree 19s ease-in-out infinite alternate;
 }
 
 .orb-four{
-  width:46%;
-  height:320px;
-  top:5%;
-  left:5%;
-  background:#c5d7ff;
-  opacity:.35;
-  animation:orbTwo 22s ease-in-out infinite alternate-reverse;
+  width:60%;
+  height:380px;
+  top:0;
+  left:-15%;
+  background:#c7d9ff;
+  opacity:.48;
+  animation:orbTwo 25s ease-in-out infinite alternate-reverse;
 }
 
 .silk{
   position:absolute;
-  width:110%;
-  height:500px;
+  width:125%;
+  height:510px;
   border-radius:50%;
-  opacity:.5;
-  filter:blur(15px);
+  filter:blur(19px);
+  opacity:.45;
 }
 
 .silk-one{
-  top:-365px;
-  left:-28%;
-  transform:rotate(12deg);
+  top:-390px;
+  left:-38%;
+  transform:rotate(13deg);
+
   box-shadow:
-    0 10px 20px #fff,
-    0 25px 55px #c7a1ff,
-    0 50px 110px #e3bbff;
-  animation:silkMove 16s ease-in-out infinite alternate;
+    0 8px 25px #fff,
+    0 25px 55px #cc9eff,
+    0 55px 110px #dfbdff;
+
+  animation:silkMove 18s ease-in-out infinite alternate;
 }
 
 .silk-two{
-  top:-320px;
-  left:40%;
-  transform:rotate(-16deg);
+  top:-355px;
+  left:35%;
+  transform:rotate(-18deg);
+
   box-shadow:
-    0 8px 20px #fff,
-    0 20px 50px #ffbda5,
-    0 50px 100px #ffc4dc;
-  animation:silkMove 19s ease-in-out infinite alternate-reverse;
+    0 8px 25px #fff,
+    0 20px 50px #ffbdac,
+    0 55px 100px #ffc1db;
+
+  animation:silkMove 21s ease-in-out infinite alternate-reverse;
+}
+
+.silk-three{
+  top:-440px;
+  left:4%;
+  transform:rotate(4deg);
+
+  box-shadow:
+    0 18px 40px #ffffff,
+    0 45px 90px #c9c7ff;
+
+  animation:silkMove 15s ease-in-out infinite alternate;
 }
 
 .ambient-fade{
   position:absolute;
   inset:0;
-  background:
-    linear-gradient(
-      to bottom,
-      rgba(255,255,255,0) 0%,
-      rgba(255,255,255,.32) 24%,
-      rgba(255,255,255,.82) 52%,
-      #fff 86%
-    );
+
+  background:linear-gradient(
+    180deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,.25) 22%,
+    rgba(255,255,255,.77) 49%,
+    #fff 80%
+  );
 }
 
 @keyframes orbOne{
   to{
-    transform:translate3d(20%,20%,0) scale(1.18);
+    transform:translate3d(24%,20%,0) scale(1.18);
   }
 }
 
 @keyframes orbTwo{
   to{
-    transform:translate3d(-18%,24%,0) scale(1.1);
+    transform:translate3d(-22%,20%,0) scale(1.15);
   }
 }
 
 @keyframes orbThree{
   to{
-    transform:translate3d(-22%,18%,0);
+    transform:translate3d(-18%,22%,0) scale(1.1);
   }
 }
 
 @keyframes silkMove{
   to{
-    translate:5% 10%;
-    rotate:6deg;
+    translate:6% 12%;
+    rotate:7deg;
   }
 }
 
-/* -----------------------------
+/* ----------------------------------
    HERO
------------------------------ */
+---------------------------------- */
 
 .hero{
   position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
   min-height:100vh;
   min-height:100svh;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  flex-direction:column;
-  padding:160px 24px 110px;
+  padding:175px 24px 115px;
   text-align:center;
 }
 
 .hero-content{
+  position:relative;
   width:100%;
   max-width:900px;
-  position:relative;
   margin-top:35px;
 }
 
 .hero-title{
-  font-size:clamp(85px,12vw,170px);
-  line-height:1;
-  letter-spacing:-.065em;
-  color:#101010;
-  display:inline-block;
+  display:inline-flex;
+  align-items:baseline;
+  justify-content:center;
+  font-family:"Bricolage Grotesque",sans-serif;
+  font-size:clamp(82px,12.5vw,170px);
+  line-height:1.08;
+  font-weight:800;
+  letter-spacing:-.06em;
   padding-right:.055em;
-
-  animation:
-    titleEntrance 1.1s var(--ease) both,
-    titleFloat 6s 1.1s ease-in-out infinite;
+  color:#101010;
+  cursor:default;
 }
 
-@keyframes titleEntrance{
-  from{
+.hero-title>span{
+  display:inline-block;
+
+  animation:
+    letterEnter .85s
+      var(--letter-delay)
+      var(--ease) both,
+
+    letterWave 6.5s
+      calc(1.2s + var(--letter-delay))
+      ease-in-out infinite;
+}
+
+@keyframes letterEnter{
+  0%{
     opacity:0;
-    transform:translateY(35px) scale(.96);
+    translate:0 35px;
+    rotate:7deg;
     filter:blur(9px);
   }
-  to{
+
+  100%{
     opacity:1;
-    transform:translateY(0) scale(1);
+    translate:0 0;
+    rotate:0deg;
     filter:blur(0);
   }
 }
 
-@keyframes titleFloat{
-  0%,100%{
+@keyframes letterWave{
+  0%,28%,100%{
     transform:translateY(0);
   }
-  50%{
-    transform:translateY(-5px);
+
+  12%{
+    transform:translateY(-.055em);
   }
 }
 
 .hero-description{
-  max-width:565px;
-  margin:27px auto 0;
-  color:#525252;
-  font-size:clamp(19px,2vw,26px);
+  font-size:clamp(19px,2.1vw,26px);
+  font-weight:400;
+  letter-spacing:-.028em;
   line-height:1.5;
-  letter-spacing:-.03em;
-  animation:fadeUp 1s .12s var(--ease) both;
+  color:#555;
+  max-width:560px;
+  margin:24px auto 0;
+  text-wrap:balance;
+  animation:fadeUp .9s .3s var(--ease) both;
 }
 
 @keyframes fadeUp{
@@ -1362,51 +1516,56 @@ button{
     opacity:0;
     transform:translateY(22px);
   }
+
   to{
     opacity:1;
     transform:translateY(0);
   }
 }
 
-/* -----------------------------
+/* ----------------------------------
    CLAIM FORM
------------------------------ */
+---------------------------------- */
 
 .claim-wrapper{
+  margin:35px auto 0;
   width:100%;
-  max-width:555px;
-  margin:36px auto 0;
-  animation:fadeUp 1s .22s var(--ease) both;
+  max-width:550px;
+  animation:fadeUp 1s .4s var(--ease) both;
 }
 
 .claim-form{
   display:flex;
-  align-items:stretch;
   gap:7px;
+  align-items:stretch;
   padding:6px;
-  background:#fff;
-  border:1px solid #e2e2e2;
   border-radius:22px;
+  border:1px solid #e1e1e1;
+  background:#fff;
+
   box-shadow:
-    0 2px 5px rgba(0,0,0,.025),
-    0 12px 40px rgba(0,0,0,.045);
+    0 3px 6px rgba(0,0,0,.025),
+    0 14px 40px rgba(0,0,0,.048);
+
   transition:
-    box-shadow .25s ease,
-    border-color .25s ease;
+    border-color .25s,
+    box-shadow .25s,
+    transform .3s var(--ease);
 }
 
 .claim-form:focus-within{
-  border-color:#ba84df;
+  border-color:#b977de;
+
   box-shadow:
-    0 0 0 4px rgba(173,95,215,.09),
-    0 12px 40px rgba(0,0,0,.045);
+    0 0 0 4px rgba(176,83,215,.09),
+    0 14px 40px rgba(0,0,0,.045);
 }
 
 .input-wrapper{
+  min-width:0;
+  flex:1;
   display:flex;
   align-items:center;
-  flex:1;
-  min-width:0;
   padding:0 15px;
   cursor:text;
 }
@@ -1419,67 +1578,154 @@ button{
 }
 
 .input-wrapper input{
+  background:none;
+  border:0;
+  outline:0;
   width:100%;
+  height:56px;
   min-width:0;
-  height:55px;
-  border:none;
-  background:transparent;
   color:#111;
   font-size:17px;
   font-weight:700;
-  outline:0;
   letter-spacing:-.025em;
 }
 
 .input-wrapper input::placeholder{
   color:#aaa;
   font-weight:500;
+  transition:opacity .25s;
+}
+
+.input-wrapper input:focus::placeholder{
+  opacity:.5;
 }
 
 .primary-button{
-  background:#111;
-  color:#fff;
-  min-height:56px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:12px;
-  padding:0 24px;
-  border:0;
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  min-height:56px;
+  padding:0 25px;
+  color:#fff;
+  background:#111;
   border-radius:16px;
   font-size:16px;
   font-weight:700;
-  white-space:nowrap;
   letter-spacing:-.015em;
+  white-space:nowrap;
+
   transition:
     transform .3s var(--ease),
-    background .25s,
-    box-shadow .25s;
+    background .3s,
+    box-shadow .3s;
+}
+
+.button-content{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:13px;
+  position:relative;
+  z-index:2;
+}
+
+.primary-button::after{
+  content:"";
+  position:absolute;
+  width:45%;
+  top:-50%;
+  height:200%;
+  left:-80%;
+
+  background:linear-gradient(
+    90deg,
+    transparent,
+    rgba(255,255,255,.13),
+    transparent
+  );
+
+  transform:rotate(22deg);
+  pointer-events:none;
+  transition:left .7s var(--ease);
+}
+
+.primary-button:hover::after{
+  left:140%;
 }
 
 .primary-button:hover{
-  background:#272727;
+  background:#242424;
   transform:translateY(-3px);
-  box-shadow:0 10px 24px rgba(0,0,0,.13);
+  box-shadow:0 12px 25px #00000020;
 }
 
 .primary-button:active{
-  transform:scale(.97);
+  transform:scale(.965);
+}
+
+.primary-button.loading::before{
+  content:"";
+  position:absolute;
+  top:var(--ripple-y,50%);
+  left:var(--ripple-x,50%);
+  width:230%;
+  aspect-ratio:1;
+  background:rgba(193,147,255,.35);
+  border-radius:50%;
+  pointer-events:none;
+  animation:ripple .65s ease-out both;
+}
+
+@keyframes ripple{
+  from{
+    transform:translate(-50%,-50%) scale(0);
+    opacity:1;
+  }
+
+  to{
+    transform:translate(-50%,-50%) scale(1);
+    opacity:0;
+  }
 }
 
 .primary-button:disabled{
-  opacity:.6;
   cursor:wait;
-  transform:none;
 }
 
-.primary-button i{
+.button-arrow{
+  display:flex;
+  align-items:center;
+  justify-content:center;
   font-size:14px;
-  transition:transform .3s var(--ease);
 }
 
-.primary-button:hover .fa-arrow-right{
-  transform:translateX(4px);
+.primary-button:hover .button-arrow{
+  animation:arrowMove .5s var(--ease);
+}
+
+@keyframes arrowMove{
+  0%{
+    transform:translateX(0);
+    opacity:1;
+  }
+
+  40%{
+    transform:translateX(18px);
+    opacity:0;
+  }
+
+  41%{
+    transform:translateX(-18px);
+    opacity:0;
+  }
+
+  100%{
+    transform:translateX(0);
+    opacity:1;
+  }
 }
 
 .claim-status{
@@ -1487,45 +1733,56 @@ button{
   justify-content:center;
   align-items:center;
   gap:9px;
-  min-height:23px;
+  min-height:22px;
   margin-top:16px;
-  font-weight:500;
   font-size:14px;
-  color:#707070;
+  font-weight:500;
+  color:#737373;
 }
 
 .claim-status i{
+  color:#a34bd6;
   font-size:12px;
-  color:#9a46d4;
 }
 
-.claim-status.has-error,
-.claim-status.has-error i{
-  color:#cf3248;
+.claim-status.error,
+.claim-status.error i{
+  color:#d33b50;
 }
 
-.separator{
+.claim-form.form-error{
+  animation:shake .35s ease;
+}
+
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  25%{transform:translateX(-5px)}
+  50%{transform:translateX(5px)}
+  75%{transform:translateX(-3px)}
+}
+
+.small-dot{
   width:3px;
   height:3px;
   border-radius:50%;
   background:#999;
 }
 
-.owner-button{
+.owner-action{
   margin-top:35px;
-  animation:fadeUp .9s .2s var(--ease) both;
+  animation:fadeUp 1s .4s var(--ease) both;
 }
 
-/* -----------------------------
-   COMMUNITY COUNTER
------------------------------ */
+/* ----------------------------------
+   PROFILE COUNTER
+---------------------------------- */
 
 .community{
   display:flex;
   justify-content:center;
   align-items:center;
   gap:15px;
-  margin-top:35px;
+  margin-top:33px;
   flex-wrap:wrap;
 }
 
@@ -1537,33 +1794,35 @@ button{
 
 .avatar{
   position:relative;
-  margin-left:-12px;
-  width:39px;
-  height:39px;
-  border-radius:50%;
-  border:2.5px solid #fff;
   display:grid;
   place-items:center;
-  font-weight:800;
+  width:40px;
+  height:40px;
+  margin-left:-12px;
+  border-radius:50%;
+  border:2.5px solid #fff;
   font-size:14px;
-  box-shadow:0 2px 5px #0000000b;
+  font-weight:800;
+  box-shadow:0 3px 7px #0000000c;
+
   animation:avatarJoin .8s var(--ease) both;
+
   transition:translate .3s var(--ease);
 }
 
 .avatar:hover{
-  translate:0 -6px;
+  translate:0 -7px;
 }
 
 @keyframes avatarJoin{
   0%{
     opacity:0;
-    transform:translateX(40px) scale(.6) rotate(12deg);
+    transform:translateX(50px) scale(.45) rotate(15deg);
   }
 
-  70%{
+  75%{
     opacity:1;
-    transform:translateX(-3px) scale(1.06);
+    transform:translateX(-3px) scale(1.08);
   }
 
   100%{
@@ -1572,45 +1831,48 @@ button{
   }
 }
 
-.community-text{
-  font-size:14px;
-  color:#666;
-  font-weight:500;
+.community-info{
   text-align:left;
-  line-height:1.45;
-  animation:fadeUp .8s .65s var(--ease) both;
+  animation:fadeUp .9s .6s var(--ease) both;
 }
 
-.community-text strong{
+.community-count{
+  font-size:14px;
+  font-weight:500;
+  color:#535353;
+  line-height:1.4;
+}
+
+.community-count strong{
   color:#111;
+  font-size:16px;
   font-weight:800;
-  font-size:15px;
   font-variant-numeric:tabular-nums;
 }
 
-.counting{
-  display:block;
-  color:#777;
+.community-sub{
   font-size:13px;
+  color:#777;
+  line-height:1.4;
 }
 
-.demo-label{
-  color:#888;
+.demo-text{
   font-size:11px;
-  display:block;
+  color:#888;
+  margin-left:5px;
 }
 
 .scroll-link{
+  position:absolute;
+  bottom:35px;
   display:flex;
   justify-content:center;
   align-items:center;
   gap:10px;
-  position:absolute;
-  bottom:36px;
+  color:#777;
   font-size:14px;
   font-weight:600;
-  color:#707070;
-  animation:fadeUp .9s .8s var(--ease) both;
+  animation:fadeUp .9s .9s var(--ease) both;
   transition:color .25s;
 }
 
@@ -1620,17 +1882,17 @@ button{
 
 .scroll-link i{
   font-size:12px;
-  animation:bounce 2.5s ease-in-out infinite;
+  animation:scrollBounce 2.6s ease-in-out infinite;
 }
 
-@keyframes bounce{
+@keyframes scrollBounce{
   0%,100%{transform:translateY(0)}
   50%{transform:translateY(5px)}
 }
 
-/* -----------------------------
-   SCROLL REVEAL
------------------------------ */
+/* ----------------------------------
+   REPEATING SCROLL ANIMATIONS
+---------------------------------- */
 
 .reveal{
   opacity:1;
@@ -1639,265 +1901,526 @@ button{
 
 .reveal.motion-ready{
   opacity:0;
-  transform:translateY(38px);
+
   transition:
-    opacity .85s var(--ease) var(--delay),
-    transform .85s var(--ease) var(--delay);
+    opacity .8s var(--ease) var(--reveal-delay),
+    transform .9s var(--ease) var(--reveal-delay);
 }
 
-.reveal.motion-ready.visible{
+.reveal-up.motion-ready{
+  transform:translateY(42px);
+}
+
+.reveal-left.motion-ready{
+  transform:translateX(-45px);
+}
+
+.reveal-right.motion-ready{
+  transform:translateX(45px);
+}
+
+.reveal.motion-ready.visible,
+.reveal.motion-ready:focus-within{
   opacity:1;
-  transform:translateY(0);
+  transform:translate(0,0);
 }
 
-/* -----------------------------
-   HOW LINKITIN WORKS
------------------------------ */
+/* ----------------------------------
+   HOW IT WORKS
+---------------------------------- */
 
 .how-section{
+  padding:125px 20px 100px;
   text-align:center;
-  padding:120px 20px 140px;
 }
 
-.how-copy .description{
-  max-width:650px;
-  margin:20px auto 0;
+.how-description{
+  max-width:660px;
+  margin:22px auto 0;
+  color:#606060;
+  line-height:1.7;
+  font-size:clamp(17px,1.6vw,21px);
+  letter-spacing:-.02em;
 }
 
 .merge-stage{
-  --spacing:clamp(51px,13vw,110px);
+  --spacing:clamp(50px,13vw,105px);
+  --loop:10s;
+
   position:relative;
-  height:295px;
-  max-width:720px;
+  width:100%;
+  max-width:740px;
+  height:420px;
   margin:65px auto 0;
+  isolation:isolate;
 }
 
-.merge-glow{
+.merge-aura{
   position:absolute;
-  width:60%;
-  height:170px;
-  top:20px;
-  left:20%;
-  border-radius:50%;
-  background:radial-gradient(
-    ellipse,
-    #f4e8ff,
-    transparent 72%
-  );
-  filter:blur(25px);
+  inset:0;
+  z-index:-1;
+
+  background:
+    radial-gradient(
+      ellipse at center,
+      #f7eeff 0%,
+      transparent 65%
+    );
+
+  filter:blur(20px);
+  opacity:.8;
 }
 
-.merge-icons{
+.merge-socials{
   position:absolute;
   inset:0;
 }
 
-.merge-icon{
+.merge-social{
   position:absolute;
   left:50%;
   top:0;
-  width:clamp(45px,10vw,76px);
-  aspect-ratio:1;
-  display:grid;
-  place-items:center;
-  font-size:clamp(19px,4vw,30px);
-  background:#fff;
-  border-radius:24%;
-  border:1px solid #e9e9e9;
+  font-size:clamp(26px,4vw,39px);
 
-  box-shadow:
-    0 4px 9px #00000004,
-    0 12px 35px #3e18550d;
-
-  transform:
-    translateX(
-      calc(-50% + var(--position) * var(--spacing))
-    );
+  transform:translateX(
+    calc(-50% + var(--position) * var(--spacing))
+  );
 }
 
-.playing .merge-icon{
-  animation:collect 2.8s var(--item-delay)
-    cubic-bezier(.22,1,.36,1) both;
+.running .merge-social{
+  animation:
+    mergeSocial
+    var(--loop)
+    var(--item-delay)
+    ease-in-out
+    infinite
+    both;
 }
 
-@keyframes collect{
+@keyframes mergeSocial{
   0%{
     opacity:0;
-    translate:0 -30px;
-    scale:.7;
+    translate:0 -20px;
   }
 
-  25%{
+  8%,40%{
     opacity:1;
     translate:0 0;
-    scale:1;
   }
 
-  52%{
+  45%{
     opacity:1;
     translate:0 -5px;
-    scale:1;
   }
 
-  85%{
-    opacity:.8;
-  }
-
-  100%{
+  59%,100%{
     opacity:0;
-    scale:1;
     translate:0 0;
-
-    transform:
-      translate(-50%,120px)
-      scale(.16);
+    transform:translate(-50%,255px) scale(.15);
   }
 }
 
-.merge-center{
+.merge-identity{
   position:absolute;
-  width:58px;
-  height:58px;
-  border-radius:50%;
-  background:#111;
-  color:#fff;
-  top:118px;
+  top:75px;
   left:50%;
+  display:flex;
+  align-items:center;
+  gap:12px;
   transform:translateX(-50%);
+}
+
+.mini-avatar{
+  width:46px;
+  height:46px;
   display:grid;
   place-items:center;
-  font-size:21px;
+  border-radius:50%;
+  background:#ebdfff;
+  color:#9446d9;
+  font-size:19px;
 }
 
-.playing .merge-center{
-  animation:mergeCenter 3.8s ease both;
+.identity-info{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:3px;
 }
 
-@keyframes mergeCenter{
-  0%,35%{
+.identity-info strong{
+  font-size:18px;
+  font-weight:800;
+  letter-spacing:-.04em;
+}
+
+.identity-info span{
+  font-size:13px;
+  color:#a144d5;
+  font-weight:600;
+}
+
+.running .merge-identity{
+  animation:
+    mergeIdentity
+    var(--loop)
+    ease-in-out
+    infinite
+    both;
+}
+
+@keyframes mergeIdentity{
+  0%,10%{
     opacity:0;
-    transform:translateX(-50%) scale(.3);
+    transform:translate(-50%,20px) scale(.7);
   }
 
-  60%,83%{
+  18%,44%{
+    opacity:1;
+    transform:translate(-50%,0) scale(1);
+  }
+
+  61%,100%{
+    opacity:0;
+    transform:translate(-50%,185px) scale(.15);
+  }
+}
+
+.merge-data{
+  position:absolute;
+  top:150px;
+  left:50%;
+  transform:translateX(-50%);
+  font-family:"Courier New",monospace;
+  font-size:15px;
+  line-height:1.8;
+  text-align:left;
+  white-space:nowrap;
+}
+
+.data-line span{
+  color:#9745ce;
+  font-weight:700;
+}
+
+.data-line b{
+  color:#999;
+  margin:0 8px;
+}
+
+.data-line em{
+  color:#454545;
+  font-style:normal;
+}
+
+.running .merge-data{
+  animation:
+    mergeData
+    var(--loop)
+    ease-in-out
+    infinite
+    both;
+}
+
+.running .data-line{
+  animation:
+    typeData
+    var(--loop)
+    steps(25,end)
+    infinite
+    both;
+}
+
+.running .second-line{
+  animation-delay:.55s;
+}
+
+@keyframes typeData{
+  0%,18%{
+    clip-path:inset(0 100% 0 0);
+  }
+
+  32%,100%{
+    clip-path:inset(0 0 0 0);
+  }
+}
+
+@keyframes mergeData{
+  0%,15%{
+    opacity:0;
+  }
+
+  20%,48%{
+    opacity:1;
+    transform:translate(-50%,0) scale(1);
+  }
+
+  63%,100%{
+    opacity:0;
+    transform:translate(-50%,110px) scale(.14);
+  }
+}
+
+.merge-music{
+  position:absolute;
+  top:225px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  font-size:17px;
+  font-weight:700;
+  white-space:nowrap;
+}
+
+.merge-music>i{
+  color:#ec4375;
+}
+
+.running .merge-music{
+  animation:
+    mergeMusic
+    var(--loop)
+    ease-in-out
+    infinite
+    both;
+}
+
+@keyframes mergeMusic{
+  0%,29%{
+    opacity:0;
+    transform:translate(-50%,15px);
+  }
+
+  37%,50%{
+    opacity:1;
+    transform:translate(-50%,0);
+  }
+
+  65%,100%{
+    opacity:0;
+    transform:translate(-50%,35px) scale(.15);
+  }
+}
+
+.merge-core{
+  width:60px;
+  height:60px;
+  position:absolute;
+  z-index:3;
+  left:50%;
+  top:255px;
+  transform:translateX(-50%);
+  color:white;
+  background:#111;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:23px;
+}
+
+.running .merge-core{
+  animation:
+    mergeCore
+    var(--loop)
+    ease
+    infinite
+    both;
+}
+
+@keyframes mergeCore{
+  0%,46%{
+    opacity:0;
+    transform:translateX(-50%) scale(.25);
+  }
+
+  54%,64%{
     opacity:1;
     transform:translateX(-50%) scale(1);
   }
 
-  100%{
+  68%{
+    opacity:1;
+    transform:translateX(-50%) scale(1.15);
+  }
+
+  74%,100%{
     opacity:0;
-    transform:translateX(-50%) translateY(50px) scale(.45);
+    transform:translate(-50%,-60px) scale(.15);
   }
 }
 
-.pulse-ring{
+.core-ring{
   position:absolute;
   inset:0;
   border-radius:50%;
-  border:1px solid #b472e5;
+  border:1px solid #b776df;
   opacity:0;
 }
 
-.playing .pulse-ring{
-  animation:pulse 1.4s 2s ease-out both;
+.running .core-ring{
+  animation:
+    corePulse
+    var(--loop)
+    ease-out
+    infinite;
 }
 
-.playing .ring-two{
-  animation-delay:2.35s;
+.running .core-ring-two{
+  animation-delay:.25s;
 }
 
-@keyframes pulse{
-  0%{
-    opacity:.7;
+.running .core-ring-three{
+  animation-delay:.5s;
+}
+
+@keyframes corePulse{
+  0%,51%{
+    opacity:0;
     transform:scale(1);
   }
-  100%{
+
+  53%{
+    opacity:.65;
+  }
+
+  67%,100%{
     opacity:0;
-    transform:scale(2.7);
+    transform:scale(3.3);
   }
 }
 
-.merged-result{
+.merge-result{
   position:absolute;
-  top:210px;
+  top:335px;
   left:50%;
   transform:translateX(-50%);
   display:flex;
-  justify-content:center;
   align-items:center;
-  gap:12px;
-  border-radius:19px;
-  padding:18px 27px;
+  justify-content:center;
+  gap:13px;
   background:#111;
-  color:white;
-  font-weight:500;
-  font-size:18px;
-  letter-spacing:-.025em;
+  color:#fff;
+  padding:18px 28px;
+  border-radius:19px;
+  font-size:19px;
   white-space:nowrap;
-  box-shadow:0 14px 40px #00000018;
+  letter-spacing:-.025em;
+  box-shadow:0 15px 40px #00000015;
 }
 
-.merged-result i{
-  font-size:16px;
+.merge-result i{
+  font-size:17px;
 }
 
-.playing .merged-result{
-  animation:mergeResult .8s 3.25s var(--ease) both;
+.running .merge-result{
+  animation:
+    mergeResult
+    var(--loop)
+    var(--ease)
+    infinite
+    both;
 }
 
 @keyframes mergeResult{
-  0%{
+  0%,68%{
     opacity:0;
-    transform:translate(-50%,-25px) scale(.65);
+    transform:translate(-50%,-75px) scale(.3);
   }
 
-  75%{
-    transform:translate(-50%,0) scale(1.035);
+  76%{
+    opacity:1;
+    transform:translate(-50%,-145px) scale(1.08);
+  }
+
+  81%,94%{
+    opacity:1;
+    transform:translate(-50%,-145px) scale(1);
   }
 
   100%{
-    opacity:1;
-    transform:translate(-50%,0) scale(1);
+    opacity:0;
+    transform:translate(-50%,-165px) scale(.95);
   }
 }
 
-.replay-button{
-  display:inline-flex;
+.merge-caption{
+  position:absolute;
+  top:410px;
+  left:50%;
+  transform:translateX(-50%);
+  white-space:nowrap;
+  font-size:16px;
+  color:#777;
+  font-weight:500;
+}
+
+.running .merge-caption{
+  animation:
+    mergeCaption
+    var(--loop)
+    ease
+    infinite
+    both;
+}
+
+@keyframes mergeCaption{
+  0%,74%{
+    opacity:0;
+    transform:translate(-50%,-120px);
+  }
+
+  80%,94%{
+    opacity:1;
+    transform:translate(-50%,-140px);
+  }
+
+  100%{
+    opacity:0;
+    transform:translate(-50%,-150px);
+  }
+}
+
+/* ----------------------------------
+   AUDIO WAVE
+---------------------------------- */
+
+.audio-wave{
+  display:flex;
   align-items:center;
   justify-content:center;
-  gap:8px;
-  min-height:44px;
-  font-size:14px;
-  background:none;
-  color:#777;
-  transition:color .25s;
+  gap:3px;
+  height:27px;
 }
 
-.replay-button:hover{
-  color:#111;
+.audio-wave span{
+  height:23px;
+  width:3px;
+  background:currentColor;
+  border-radius:10px;
+  animation:wave .85s ease-in-out infinite alternate;
 }
 
-.replay-button i{
-  transition:transform .5s var(--ease);
+@keyframes wave{
+  from{transform:scaleY(.18)}
+  to{transform:scaleY(1)}
 }
 
-.replay-button:hover i{
-  transform:rotate(-180deg);
-}
-
-/* -----------------------------
-   FEATURE SECTIONS
------------------------------ */
+/* ----------------------------------
+   OPEN FEATURE SECTIONS
+---------------------------------- */
 
 .feature-section{
   display:grid;
   grid-template-columns:
     minmax(0,1fr)
     minmax(0,1fr);
-
   align-items:center;
-  gap:80px;
-  padding:100px 0;
+  gap:75px;
+  padding:125px 0;
+  border-top:1px solid #ededed;
 }
 
 .feature-section.reverse .feature-copy{
@@ -1913,617 +2436,612 @@ button{
 }
 
 .feature-label{
-  display:inline-flex;
+  display:flex;
   align-items:center;
-  gap:9px;
-  margin-bottom:20px;
+  gap:10px;
+  font-size:16px;
   color:#777;
   font-weight:600;
-  font-size:15px;
+  margin-bottom:22px;
 }
 
 .feature-label i{
-  font-size:16px;
+  font-size:17px;
 }
 
 .feature-copy .description{
-  margin-top:23px;
-  max-width:470px;
+  max-width:480px;
+  margin-top:24px;
 }
 
 .feature-visual{
-  position:relative;
-  isolation:isolate;
   display:flex;
+  justify-content:center;
   align-items:center;
-  justify-content:center;
-  min-height:420px;
-  border-radius:32px;
-  padding:35px;
+  position:relative;
+  min-height:330px;
   min-width:0;
-  overflow:hidden;
 }
 
-.feature-visual::before{
-  content:"";
-  position:absolute;
-  width:70%;
-  aspect-ratio:1;
-  border-radius:50%;
-  background:rgba(255,255,255,.48);
-  filter:blur(45px);
-  z-index:-1;
+/* ----------------------------------
+   IDENTITY FEATURE
+---------------------------------- */
+
+.identity-section .feature-label i{
+  color:#9c46da;
 }
 
-.feature-visual>div{
-  transition:transform .6s var(--ease);
-}
-
-@media(hover:hover){
-  .feature-visual:hover>div{
-    transform:translateY(-7px);
-  }
-}
-
-/* -----------------------------
-   BIO FEATURE
------------------------------ */
-
-.profile-section .feature-label i{
-  color:#a144dd;
-}
-
-.profile-visual{
-  background:
-    linear-gradient(140deg,#f5eaff,#f5f2ff);
-}
-
-.bio-example{
-  width:100%;
-  max-width:390px;
-  padding:30px 23px;
-  border-radius:24px;
-  background:#fff;
+.identity-example{
   text-align:center;
-  border:1px solid #eee8f3;
-  box-shadow:0 18px 45px #3d1b590c;
+  position:relative;
 }
 
-.bio-badges{
+.identity-badges{
   display:flex;
   justify-content:center;
+  align-items:center;
+  gap:10px;
   flex-wrap:wrap;
-  gap:9px;
 }
 
 .badge{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:7px;
+  gap:8px;
+  padding:7px 15px;
   border-radius:50px;
-  border:1.5px solid #e3e3e3;
-  padding:6px 13px;
+  border:1.5px solid #e5e5e5;
   color:#555;
+  font-size:15px;
   font-weight:700;
-  font-size:14px;
 }
 
 .badge i{
   font-size:13px;
 }
 
-.coder-badge{
+.badge.coder{
   border:1.5px solid transparent;
   color:#111;
 
   background:
     linear-gradient(#fff,#fff) padding-box,
-    linear-gradient(110deg,#ac3fe4,#ff3687,#ff9200)
-    border-box;
+    linear-gradient(
+      110deg,
+      #a23ce2,
+      #ff3387,
+      #ff9700
+    ) border-box;
 }
 
-.coder-badge i{
-  color:#ae38da;
+.badge.coder i{
+  color:#b537db;
 }
 
-.score-badge{
-  border-color:#d6a000;
-  color:#a37b03;
+.badge.score{
+  border-color:#d7a000;
+  color:#a77b00;
 }
 
-.bio-text{
-  margin:24px auto 0;
-  font-size:18px;
-  font-weight:500;
-  line-height:1.65;
-  letter-spacing:-.02em;
-  color:#4e4e4e;
+.identity-quote{
+  display:flex;
+  flex-direction:column;
+  margin-top:30px;
+  font-family:"Bricolage Grotesque",sans-serif;
+  font-size:clamp(29px,3vw,43px);
+  line-height:1.18;
+  font-weight:700;
+  letter-spacing:-.045em;
 }
 
-.ai-example{
+.identity-quote span:last-child{
+  color:#a044d2;
+}
+
+.identity-ai{
   margin-top:24px;
   display:flex;
   align-items:center;
   justify-content:center;
   gap:8px;
-  color:#9149d4;
+  color:#8f47ce;
   font-size:14px;
-  font-weight:700;
+  font-weight:600;
 }
 
-.visible .bio-badges .badge{
-  animation:fadeUp .7s var(--ease) both;
+.visible .identity-badges .badge{
+  animation:badgeEnter .7s var(--ease) both;
 }
 
-.visible .bio-badges .badge:nth-child(2){
+.visible .identity-badges .badge:nth-child(2){
   animation-delay:.13s;
 }
 
-.visible .bio-badges .badge:nth-child(3){
+.visible .identity-badges .badge:nth-child(3){
   animation-delay:.26s;
 }
 
-.visible .bio-text{
-  animation:fadeUp .9s .38s var(--ease) both;
-}
-
-/* -----------------------------
-   SOCIAL FEATURE
------------------------------ */
-
-.social-section .feature-label i{
-  color:#4778e6;
-}
-
-.social-visual{
-  background:
-    linear-gradient(145deg,#edf4ff,#e6edff);
-}
-
-.social-board{
-  width:100%;
-  max-width:370px;
-}
-
-.social-grid{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:13px;
-}
-
-.social-item{
-  background:white;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  flex-direction:column;
-  gap:10px;
-  min-height:104px;
-  border:1px solid #e8ecf2;
-  border-radius:19px;
-  box-shadow:0 6px 18px #15234c08;
-  transition:translate .3s var(--ease);
-}
-
-.visible .social-item{
-  animation:socialEnter .75s var(--item-delay)
-    var(--ease) both;
-}
-
-@keyframes socialEnter{
+@keyframes badgeEnter{
   from{
     opacity:0;
-    transform:translateY(25px) scale(.8);
+    transform:translateY(18px) scale(.8);
   }
+
   to{
     opacity:1;
     transform:translateY(0) scale(1);
   }
 }
 
-.social-item:hover{
-  translate:0 -5px;
+.visible .identity-quote span{
+  animation:fadeUp .85s .3s var(--ease) both;
 }
 
-.social-symbol{
-  font-size:27px;
+.visible .identity-quote span:last-child{
+  animation-delay:.45s;
 }
 
-.social-item span{
-  font-size:13px;
-  font-weight:600;
+.visible .identity-ai{
+  animation:fadeUp .85s .55s var(--ease) both;
 }
 
-.example-link{
+/* ----------------------------------
+   SOCIAL ORBIT
+---------------------------------- */
+
+.social-section .feature-label i{
+  color:#4e76e5;
+}
+
+.social-orbit{
+  --radius:135px;
+
+  position:relative;
+  width:340px;
+  height:340px;
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  background:#fff;
-  margin-top:14px;
-  padding:19px;
-  border-radius:17px;
-  border:1px solid #e8ecf2;
-  font-weight:700;
-  font-size:16px;
+  justify-content:center;
 }
 
-.example-link span{
-  display:flex;
-  align-items:center;
-  gap:12px;
+.orbit-line{
+  position:absolute;
+  border-radius:50%;
+  border:1px dashed #e0dfe5;
 }
 
-.example-link>i{
-  color:#999;
-  font-size:14px;
+.orbit-line-one{
+  width:270px;
+  height:270px;
 }
 
-/* -----------------------------
+.orbit-line-two{
+  width:165px;
+  height:165px;
+  opacity:.7;
+}
+
+.orbit-center{
+  display:grid;
+  place-items:center;
+  width:78px;
+  height:78px;
+  background:#111;
+  color:white;
+  font-size:28px;
+  border-radius:24px;
+  box-shadow:0 12px 28px #00000017;
+}
+
+.visible .orbit-center{
+  animation:floatCenter 5s ease-in-out infinite;
+}
+
+@keyframes floatCenter{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-6px)}
+}
+
+.orbit-position{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:60px;
+  height:60px;
+  margin-top:-30px;
+  margin-left:-30px;
+
+  transform:
+    rotate(var(--angle))
+    translateX(var(--radius))
+    rotate(var(--negative-angle));
+}
+
+.visible .orbit-position{
+  animation:
+    orbitMove
+    36s
+    linear
+    infinite;
+}
+
+@keyframes orbitMove{
+  from{
+    transform:
+      rotate(var(--angle))
+      translateX(var(--radius))
+      rotate(var(--negative-angle));
+  }
+
+  to{
+    transform:
+      rotate(calc(var(--angle) + 360deg))
+      translateX(var(--radius))
+      rotate(calc(var(--negative-angle) - 360deg));
+  }
+}
+
+.orbit-icon{
+  width:60px;
+  height:60px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:white;
+  border:1px solid #eee;
+  box-shadow:0 7px 22px #00000008;
+  font-size:26px;
+}
+
+.visible .orbit-icon{
+  animation:
+    badgeEnter
+    .8s
+    var(--item-delay)
+    var(--ease)
+    both;
+}
+
+/* ----------------------------------
    MUSIC FEATURE
------------------------------ */
+---------------------------------- */
 
 .music-section .feature-label i{
-  color:#111;
+  color:#151515;
 }
 
-.music-visual{
-  background:
-    linear-gradient(145deg,#ffedf2,#ffe6f0);
-}
-
-.music-board{
-  width:100%;
-  max-width:370px;
+.music-example{
   display:flex;
   flex-direction:column;
   align-items:center;
+  gap:27px;
+  width:100%;
+  max-width:330px;
 }
 
-.vinyl{
+.vinyl-wrapper{
   position:relative;
-  margin-bottom:-35px;
-  z-index:0;
 }
 
 .vinyl-disc{
-  width:200px;
-  height:200px;
-  border-radius:50%;
+  width:215px;
+  height:215px;
   display:grid;
   place-items:center;
+  border-radius:50%;
 
   background:
+    conic-gradient(
+      transparent,
+      rgba(255,255,255,.08),
+      transparent,
+      rgba(255,255,255,.08),
+      transparent
+    ),
     repeating-radial-gradient(
       circle,
-      #222 0,
-      #222 3px,
+      #171717 0,
+      #171717 3px,
       #303030 4px,
-      #171717 5px
+      #161616 5px
     );
 
-  box-shadow:0 14px 35px #00000018;
+  box-shadow:
+    0 15px 35px #00000015,
+    inset 0 0 0 3px #171717;
 }
 
 .visible .vinyl-disc{
-  animation:vinylSpin 14s linear infinite;
+  animation:spinVinyl 12s linear infinite;
 }
 
-@keyframes vinylSpin{
+@keyframes spinVinyl{
   to{
     transform:rotate(360deg);
   }
 }
 
-.vinyl-label{
-  width:77px;
-  height:77px;
+.vinyl-middle{
+  width:82px;
+  height:82px;
   border-radius:50%;
+  display:grid;
+  place-items:center;
+
   background:
-    linear-gradient(135deg,#ffa8ca,#b692f0);
-  display:grid;
-  place-items:center;
-  color:#fff;
-  font-size:25px;
+    conic-gradient(
+      #f5abc8,
+      #d6acff,
+      #ffca9b,
+      #f5abc8
+    );
 }
 
-.song-card{
-  position:relative;
-  z-index:1;
+.vinyl-hole{
+  width:13px;
+  height:13px;
+  background:white;
+  border-radius:50%;
+  border:2px solid #00000025;
+}
+
+.vinyl-shadow{
+  position:absolute;
+  bottom:-15px;
+  left:15%;
+  height:15px;
+  width:70%;
+  background:#00000015;
+  filter:blur(12px);
+  border-radius:50%;
+}
+
+.music-information{
   width:100%;
-  background:#fff;
+}
+
+.music-top{
   display:flex;
+  justify-content:space-between;
   align-items:center;
-  gap:15px;
-  padding:17px;
-  border-radius:20px;
-  border:1px solid #eee;
-  box-shadow:0 15px 40px #6d204a10;
+  color:#dc447c;
 }
 
-.song-icon{
-  width:57px;
-  height:57px;
-  border:1px solid #e9e9e9;
-  background:#f6f6f6;
-  border-radius:14px;
-  display:grid;
-  place-items:center;
-  font-size:23px;
-  flex-shrink:0;
-}
-
-.song-information{
-  display:flex;
-  flex:1;
-  flex-direction:column;
-  gap:3px;
-}
-
-.song-information small{
-  font-size:10px;
-  color:#999;
+.music-top>span{
+  font-size:11px;
+  letter-spacing:1.8px;
   font-weight:800;
-  letter-spacing:1.2px;
 }
 
-.song-information strong{
-  font-size:18px;
-  letter-spacing:-.035em;
+.music-information>strong{
+  font-family:"Bricolage Grotesque",sans-serif;
+  display:block;
+  font-size:37px;
+  font-weight:800;
+  letter-spacing:-.05em;
+  margin-top:3px;
 }
 
-.song-information span{
-  font-size:14px;
+.music-information>p{
+  font-size:17px;
   color:#777;
 }
 
-.equalizer{
-  display:flex;
-  align-items:center;
-  gap:3px;
-  height:28px;
-  padding-right:6px;
-}
-
-.equalizer span{
-  width:3px;
-  height:24px;
-  background:#111;
+.music-progress{
+  width:100%;
+  height:4px;
+  margin-top:18px;
   border-radius:10px;
-  transform:scaleY(.3);
+  background:#eee;
+  overflow:hidden;
 }
 
-.visible .equalizer span{
-  animation:equalize .85s ease-in-out infinite alternate;
+.music-progress-fill{
+  background:#111;
+  height:100%;
+  width:45%;
+  border-radius:10px;
 }
 
-@keyframes equalize{
-  from{transform:scaleY(.2)}
-  to{transform:scaleY(1)}
+.visible .music-progress-fill{
+  animation:musicProgress 10s linear infinite;
 }
 
-/* -----------------------------
-   SHARING FEATURE
------------------------------ */
+@keyframes musicProgress{
+  0%{width:0}
+  95%{width:100%}
+  100%{width:100%}
+}
+
+/* ----------------------------------
+   SHARING
+---------------------------------- */
 
 .share-section .feature-label i{
-  color:#d47c37;
+  color:#d7782a;
 }
 
-.share-visual{
-  background:
-    linear-gradient(145deg,#fff4e7,#ffe9da);
-}
-
-.share-board{
-  width:100%;
-  max-width:390px;
-  padding:24px;
-  background:#fff;
-  border-radius:23px;
-  border:1px solid #eee6df;
-  box-shadow:0 14px 40px #63370a0c;
-}
-
-.share-url{
+.share-example{
   display:flex;
   align-items:center;
-  gap:12px;
+  flex-direction:column;
+  text-align:center;
+  width:100%;
   min-width:0;
-  border:1px solid #e9e9e9;
-  background:#f8f8f8;
-  border-radius:14px;
-  padding:10px 13px;
 }
 
-.share-url>i{
-  color:#777;
+.share-symbol{
+  font-size:53px;
+  color:#131313;
+  margin-bottom:25px;
 }
 
-.share-url>span{
-  flex:1;
-  min-width:0;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-  font-size:15px;
-  font-weight:700;
+.visible .share-symbol{
+  animation:shareFloat 4s ease-in-out infinite;
 }
 
-.share-url button{
-  display:grid;
-  place-items:center;
-  background:#fff;
-  width:38px;
-  height:38px;
-  border-radius:10px;
-  font-size:17px;
-  border:1px solid #e7e7e7;
-  flex-shrink:0;
+@keyframes shareFloat{
+  0%,100%{
+    transform:translateY(0) rotate(0);
+  }
+
+  50%{
+    transform:translateY(-8px) rotate(-6deg);
+  }
 }
 
-.share-options{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
+.share-address{
+  font-family:"Bricolage Grotesque",sans-serif;
+  font-size:clamp(23px,3vw,40px);
+  font-weight:800;
+  letter-spacing:-.045em;
+  overflow-wrap:anywhere;
+  width:100%;
+}
+
+.share-buttons{
+  display:flex;
+  justify-content:center;
   gap:12px;
   margin-top:24px;
 }
 
-.share-options button,
-.qr-example{
-  background:none;
-  display:flex;
-  flex-direction:column;
+.share-buttons button{
+  min-height:49px;
+  padding:0 20px;
+  display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:9px;
-  font-size:13px;
-  font-weight:600;
-}
+  gap:10px;
+  border-radius:14px;
+  border:1px solid #e6e6e6;
+  background:#fff;
+  font-size:15px;
+  font-weight:700;
 
-.share-options span{
-  width:53px;
-  height:53px;
-  background:#f5f5f5;
-  border-radius:15px;
-  display:grid;
-  place-items:center;
-  font-size:21px;
   transition:
-    background .25s,
-    transform .3s var(--ease);
+    transform .3s var(--ease),
+    box-shadow .25s;
 }
 
-.share-options button:hover span{
-  background:#e9e9e9;
-  transform:translateY(-4px);
+.share-buttons button:hover{
+  transform:translateY(-3px);
+  box-shadow:0 8px 20px #0000000d;
 }
 
-.share-feedback{
-  margin-top:15px;
-  text-align:center;
-  font-size:13px;
+.share-buttons button.share-main{
+  background:#111;
+  color:#fff;
+  border-color:#111;
+}
+
+.share-message{
+  margin-top:17px;
+  font-size:14px;
   color:#777;
+  min-height:21px;
   overflow-wrap:anywhere;
-  min-height:18px;
 }
 
-/* -----------------------------
-   ANALYTICS FEATURE
------------------------------ */
+/* ----------------------------------
+   ANALYTICS
+---------------------------------- */
 
 .analytics-section .feature-label i{
-  color:#8054dc;
+  color:#8150db;
 }
 
-.analytics-visual{
-  background:
-    linear-gradient(145deg,#f6f2ff,#eae6ff);
-}
-
-.private-note{
-  display:flex;
-  align-items:center;
-  gap:9px;
-  margin-top:20px;
-  font-size:14px;
-  font-weight:600;
-  color:#777;
-}
-
-.private-note i{
-  font-size:13px;
-}
-
-.analytics-board{
+.analytics-example{
   width:100%;
-  max-width:415px;
-  background:#fff;
-  border-radius:23px;
-  padding:24px;
-  border:1px solid #ede9f5;
-  box-shadow:0 14px 40px #39245e0c;
+  max-width:435px;
 }
 
-.analytics-top{
+.analytics-heading{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:12px;
+  gap:15px;
 }
 
-.analytics-top strong{
-  font-size:18px;
-  letter-spacing:-.035em;
+.analytics-heading>span{
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:-.025em;
 }
 
-.analytics-top>span{
-  font-size:12px;
+.analytics-heading small{
   color:#888;
-}
-
-.stats{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:9px;
-  margin-top:20px;
-}
-
-.stats>div{
-  background:#fafafa;
-  border:1px solid #eee;
-  padding:13px 11px;
-  min-width:0;
-  border-radius:13px;
-}
-
-.stats small{
-  color:#777;
-  display:block;
   font-size:12px;
 }
 
-.stats strong{
-  display:block;
-  font-size:clamp(18px,2vw,26px);
+.analytics-stats{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+  margin-top:25px;
+}
+
+.analytics-stats>div{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+}
+
+.analytics-stats strong{
+  font-family:"Bricolage Grotesque",sans-serif;
+  font-size:clamp(25px,3vw,37px);
+  line-height:1;
   font-weight:800;
-  margin-top:5px;
-  line-height:1.2;
   letter-spacing:-.045em;
   font-variant-numeric:tabular-nums;
 }
 
+.analytics-stats>div>span{
+  font-size:14px;
+  color:#777;
+}
+
 .chart{
+  margin-top:30px;
+  width:100%;
+  height:150px;
   display:flex;
   align-items:flex-end;
-  gap:7px;
-  height:120px;
-  margin-top:25px;
+  gap:9px;
   border-bottom:1px solid #eee;
+
   background:
     repeating-linear-gradient(
       to top,
       transparent 0,
-      transparent 29px,
-      #f2f2f2 30px
+      transparent 36px,
+      #f4f4f4 37px
     );
 }
 
 .chart-bar{
   flex:1;
-  background:#dcd1f8;
-  border-radius:5px 5px 0 0;
+  background:#e2d5fc;
+  border-radius:6px 6px 0 0;
   transform-origin:bottom;
+  transition:background .25s;
 }
 
-.chart-bar:nth-last-child(1),
-.chart-bar:nth-last-child(3){
-  background:#9365e4;
+.chart-bar:nth-child(4n),
+.chart-bar:last-child{
+  background:#a176eb;
+}
+
+.chart-bar:hover{
+  background:#7e45d4;
 }
 
 .visible .chart-bar{
-  animation:growBar .85s var(--item-delay)
+  animation:
+    growBar .95s
+    var(--bar-delay)
     var(--ease) both;
 }
 
@@ -2539,86 +3057,84 @@ button{
   }
 }
 
-.chart-bottom{
+.chart-labels{
+  display:flex;
+  justify-content:space-between;
+  margin-top:12px;
+  color:#999;
+  font-size:12px;
+}
+
+.privacy-note{
   display:flex;
   align-items:center;
-  justify-content:space-between;
-  gap:12px;
-  margin-top:19px;
-  font-size:12px;
+  gap:9px;
   color:#777;
+  font-size:14px;
+  margin-top:20px;
+  font-weight:500;
 }
 
-.chart-bottom i{
-  margin-right:6px;
+.privacy-note i{
+  font-size:13px;
 }
 
-/* -----------------------------
-   BENEFITS
------------------------------ */
+/* ----------------------------------
+   BENEFITS SECTION
+---------------------------------- */
 
-.benefits{
-  padding:120px 0;
+.benefits-section{
+  border-top:1px solid #eee;
+  padding:125px 0;
 }
 
 .benefits-heading{
   text-align:center;
 }
 
-.benefits-heading .description{
-  margin-top:18px;
-}
-
 .benefits-grid{
-  margin-top:65px;
   display:grid;
-  grid-template-columns:repeat(3,1fr);
-  column-gap:55px;
-  row-gap:55px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  column-gap:65px;
+  row-gap:70px;
+  margin-top:85px;
 }
 
-.benefit{
-  min-width:0;
-}
-
-.benefit-icon{
-  width:49px;
-  height:49px;
-  border-radius:14px;
-  display:grid;
-  place-items:center;
-  font-size:20px;
-  margin-bottom:19px;
+.benefit>i{
+  font-size:29px;
+  margin-bottom:23px;
   transition:transform .35s var(--ease);
 }
 
-.benefit:hover .benefit-icon{
-  transform:rotate(-7deg) scale(1.1);
+.benefit:hover>i{
+  transform:translateY(-5px) rotate(-6deg);
 }
 
 .benefit h3{
-  font-size:23px;
+  font-family:"Bricolage Grotesque",sans-serif;
+  font-size:27px;
   font-weight:800;
   letter-spacing:-.04em;
+  line-height:1.2;
 }
 
 .benefit p{
-  color:#666;
-  line-height:1.7;
   font-size:16px;
-  margin-top:9px;
+  line-height:1.7;
+  color:#686868;
+  margin-top:12px;
 }
 
-/* -----------------------------
-   FINAL CTA
------------------------------ */
+/* ----------------------------------
+   FINAL SECTION
+---------------------------------- */
 
 .final-section{
   position:relative;
   isolation:isolate;
-  text-align:center;
   overflow:hidden;
-  padding:145px 24px 105px;
+  padding:150px 24px 110px;
+  text-align:center;
 }
 
 .final-section::before{
@@ -2629,54 +3145,54 @@ button{
 
   background:
     radial-gradient(
-      ellipse at 20% 115%,
-      #eadfff,
-      transparent 63%
+      ellipse at 20% 120%,
+      #e5d9ff,
+      transparent 65%
     ),
     radial-gradient(
-      ellipse at 85% 115%,
-      #ffe0ec,
+      ellipse at 85% 120%,
+      #ffdae7,
       transparent 65%
     );
 }
 
 .final-content{
-  max-width:850px;
+  max-width:900px;
   margin:auto;
 }
 
 .final-content h2{
   font-family:"Bricolage Grotesque",sans-serif;
-  font-size:clamp(52px,8vw,110px);
+  font-size:clamp(53px,8vw,115px);
   line-height:1;
+  letter-spacing:-.055em;
   font-weight:800;
-  letter-spacing:-.06em;
 }
 
 .final-content>p{
-  color:#636363;
   font-size:20px;
+  color:#666;
+  margin-top:25px;
   letter-spacing:-.02em;
-  margin:24px 0;
 }
 
 .access-note{
-  max-width:520px;
-  margin:26px auto 0;
+  max-width:470px;
+  margin:25px auto 0;
+  color:#777;
   font-size:13px;
-  color:#737373;
-  line-height:1.6;
+  line-height:1.65;
 }
 
 .footer{
+  padding:32px 55px;
   display:flex;
   justify-content:center;
   align-items:center;
   flex-wrap:wrap;
   gap:9px;
-  padding:30px 22px;
-  color:#777;
   text-align:center;
+  color:#777;
   font-size:14px;
 }
 
@@ -2689,70 +3205,114 @@ button{
   text-decoration:underline;
 }
 
-/* -----------------------------
-   TABLET
------------------------------ */
+/* ----------------------------------
+   MOTION CONTROL
+---------------------------------- */
 
-@media(max-width:1000px){
+.motion-control{
+  position:fixed;
+  bottom:max(16px,env(safe-area-inset-bottom));
+  right:16px;
+  width:42px;
+  height:42px;
+  border:1px solid #e9e9e9;
+  border-radius:50%;
+  background:rgba(255,255,255,.88);
+  backdrop-filter:blur(12px);
+  display:grid;
+  place-items:center;
+  color:#777;
+  font-size:13px;
+  z-index:20;
+  transition:background .2s,color .2s;
+}
+
+.motion-control:hover{
+  color:#111;
+  background:#fff;
+}
+
+.home.paused *,
+.home.paused *::before,
+.home.paused *::after{
+  animation-play-state:paused!important;
+}
+
+.home.paused .merge-stage *,
+.home.paused .hero-title span,
+.home.paused .avatar,
+.home.paused .claim-wrapper,
+.home.paused .community-info,
+.home.paused .hero-description,
+.home.paused .chart-bar,
+.home.paused .badge{
+  animation:none!important;
+}
+
+.home.paused .reveal{
+  opacity:1!important;
+  transform:none!important;
+  transition:none!important;
+}
+
+/* ----------------------------------
+   TABLETS
+---------------------------------- */
+
+@media(max-width:1050px){
 
   .container{
-    width:calc(100% - 65px);
+    width:calc(100% - 70px);
   }
 
   .feature-section{
-    gap:40px;
-    padding:75px 0;
-  }
-
-  .feature-visual{
-    min-height:380px;
-    padding:24px;
-    border-radius:26px;
+    gap:42px;
+    padding:95px 0;
   }
 
   .heading{
-    font-size:clamp(39px,5.5vw,55px);
+    font-size:clamp(41px,5.5vw,60px);
   }
 
   .description{
-    font-size:17px;
+    font-size:18px;
   }
 
-  .bio-example{
-    padding:24px 16px;
+  .social-orbit{
+    --radius:112px;
+    width:295px;
+    height:295px;
+  }
+
+  .orbit-line-one{
+    width:224px;
+    height:224px;
+  }
+
+  .orbit-line-two{
+    width:140px;
+    height:140px;
   }
 
   .badge{
-    padding:6px 10px;
-    font-size:13px;
-  }
-
-  .analytics-board{
-    padding:17px;
-  }
-
-  .stats{
-    gap:6px;
-  }
-
-  .stats>div{
-    padding:11px 8px;
+    padding:6px 11px;
+    font-size:14px;
   }
 
   .benefits-grid{
-    column-gap:30px;
+    column-gap:35px;
   }
 }
 
-/* -----------------------------
-   MOBILE
------------------------------ */
+/* ----------------------------------
+   MOBILE RESPONSIVE
+---------------------------------- */
 
 @media(max-width:760px){
 
   .container{
     width:calc(100% - 40px);
-    max-width:550px;
+    max-width:560px;
   }
 
   .ambient{
@@ -2760,61 +3320,67 @@ button{
   }
 
   .orb{
-    filter:blur(70px);
+    filter:blur(75px);
   }
 
   .orb-one{
     width:95%;
-    top:-360px;
+    top:-370px;
   }
 
   .orb-two{
     width:90%;
-    top:-300px;
+    top:-325px;
   }
 
   .orb-three{
     width:80%;
-    top:-290px;
+    top:-320px;
+  }
+
+  .orb-four{
+    width:85%;
+    top:-40px;
   }
 
   .silk{
-    width:155%;
+    width:165%;
   }
 
   .hero{
+    min-height:100vh;
     min-height:100svh;
-    padding:145px 20px 105px;
+    padding:155px 20px 105px;
   }
 
   .hero-content{
-    margin-top:30px;
+    margin-top:25px;
   }
 
   .hero-title{
-    font-size:clamp(75px,20vw,118px);
-    letter-spacing:-.06em;
+    font-size:clamp(76px,20vw,120px);
+    letter-spacing:-.055em;
   }
 
   .hero-description{
-    font-size:19px;
-    margin-top:22px;
-    max-width:390px;
+    font-size:18px;
     line-height:1.55;
+    max-width:380px;
+    margin-top:22px;
   }
 
   .claim-wrapper{
     margin-top:30px;
-    max-width:410px;
+    max-width:420px;
   }
 
   .claim-form{
-    flex-direction:column;
-    padding:0;
     background:none;
+    padding:0;
     border:0;
-    gap:11px;
     box-shadow:none;
+    flex-direction:column;
+    gap:11px;
   }
 
   .claim-form:focus-within{
@@ -2822,16 +3388,17 @@ button{
   }
 
   .input-wrapper{
-    background:#fff;
-    border:1px solid #ddd;
+    border:1px solid #dedede;
     border-radius:17px;
+    height:58px;
+    background:white;
     padding:0 17px;
-    box-shadow:0 4px 16px #00000007;
+    box-shadow:0 4px 17px #00000005;
   }
 
   .input-wrapper:focus-within{
-    border-color:#b77adc;
-    box-shadow:0 0 0 4px #ad65dc12;
+    border-color:#b677df;
+    box-shadow:0 0 0 4px #b15ce112;
   }
 
   .input-wrapper input{
@@ -2845,8 +3412,8 @@ button{
 
   .primary-button{
     min-height:56px;
-    border-radius:17px;
     font-size:16px;
+    border-radius:17px;
   }
 
   .claim-form .primary-button{
@@ -2854,13 +3421,14 @@ button{
   }
 
   .claim-status{
+    margin-top:16px;
     font-size:13px;
     gap:8px;
   }
 
   .community{
     gap:12px;
-    margin-top:28px;
+    margin-top:27px;
   }
 
   .avatar{
@@ -2870,30 +3438,26 @@ button{
     font-size:12px;
   }
 
-  .community-text{
+  .community-count{
     font-size:13px;
   }
 
-  .community-text strong{
-    font-size:14px;
+  .community-count strong{
+    font-size:15px;
   }
 
-  .counting{
+  .community-sub{
     font-size:12px;
   }
 
   .scroll-link{
-    bottom:29px;
+    bottom:28px;
     font-size:13px;
   }
 
-  .how-section{
-    padding:88px 20px 90px;
-  }
-
   .heading{
-    font-size:clamp(37px,9.5vw,53px);
-    letter-spacing:-.047em;
+    font-size:clamp(39px,10vw,57px);
+    letter-spacing:-.045em;
   }
 
   .description{
@@ -2901,41 +3465,60 @@ button{
     line-height:1.7;
   }
 
-  .how-copy .description{
-    margin-top:17px;
-    max-width:430px;
+  .how-section{
+    padding:90px 20px 85px;
+  }
+
+  .how-description{
+    margin-top:18px;
+    line-height:1.7;
+    font-size:17px;
   }
 
   .merge-stage{
-    --spacing:clamp(48px,15vw,78px);
+    --spacing:clamp(47px,15vw,75px);
     margin-top:48px;
-    height:270px;
+    height:425px;
   }
 
-  .merge-icon{
-    width:clamp(42px,12vw,62px);
-    font-size:22px;
-    border-radius:23%;
+  .merge-social{
+    font-size:28px;
   }
 
-  .merged-result{
+  .merge-identity{
+    top:65px;
+  }
+
+  .merge-data{
+    top:140px;
+    font-size:14px;
+  }
+
+  .merge-music{
+    top:215px;
     font-size:16px;
-    padding:16px 22px;
-    top:200px;
+  }
+
+  .merge-result{
+    font-size:16px;
+    padding:17px 22px;
     border-radius:17px;
   }
 
-  .merge-center{
-    width:51px;
-    height:51px;
-    top:110px;
-    font-size:18px;
+  .merge-core{
+    width:53px;
+    height:53px;
+    font-size:20px;
+  }
+
+  .merge-caption{
+    font-size:15px;
   }
 
   .feature-section{
     grid-template-columns:1fr;
-    gap:30px;
-    padding:60px 0;
+    gap:42px;
+    padding:75px 0;
   }
 
   .feature-section.reverse .feature-copy{
@@ -2947,132 +3530,149 @@ button{
   }
 
   .feature-label{
-    font-size:14px;
-    margin-bottom:16px;
+    font-size:15px;
+    margin-bottom:18px;
+  }
+
+  .feature-label i{
+    font-size:16px;
   }
 
   .feature-copy .description{
-    margin-top:17px;
+    margin-top:19px;
     max-width:100%;
   }
 
   .feature-visual{
-    min-height:335px;
-    padding:25px 20px;
-    border-radius:25px;
+    min-height:230px;
   }
 
-  .bio-example{
-    padding:25px 17px;
-    border-radius:20px;
+  .identity-visual{
+    min-height:205px;
+  }
+
+  .identity-badges{
+    gap:8px;
   }
 
   .badge{
-    font-size:13px;
-    padding:6px 11px;
-  }
-
-  .bio-badges{
-    gap:7px;
-  }
-
-  .bio-text{
-    font-size:16px;
-    margin-top:20px;
-  }
-
-  .ai-example{
-    margin-top:20px;
+    padding:6px 12px;
     font-size:13px;
   }
 
-  .social-grid{
-    gap:10px;
-  }
-
-  .social-item{
-    min-height:92px;
-    border-radius:16px;
-  }
-
-  .social-symbol{
-    font-size:24px;
-  }
-
-  .social-item span{
+  .badge i{
     font-size:12px;
   }
 
-  .example-link{
-    padding:16px;
-    font-size:15px;
+  .identity-quote{
+    font-size:clamp(28px,7vw,37px);
+    line-height:1.2;
+    margin-top:24px;
+  }
+
+  .identity-ai{
+    margin-top:20px;
+    font-size:14px;
+  }
+
+  .social-orbit{
+    --radius:116px;
+    width:295px;
+    height:295px;
+  }
+
+  .orbit-line-one{
+    width:232px;
+    height:232px;
+  }
+
+  .orbit-line-two{
+    width:145px;
+    height:145px;
+  }
+
+  .orbit-position{
+    width:53px;
+    height:53px;
+    margin-left:-26.5px;
+    margin-top:-26.5px;
+  }
+
+  .orbit-icon{
+    width:53px;
+    height:53px;
+    font-size:23px;
+  }
+
+  .orbit-center{
+    width:67px;
+    height:67px;
+    border-radius:20px;
+    font-size:24px;
   }
 
   .vinyl-disc{
-    width:173px;
-    height:173px;
+    width:190px;
+    height:190px;
   }
 
-  .vinyl-label{
-    width:65px;
-    height:65px;
+  .vinyl-middle{
+    width:74px;
+    height:74px;
   }
 
-  .song-card{
-    padding:14px;
-    gap:12px;
-    border-radius:17px;
+  .music-example{
+    max-width:300px;
   }
 
-  .song-icon{
-    width:52px;
-    height:52px;
-    font-size:21px;
+  .music-information>strong{
+    font-size:34px;
   }
 
-  .song-information strong{
-    font-size:17px;
+  .music-information>p{
+    font-size:16px;
   }
 
-  .share-board{
-    padding:18px;
-    border-radius:20px;
+  .share-symbol{
+    font-size:45px;
+    margin-bottom:20px;
   }
 
-  .share-options span{
-    width:47px;
-    height:47px;
-    border-radius:13px;
-    font-size:18px;
+  .share-address{
+    font-size:28px;
   }
 
-  .share-options{
-    gap:7px;
+  .share-buttons{
+    margin-top:20px;
   }
 
-  .analytics-board{
-    padding:18px;
-    border-radius:20px;
+  .share-buttons button{
+    font-size:14px;
+    padding:0 17px;
   }
 
-  .stats>div{
-    padding:12px 8px;
+  .analytics-example{
+    width:100%;
   }
 
-  .stats small{
-    font-size:11px;
+  .analytics-stats{
+    gap:10px;
   }
 
-  .stats strong{
-    font-size:21px;
+  .analytics-stats strong{
+    font-size:clamp(25px,7vw,31px);
+  }
+
+  .analytics-stats>div>span{
+    font-size:13px;
   }
 
   .chart{
-    height:105px;
-    gap:6px;
+    height:130px;
+    gap:7px;
   }
 
-  .benefits{
+  .benefits-section{
     padding:90px 0;
   }
 
@@ -3082,26 +3682,24 @@ button{
 
   .benefits-grid{
     grid-template-columns:repeat(2,minmax(0,1fr));
-    column-gap:23px;
-    row-gap:38px;
-    margin-top:45px;
+    margin-top:55px;
+    column-gap:25px;
+    row-gap:48px;
   }
 
-  .benefit-icon{
-    width:44px;
-    height:44px;
-    font-size:18px;
-    border-radius:13px;
-    margin-bottom:14px;
+  .benefit>i{
+    font-size:25px;
+    margin-bottom:16px;
   }
 
   .benefit h3{
-    font-size:19px;
+    font-size:22px;
   }
 
   .benefit p{
     font-size:14px;
     line-height:1.65;
+    margin-top:9px;
   }
 
   .final-section{
@@ -3109,33 +3707,40 @@ button{
   }
 
   .final-content h2{
-    font-size:clamp(50px,12vw,74px);
+    font-size:clamp(50px,13vw,78px);
   }
 
   .final-content>p{
-    font-size:17px;
-    margin:20px 0;
+    font-size:18px;
+    margin-top:20px;
   }
 
   .access-note{
     font-size:12px;
-    margin-top:23px;
+    margin-top:22px;
   }
 
   .footer{
     font-size:13px;
-    padding:25px 15px;
+    padding:28px 50px;
+  }
+
+  .motion-control{
+    width:39px;
+    height:39px;
+    font-size:12px;
+    right:12px;
   }
 }
 
-/* -----------------------------
-   SMALL MOBILE
------------------------------ */
+/* ----------------------------------
+   SMALL PHONES
+---------------------------------- */
 
 @media(max-width:360px){
 
   .container{
-    width:calc(100% - 30px);
+    width:calc(100% - 32px);
   }
 
   .hero{
@@ -3143,73 +3748,75 @@ button{
   }
 
   .hero-title{
-    font-size:68px;
+    font-size:67px;
   }
 
   .hero-description{
     font-size:17px;
   }
 
-  .domain{
-    font-size:15px;
-  }
-
   .heading{
     font-size:35px;
   }
 
-  .feature-visual{
-    padding:20px 13px;
-    min-height:300px;
+  .domain{
+    font-size:15px;
+  }
+
+  .avatar{
+    width:31px;
+    height:31px;
+    font-size:11px;
+  }
+
+  .community{
+    gap:9px;
+  }
+
+  .community-count{
+    font-size:12px;
+  }
+
+  .community-count strong{
+    font-size:14px;
   }
 
   .badge{
     font-size:12px;
     padding:5px 9px;
-  }
-
-  .bio-badges{
     gap:5px;
   }
 
-  .social-grid{
-    gap:7px;
+  .merge-data{
+    font-size:13px;
   }
 
-  .social-item span{
-    font-size:11px;
+  .social-orbit{
+    --radius:102px;
+    width:265px;
+    height:265px;
   }
 
-  .analytics-board{
-    padding:13px;
+  .orbit-line-one{
+    width:204px;
+    height:204px;
   }
 
-  .stats strong{
-    font-size:18px;
+  .orbit-line-two{
+    width:125px;
+    height:125px;
   }
 
-  .stats small{
-    font-size:10px;
-  }
-
-  .equalizer{
-    gap:2px;
-  }
-
-  .equalizer span{
-    width:2px;
-  }
-
-  .community-text{
-    font-size:12px;
+  .analytics-stats strong{
+    font-size:23px;
   }
 
   .benefits-grid{
-    column-gap:16px;
+    column-gap:18px;
   }
 
   .benefit h3{
-    font-size:18px;
+    font-size:19px;
   }
 
   .benefit p{
@@ -3217,9 +3824,9 @@ button{
   }
 }
 
-/* -----------------------------
+/* ----------------------------------
    SHORT SCREENS
------------------------------ */
+---------------------------------- */
 
 @media(max-height:700px){
 
@@ -3233,13 +3840,13 @@ button{
   }
 
   .community{
-    margin-top:22px;
+    margin-top:21px;
   }
 }
 
-/* -----------------------------
-   ACCESSIBILITY
------------------------------ */
+/* ----------------------------------
+   REDUCED MOTION
+---------------------------------- */
 
 @media(prefers-reduced-motion:reduce){
 
@@ -3260,8 +3867,8 @@ button{
     transform:none!important;
   }
 
-  .replay-button,
-  .pulse-ring{
+  .motion-control,
+  .core-ring{
     display:none;
   }
 
@@ -3269,14 +3876,15 @@ button{
     transform:none!important;
   }
 }
-`;
+\`;
 
 /* =========================================
-   MAIN HOME PAGE
+   MAIN LANDING PAGE
 ========================================= */
 
 export default function Home() {
   const [me, setMe] = useState(null);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     try {
@@ -3292,7 +3900,7 @@ export default function Home() {
         setMe(stored);
       }
     } catch {
-      // Browser storage may be unavailable.
+      // Continue without saved profile data.
     }
   }, []);
 
@@ -3300,22 +3908,24 @@ export default function Home() {
     ? `/${encodeURIComponent(me.username)}`
     : "/create";
 
-  const structuredData = {
+  const schema = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     name: CONFIG.name,
     url: CONFIG.url,
     description: DESCRIPTION,
-    applicationCategory: "SocialNetworkingApplication",
     operatingSystem: "Web",
+    applicationCategory: "SocialNetworkingApplication",
+
     offers: {
       "@type": "Offer",
       price: "0",
       priceCurrency: "INR",
     },
+
     author: {
       "@type": "Person",
-      name: CONFIG.creator,
+      name: CONFIG.developer,
       url: CONFIG.portfolio,
     },
   };
@@ -3324,7 +3934,7 @@ export default function Home() {
     <>
       <Head>
         <title>
-          Linkitin — One link. Everything you.
+          Linkitin — One Link. Everything You.
         </title>
 
         <meta
@@ -3349,7 +3959,7 @@ export default function Home() {
 
         <meta
           name="author"
-          content={CONFIG.creator}
+          content={CONFIG.developer}
         />
 
         <link
@@ -3384,7 +3994,7 @@ export default function Home() {
 
         <meta
           property="og:title"
-          content="Linkitin — One link. Everything you."
+          content="Linkitin — One Link. Everything You."
         />
 
         <meta
@@ -3409,7 +4019,7 @@ export default function Home() {
 
         <meta
           name="twitter:title"
-          content="Linkitin — One link. Everything you."
+          content="Linkitin — One Link. Everything You."
         />
 
         <meta
@@ -3452,7 +4062,7 @@ export default function Home() {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData),
+            __html: JSON.stringify(schema),
           }}
         />
 
@@ -3463,16 +4073,14 @@ export default function Home() {
         />
       </Head>
 
-      <main className="home">
+      <main className={`home ${paused ? "paused" : ""}`}>
         <Background />
 
-        {/* HERO */}
+        {/* WELCOME SECTION */}
 
         <section className="hero">
           <div className="hero-content">
-            <h1 className="hero-title">
-              Linkitin
-            </h1>
+            <AnimatedTitle />
 
             <p className="hero-description">
               One link for your socials, your work
@@ -3480,14 +4088,18 @@ export default function Home() {
             </p>
 
             {me?.username ? (
-              <div className="owner-button">
+              <div className="owner-action">
                 <a
-                  className="primary-button"
                   href={pageUrl}
+                  className="primary-button"
                 >
-                  Open my page
+                  <span className="button-content">
+                    Open my page
 
-                  <i className="fas fa-arrow-right" />
+                    <span className="button-arrow">
+                      <i className="fas fa-arrow-right" />
+                    </span>
+                  </span>
                 </a>
               </div>
             ) : (
@@ -3507,22 +4119,22 @@ export default function Home() {
           </a>
         </section>
 
-        {/* EXPLAINER */}
+        {/* LOOPING ANIMATED EXPLANATION */}
 
         <LinkMerge />
 
-        {/* FEATURES */}
+        {/* INDIVIDUAL FEATURES */}
 
         <div className="container">
-          <ProfileFeature />
+          <IdentitySection />
 
-          <SocialFeature />
+          <SocialSection />
 
-          <MusicFeature />
+          <MusicSection />
 
-          <ShareFeature username={me?.username} />
+          <ShareSection username={me?.username} />
 
-          <AnalyticsFeature />
+          <AnalyticsSection />
 
           <Benefits />
         </div>
@@ -3538,18 +4150,22 @@ export default function Home() {
             </h2>
 
             <p>
-              Create your own corner of the internet.
+              Make your own little corner of the internet.
             </p>
 
             {me?.username ? (
-              <div className="owner-button">
+              <div className="owner-action">
                 <a
-                  className="primary-button"
                   href={pageUrl}
+                  className="primary-button"
                 >
-                  Open my page
+                  <span className="button-content">
+                    Open my page
 
-                  <i className="fas fa-arrow-right" />
+                    <span className="button-arrow">
+                      <i className="fas fa-arrow-right" />
+                    </span>
+                  </span>
                 </a>
               </div>
             ) : (
@@ -3571,10 +4187,11 @@ export default function Home() {
             © {new Date().getFullYear()} Linkitin
           </span>
 
-          <span className="separator" />
+          <span className="small-dot" />
 
           <span>
             Built by{" "}
+
             <a
               href={CONFIG.portfolio}
               target="_blank"
@@ -3584,6 +4201,30 @@ export default function Home() {
             </a>
           </span>
         </footer>
+
+        {/* ANIMATION CONTROL */}
+
+        <button
+          type="button"
+          className="motion-control"
+          aria-label={
+            paused
+              ? "Play animations"
+              : "Pause animations"
+          }
+          aria-pressed={paused}
+          onClick={() => {
+            setPaused((previous) => !previous);
+          }}
+        >
+          <i
+            className={
+              paused
+                ? "fas fa-play"
+                : "fas fa-pause"
+            }
+          />
+        </button>
       </main>
     </>
   );
