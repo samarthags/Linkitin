@@ -2,83 +2,126 @@ import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
 /* =========================================
-   LINKITIN — HOMEPAGE
+   LINKITIN
    ========================================= */
 
 const SITE = "https://linkitin.site";
 
-const DESCRIPTION =
-  "Create your free Linkitin page. Share your personality, social profiles, favourite song, skills, business and everything you love through one memorable link.";
-
 const DEMO_COUNT = 10032;
 
-const PEOPLE = [
-  ["S", "#e9ddff", "#7845c7", 12],
-  ["A", "#ffdfd0", "#b75631", 47],
-  ["R", "#dceaff", "#3768ba", 11],
-  ["K", "#ffdeeb", "#ba407c", 44],
-  ["M", "#fff0c6", "#987014", 60],
+const DESCRIPTION =
+  "Create your free personal Linkitin page. Share your social accounts, favourite song, business, skills and everything you love through one memorable link.";
+
+const AVATARS = [
+  ["S", "#e9deff", "#8050bc"],
+  ["A", "#ffe3d5", "#b65d36"],
+  ["R", "#dceaff", "#4671ba"],
+  ["K", "#ffdfeb", "#b84776"],
+  ["M", "#fff0c9", "#a77b22"],
 ];
 
 const SOCIALS = [
-  ["instagram", "Instagram", "#d54879"],
-  ["snapchat", "Snapchat", "#b18b00"],
-  ["whatsapp", "WhatsApp", "#159d53"],
-  ["telegram", "Telegram", "#278bc4"],
-  ["youtube", "YouTube", "#e53535"],
-  ["spotify", "Spotify", "#159b4b"],
+  ["instagram", "Instagram", "#d74979"],
+  ["snapchat", "Snapchat", "#bc9400"],
+  ["whatsapp", "WhatsApp", "#24a461"],
+  ["telegram", "Telegram", "#278fc8"],
+  ["youtube", "YouTube", "#df3434"],
+  ["spotify", "Spotify", "#199d50"],
   ["discord", "Discord", "#5865f2"],
-  ["github", "GitHub", "#151515"],
+  ["github", "GitHub", "#191919"],
   ["linkedin-in", "LinkedIn", "#1769aa"],
-  ["x-twitter", "X", "#111111"],
-  ["facebook", "Facebook", "#2871dc"],
-  ["pinterest", "Pinterest", "#c72738"],
+  ["x-twitter", "X", "#171717"],
+  ["facebook", "Facebook", "#3577d2"],
+  ["pinterest", "Pinterest", "#c62939"],
+  ["tiktok", "TikTok", "#191919"],
+  ["threads", "Threads", "#171717"],
+  ["reddit-alien", "Reddit", "#dc5628"],
 ];
 
 const BADGES = [
-  ["Dev", "code", "#7950bd", "#f2eaff"],
-  ["Editor", "film", "#ba4776", "#ffedf5"],
-  ["Traveller", "plane", "#376ec1", "#eaf2ff"],
-  ["Creator", "video", "#b65c29", "#fff0e7"],
-  ["Artist", "palette", "#a34b93", "#fbebfa"],
-  ["Gamer", "gamepad", "#5751bf", "#eeedff"],
-  ["Student", "graduation-cap", "#42658d", "#edf4fb"],
-  ["Photographer", "camera", "#765239", "#f9f0e6"],
+  ["Developer", "code", "#7750af", "#f2ebfb"],
+  ["Editor", "film", "#b94977", "#fcecf3"],
+  ["Traveller", "plane", "#4273b4", "#edf4ff"],
+  ["Creator", "video", "#bb6437", "#fff1e8"],
+  ["Gamer", "gamepad", "#6357bb", "#efedff"],
+  ["Artist", "palette", "#ae5497", "#fbeef8"],
+  ["Student", "graduation-cap", "#4b7099", "#edf4fa"],
+  ["Photographer", "camera", "#8b6540", "#f8efe6"],
+  ["Entrepreneur", "briefcase", "#83652d", "#fcf3df"],
 ];
 
-const PROMOTIONS = [
-  ["bag-shopping", "Shop my collection", "Shop now", "#fff0e4"],
-  ["film", "Need a video edit?", "Book an edit", "#eee8ff"],
-  ["video", "Watch my latest video", "YouTube", "#ffe8e8"],
-  ["microphone-lines", "Live shows & concerts", "Bookings", "#e8f1ff"],
-  ["handshake", "Brand collaborations", "Contact me", "#ffedf4"],
-];
-
-const FLOW_ITEMS = [
-  ["fab fa-instagram", "Instagram", "#d54879"],
-  ["fas fa-camera", "My photos", "#7152b2"],
-  ["fab fa-spotify", "Favourite song", "#168b46"],
-  ["fas fa-cake-candles", "Birthday", "#c65382"],
-  ["fab fa-youtube", "Watch my video", "#d82c36"],
-  ["fas fa-bag-shopping", "Shop now", "#975b32"],
-  ["fab fa-snapchat", "Snapchat", "#a27e00"],
-  ["fas fa-gamepad", "Favourite game", "#6750bb"],
-  ["fas fa-code", "My skills", "#3869ac"],
-  ["fab fa-whatsapp", "Connect", "#15944e"],
+const FLOW_GROUPS = [
+  [
+    ["fab fa-instagram", "Instagram", "#d74979"],
+    ["fab fa-snapchat", "Snapchat", "#b28d00"],
+    ["fab fa-whatsapp", "WhatsApp", "#269c5d"],
+    ["fab fa-telegram", "Telegram", "#268dc9"],
+    ["fab fa-youtube", "YouTube", "#db3434"],
+    ["fab fa-spotify", "Favourite song", "#199d50"],
+  ],
+  [
+    ["fas fa-user", "Samarth GS", "#8754ba"],
+    ["fas fa-location-dot", "Sagara, India", "#c35c71"],
+    ["fas fa-cake-candles", "My birthday", "#b24c80"],
+    ["fas fa-camera", "My photos", "#5578b7"],
+    ["fas fa-gamepad", "Favourite game", "#6752b4"],
+    ["fas fa-code", "My skills", "#4672b8"],
+  ],
+  [
+    ["fas fa-bag-shopping", "Shop now", "#aa653c"],
+    ["fas fa-film", "Paid video edits", "#8651b9"],
+    ["fab fa-youtube", "Watch my video", "#d73c3c"],
+    ["fas fa-microphone", "Book a concert", "#5578bd"],
+    ["fas fa-handshake", "Work with me", "#ab537b"],
+    ["fas fa-heart", "Like & subscribe", "#d34d70"],
+  ],
 ];
 
 const BIOS = [
+  [
+    "Samarth, Sagara, full-stack developer",
+    "Hi, I’m Samarth from Sagara. I’m a full-stack developer who enjoys turning ideas into websites, experimenting with technology and building useful things for people.",
+  ],
+  [
+    "Aisha, travel, photography",
+    "Hey, I’m Aisha. I love exploring new places, meeting interesting people and capturing everyday moments through my camera.",
+  ],
+  [
+    "Rohan, editor, content creator",
+    "I’m Rohan, a video editor and content creator. I turn raw footage into stories that people enjoy watching and sharing.",
+  ],
+];
+
+const PROMOTIONS = [
   {
-    short: "Samarth, Sagara, full-stack developer",
-    long: "Hi, I’m Samarth from Sagara. I’m a full-stack developer who loves turning ideas into websites and building things that make everyday life a little easier.",
+    icon: "bag-shopping",
+    title: "Shop my collection",
+    action: "Shop now",
+    color: "#a5683c",
   },
   {
-    short: "Aisha, travel, photography",
-    long: "Hey, I’m Aisha. I love exploring new places, meeting interesting people and capturing the little moments that make every trip special.",
+    icon: "film",
+    title: "Professional video edits",
+    action: "Book an edit",
+    color: "#8555bd",
   },
   {
-    short: "Rohan, video editor, content creator",
-    long: "I’m Rohan, a video editor and content creator. I turn everyday footage into stories people want to watch, share and remember.",
+    icon: "video",
+    title: "Watch my latest video",
+    action: "Watch now",
+    color: "#d14e50",
+  },
+  {
+    icon: "microphone-lines",
+    title: "Live shows & concerts",
+    action: "Bookings",
+    color: "#4678bd",
+  },
+  {
+    icon: "handshake",
+    title: "Brand collaborations",
+    action: "Contact me",
+    color: "#b04f7c",
   },
 ];
 
@@ -87,6 +130,15 @@ const STATS = [
   ["Link clicks", "1,265", 70],
   ["Song plays", "486", 47],
   ["Shares", "219", 29],
+];
+
+const SEARCH_NAMES = [
+  "Google",
+  "ChatGPT",
+  "Gemini",
+  "Perplexity",
+  "Bing",
+  "Copilot",
 ];
 
 function Icon({ name, brand = false }) {
@@ -99,26 +151,28 @@ function Icon({ name, brand = false }) {
 }
 
 /* =========================================
-   SCROLL REVEAL
+   ANIMATED SCROLL REVEAL
    ========================================= */
 
 function Reveal({ children, className = "" }) {
   const ref = useRef(null);
 
   useEffect(() => {
-    const el = ref.current;
+    const element = ref.current;
 
-    if (!el || !("IntersectionObserver" in window)) return;
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      !element ||
+      !("IntersectionObserver" in window) ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       return;
     }
 
-    el.classList.add("reveal-ready");
+    element.classList.add("reveal-ready");
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        el.classList.toggle("visible", entry.isIntersecting);
+        element.classList.toggle("visible", entry.isIntersecting);
       },
       {
         threshold: 0.08,
@@ -126,7 +180,7 @@ function Reveal({ children, className = "" }) {
       }
     );
 
-    observer.observe(el);
+    observer.observe(element);
 
     return () => observer.disconnect();
   }, []);
@@ -139,36 +193,56 @@ function Reveal({ children, className = "" }) {
 }
 
 /* =========================================
-   PROFILE PICTURES
+   ROTATING DEMO VALUES
    ========================================= */
 
-function Avatar({ person, index = 0 }) {
-  const [failed, setFailed] = useState(false);
-  const [initial, background, color, id] = person;
+function useRotation(length, delay, paused) {
+  const [index, setIndex] = useState(0);
 
+  useEffect(() => {
+    if (
+      paused ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setIndex((old) => (old + 1) % length);
+    }, delay);
+
+    return () => window.clearInterval(timer);
+  }, [length, delay, paused]);
+
+  return [index, setIndex];
+}
+
+/* =========================================
+   LETTER PROFILE AVATARS
+   ========================================= */
+
+function AvatarStack() {
   return (
-    <span
-      className="avatar"
-      style={{
-        background,
-        color,
-        "--delay": `${index * 130}ms`,
-      }}
-    >
-      {initial}
-
-      {!failed && (
-        <img
-          src={`https://i.pravatar.cc/100?img=${id}`}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      )}
-    </span>
+    <div className="avatar-stack" aria-hidden="true">
+      {AVATARS.map(([letter, background, color], index) => (
+        <span
+          key={letter}
+          style={{
+            background,
+            color,
+            "--delay": `${index * 0.13}s`,
+          }}
+        >
+          {letter}
+        </span>
+      ))}
+    </div>
   );
 }
+
+/* =========================================
+   ANIMATED PROFILE COUNT
+   ========================================= */
 
 function ProfileCount({ paused }) {
   const [count, setCount] = useState(DEMO_COUNT);
@@ -183,58 +257,50 @@ function ProfileCount({ paused }) {
     }
 
     let frame;
+
     const start = performance.now();
 
-    function tick(now) {
-      const progress = Math.min((now - start) / 1800, 1);
+    function animate(now) {
+      const progress = Math.min((now - start) / 1900, 1);
+
       const eased = 1 - Math.pow(1 - progress, 4);
 
       setCount(Math.round(DEMO_COUNT * eased));
 
       if (progress < 1) {
-        frame = requestAnimationFrame(tick);
+        frame = requestAnimationFrame(animate);
       }
     }
 
-    frame = requestAnimationFrame(tick);
+    frame = requestAnimationFrame(animate);
 
     return () => cancelAnimationFrame(frame);
   }, [paused]);
 
   return (
     <div className="profile-count">
-      <div className="avatar-stack" aria-hidden="true">
-        {PEOPLE.map((person, index) => (
-          <Avatar
-            key={person[0]}
-            person={person}
-            index={index}
-          />
-        ))}
+      <AvatarStack />
+
+      <div className="count-copy">
+        <strong>{count.toLocaleString("en-US")}</strong>
+
+        <span>profiles created</span>
       </div>
 
-      <span className="count-label">Profiles created</span>
-
-      <strong className="count-number">
-        {count.toLocaleString("en-US")}
-      </strong>
-
-      <span className="count-caption">
-        And counting
-        <span className="demo-label">Demo</span>
-      </span>
+      <small>And counting · Demo</small>
     </div>
   );
 }
 
 /* =========================================
-   USERNAME CLAIM
+   COMPACT USERNAME CLAIM
    ========================================= */
 
 function Claim({ name, setName, me }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [pressed, setPressed] = useState(false);
+
+  const inputRef = useRef(null);
 
   async function submit(e) {
     e.preventDefault();
@@ -242,9 +308,6 @@ function Claim({ name, setName, me }) {
     if (busy) return;
 
     setError("");
-    setPressed(true);
-
-    window.setTimeout(() => setPressed(false), 500);
 
     if (!name) {
       window.location.assign("/create");
@@ -252,14 +315,20 @@ function Claim({ name, setName, me }) {
     }
 
     if (name.length < 3) {
-      setError("Choose a username with at least 3 characters.");
+      setError("Use at least 3 characters.");
+
+      inputRef.current?.focus();
+
       return;
     }
 
     setBusy(true);
 
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
+
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+    }, 10000);
 
     try {
       const response = await fetch(
@@ -271,17 +340,18 @@ function Claim({ name, setName, me }) {
       );
 
       if (!response.ok) {
-        throw new Error("Username check failed");
+        throw new Error("Unable to check username");
       }
 
-      const result = await response.json();
+      const data = await response.json();
 
-      if (typeof result.available !== "boolean") {
+      if (typeof data.available !== "boolean") {
         throw new Error("Invalid response");
       }
 
-      if (!result.available) {
-        setError("That username is taken. Try another one.");
+      if (!data.available) {
+        setError("That username is taken. Try another.");
+
         return;
       }
 
@@ -300,17 +370,13 @@ function Claim({ name, setName, me }) {
     return (
       <div className="claim-wrap">
         <a
-          className="claim-button"
           href={`/${encodeURIComponent(me)}`}
+          className="my-page"
         >
-          <span>Open my page</span>
+          <span>linkitin.site/{me}</span>
+
           <Icon name="arrow-right" />
         </a>
-
-        <p className="claim-note">
-          <Icon name="check" />
-          linkitin.site/{me}
-        </p>
       </div>
     );
   }
@@ -322,15 +388,16 @@ function Claim({ name, setName, me }) {
           <span>linkitin.site/</span>
 
           <input
-            aria-label="Choose your username"
+            ref={inputRef}
             value={name}
             placeholder="yourname"
-            maxLength={24}
-            autoCapitalize="none"
+            aria-label="Choose your username"
             autoComplete="off"
+            autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            disabled={busy}
+            maxLength={24}
+            readOnly={busy}
             onChange={(e) => {
               setError("");
 
@@ -344,11 +411,15 @@ function Claim({ name, setName, me }) {
         </label>
 
         <button
+          className="claim-button"
           type="submit"
           disabled={busy}
-          className={`claim-button ${pressed ? "pressed" : ""}`}
+          aria-label={busy ? "Checking username" : "Claim my link"}
+          title="Claim my link"
         >
-          <span>{busy ? "Checking…" : "Claim my link"}</span>
+          <span className="desktop-claim">
+            {busy ? "Checking" : "Claim my link"}
+          </span>
 
           <i
             aria-hidden="true"
@@ -362,17 +433,20 @@ function Claim({ name, setName, me }) {
       </form>
 
       <p
-        className={`claim-note ${error ? "error" : ""}`}
         role="status"
+        className={`claim-note ${error ? "error" : ""}`}
       >
         {error ? (
           error
         ) : (
           <>
             <Icon name="check" />
-            Completely free
-            <span>·</span>
-            No login required
+
+            <span>Completely free</span>
+
+            <span className="middle-dot">·</span>
+
+            <span>No login required</span>
           </>
         )}
       </p>
@@ -381,7 +455,7 @@ function Claim({ name, setName, me }) {
 }
 
 /* =========================================
-   FEATURE SECTION
+   FEATURE LAYOUT
    ========================================= */
 
 function Feature({
@@ -390,9 +464,9 @@ function Feature({
   brand = false,
   label,
   title,
-  description,
-  color = "#8551c4",
+  text,
   reverse = false,
+  color = "#8554b8",
   children,
 }) {
   return (
@@ -404,62 +478,72 @@ function Feature({
       <Reveal className="feature-copy">
         <div className="eyebrow">
           <Icon name={icon} brand={brand} />
+
           {label}
         </div>
 
         <h2>{title}</h2>
 
-        <p>{description}</p>
+        <p>{text}</p>
       </Reveal>
 
-      <Reveal className="feature-art">{children}</Reveal>
+      <Reveal className="feature-visual">
+        {children}
+      </Reveal>
     </section>
   );
 }
 
 /* =========================================
-   WHAT IS LINKITIN
+   EVERYTHING INTO ONE LINK
    ========================================= */
 
-function LinkAnimation() {
+function EverythingAnimation({ paused }) {
+  const [group] = useRotation(FLOW_GROUPS.length, 8500, paused);
+
+  const items = FLOW_GROUPS[group];
+
+  const paragraphs = [
+    "Follow me on Instagram, watch my videos and discover the song I have on repeat.",
+    "Hi, I’m Samarth from Sagara. I build websites and love experimenting with new technology.",
+    "Shop my collection, book a concert, contact me for paid edits or collaborate with me.",
+  ];
+
   return (
     <div
-      className="flow"
+      className="everything"
       role="img"
-      aria-label="Photos, social accounts, birthday, music and promotional links come together in one Linkitin link."
+      aria-label="Your social accounts, personal details, bio, music and promotions combine into one Linkitin address."
     >
-      <div className="flow-orbit orbit-one" />
-      <div className="flow-orbit orbit-two" />
+      <div className="flow-stage" key={group}>
+        <div className="flow-ring flow-ring-one" />
 
-      {FLOW_ITEMS.map(([icon, label, color], i) => {
-        const angle = (i / FLOW_ITEMS.length) * Math.PI * 2;
+        <div className="flow-ring flow-ring-two" />
 
-        return (
+        {items.map(([icon, label, color], index) => (
           <div
+            className={`flow-node flow-node-${index}`}
             key={label}
-            className="flow-item"
             style={{
-              "--x": `${Math.cos(angle) * 34}%`,
-              "--y": `${Math.sin(angle) * 36}%`,
-              "--delay": `${i * 0.16}s`,
+              "--delay": `${index * 0.13}s`,
             }}
           >
-            <div className="flow-chip">
+            <div className="flow-node-inner">
               <i className={icon} style={{ color }} />
+
               <span>{label}</span>
             </div>
           </div>
-        );
-      })}
+        ))}
 
-      <div className="flow-center">
-        <div className="flow-person">
-          <Avatar person={PEOPLE[0]} />
+        <div className="flow-bio">
+          {paragraphs[group]}
         </div>
 
         <div className="flow-result">
           <Icon name="link" />
-          linkitin.site/samarth
+
+          <span>linkitin.site/samarth</span>
         </div>
       </div>
     </div>
@@ -467,21 +551,22 @@ function LinkAnimation() {
 }
 
 /* =========================================
-   AI BIO DEMO
+   AI BIO EXAMPLE
    ========================================= */
 
 function BioDemo({ paused }) {
   const [index, setIndex] = useState(0);
-  const [length, setLength] = useState(BIOS[0].long.length);
 
-  const bio = BIOS[index];
+  const [length, setLength] = useState(BIOS[0][1].length);
+
+  const [prompt, result] = BIOS[index];
 
   useEffect(() => {
     if (
       paused ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
-      setLength(bio.long.length);
+      setLength(result.length);
       return;
     }
 
@@ -492,52 +577,65 @@ function BioDemo({ paused }) {
 
     function type() {
       current += 1;
+
       setLength(current);
 
-      if (current < bio.long.length) {
-        timer = window.setTimeout(type, 26);
+      if (current < result.length) {
+        timer = window.setTimeout(type, 25);
       } else {
         timer = window.setTimeout(() => {
           setIndex((old) => (old + 1) % BIOS.length);
-        }, 3300);
+        }, 3500);
       }
     }
 
     timer = window.setTimeout(type, 600);
 
     return () => window.clearTimeout(timer);
-  }, [bio, paused]);
+  }, [result, paused]);
 
   return (
     <div className="bio-demo">
+      <small className="example-label">
+        A little about you
+      </small>
+
       <div className="bio-prompt">
         <Icon name="pen" />
-        <span>{bio.short}</span>
+
+        <span>{prompt}</span>
       </div>
 
-      <div className="bio-arrow">
+      <div className="bio-transition">
+        <span />
+
         <Icon name="arrow-down" />
+
+        <span />
       </div>
 
-      <div className="bio-output">
+      <div className="bio-generated">
         <div className="bio-heading">
           <Icon name="wand-magic-sparkles" />
+
           AI bio example
         </div>
 
         <p aria-hidden="true">
-          {bio.long.slice(0, length)}
-          <span className="cursor" />
+          {result.slice(0, length)}
+
+          <span className="typing-cursor" />
         </p>
 
-        <span className="sr-only">{bio.long}</span>
+        <span className="sr-only">{result}</span>
       </div>
 
-      <div className="demo-dots">
-        {BIOS.map((item, i) => (
+      <div className="example-dots">
+        {BIOS.map(([text], i) => (
           <button
-            key={item.short}
-            aria-label={`Show bio example ${i + 1}`}
+            key={text}
+            type="button"
+            aria-label={`Show example ${i + 1}`}
             aria-pressed={i === index}
             onClick={() => setIndex(i)}
           />
@@ -548,137 +646,110 @@ function BioDemo({ paused }) {
 }
 
 /* =========================================
-   ABOUT ME
-   ========================================= */
-
-function AboutExample() {
-  return (
-    <div className="about-example">
-      <Avatar person={PEOPLE[0]} />
-
-      <h3>Samarth</h3>
-
-      <span className="location">
-        <Icon name="location-dot" />
-        Sagara, Karnataka
-      </span>
-
-      <p>
-        Hi, I’m Samarth. I build websites, experiment with new
-        technology and occasionally stay up way too late fixing
-        one tiny bug.
-      </p>
-
-      <div className="about-details">
-        <span>
-          <Icon name="cake-candles" />
-          14 August
-        </span>
-
-        <span>
-          <Icon name="gamepad" />
-          Gaming
-        </span>
-
-        <span>
-          <Icon name="camera" />
-          Photography
-        </span>
-      </div>
-
-      <small>Example profile</small>
-    </div>
-  );
-}
-
-/* =========================================
-   INTERACTIVE BADGES
+   BADGE SHOWCASE
    ========================================= */
 
 function BadgeDemo({ paused }) {
-  const [selected, setSelected] = useState(0);
   const [manual, setManual] = useState(false);
 
-  useEffect(() => {
-    if (
-      manual ||
-      paused ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
+  const [index, setIndex] = useRotation(
+    BADGES.length,
+    2500,
+    paused || manual
+  );
 
-    const timer = window.setInterval(() => {
-      setSelected((old) => (old + 1) % BADGES.length);
-    }, 2500);
-
-    return () => window.clearInterval(timer);
-  }, [manual, paused]);
-
-  const [name, icon, color, background] = BADGES[selected];
+  const [name, icon, color, background] = BADGES[index];
 
   return (
     <div className="badge-demo">
-      <div className="badge-preview">
-        <Avatar person={PEOPLE[0]} />
+      <div className="badge-display">
+        <div className="badge-decoration left-decoration" />
 
-        <h3>Samarth</h3>
-
-        <span
+        <div
+          className="main-badge"
           key={name}
-          className="profile-badge"
-          style={{ color, background }}
+          style={{
+            color,
+            background,
+            "--badge-color": color,
+          }}
         >
           <Icon name={icon} />
-          {name}
-        </span>
+
+          <span>{name}</span>
+        </div>
+
+        <div className="badge-decoration right-decoration" />
       </div>
 
       <div className="badge-options">
-        {BADGES.map(([text, symbol, tint], index) => (
+        {BADGES.map(([label, symbol, tint], i) => (
           <button
-            key={text}
-            aria-pressed={selected === index}
+            key={label}
+            type="button"
+            aria-pressed={index === i}
             onClick={() => {
               setManual(true);
-              setSelected(index);
+              setIndex(i);
             }}
           >
             <i
-              aria-hidden="true"
               className={`fas fa-${symbol}`}
               style={{ color: tint }}
             />
-            {text}
+
+            {label}
           </button>
         ))}
       </div>
 
-      <small>Choose a badge to see how it looks.</small>
+      <small>Tap a badge to try it.</small>
     </div>
   );
 }
 
 /* =========================================
-   SOCIAL ICONS
+   FLOATING SOCIAL ICONS
    ========================================= */
 
-function SocialDemo() {
-  return (
-    <div className="social-grid">
-      {SOCIALS.map(([icon, name, color], index) => (
-        <div
-          className="social-item"
-          key={name}
-          style={{
-            "--delay": `${index * 0.15}s`,
-          }}
-        >
-          <span style={{ color }}>
-            <Icon name={icon} brand />
-          </span>
+function SocialAnimation() {
+  const first = SOCIALS.slice(0, 8);
 
-          <small>{name}</small>
+  const second = SOCIALS.slice(8);
+
+  return (
+    <div className="social-animation">
+      {[first, second].map((row, rowIndex) => (
+        <div
+          className={`social-track ${
+            rowIndex === 1 ? "backward" : ""
+          }`}
+          key={rowIndex}
+        >
+          {[0, 1].map((copy) => (
+            <div
+              className="social-group"
+              key={copy}
+              aria-hidden={copy === 1}
+            >
+              {row.map(([icon, name, color], i) => (
+                <div
+                  className="social-item"
+                  key={name}
+                  style={{
+                    "--delay": `${i * 0.25}s`,
+                  }}
+                >
+                  <i
+                    className={`fab fa-${icon}`}
+                    style={{ color }}
+                  />
+
+                  <span>{name}</span>
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
       ))}
     </div>
@@ -689,22 +760,31 @@ function SocialDemo() {
    CREATOR PROMOTIONS
    ========================================= */
 
-function PromotionDemo() {
-  return (
-    <div className="promotion-list">
-      {PROMOTIONS.map(([icon, title, action, background], index) => (
-        <div
-          key={title}
-          className="promotion-row"
-          style={{ "--delay": `${index * 0.14}s` }}
-        >
-          <span className="promotion-icon" style={{ background }}>
-            <Icon name={icon} />
-          </span>
+function PromotionDemo({ paused }) {
+  const [index] = useRotation(
+    PROMOTIONS.length,
+    2600,
+    paused
+  );
 
-          <div>
-            <strong>{title}</strong>
-            <small>{action}</small>
+  return (
+    <div className="promotion-demo">
+      {PROMOTIONS.map((item, i) => (
+        <div
+          className={`promotion-row ${
+            index === i ? "active" : ""
+          }`}
+          key={item.title}
+          style={{ "--promo-color": item.color }}
+        >
+          <div className="promotion-symbol">
+            <Icon name={item.icon} />
+          </div>
+
+          <div className="promotion-copy">
+            <strong>{item.title}</strong>
+
+            <span>{item.action}</span>
           </div>
 
           <Icon name="arrow-up-right-from-square" />
@@ -715,25 +795,22 @@ function PromotionDemo() {
 }
 
 /* =========================================
-   SPOTIFY
+   FAVOURITE SONG
    ========================================= */
 
-function SpotifyDemo() {
+function SongDemo() {
   return (
-    <div className="spotify-demo">
-      <div className="spotify-brand">
-        <Icon name="spotify" brand />
-        Spotify
-      </div>
-
-      <div className="song-row">
-        <div className="song-cover">
+    <div className="song-demo">
+      <div className="song-content">
+        <div className="song-icon">
           <Icon name="spotify" brand />
         </div>
 
         <div className="song-info">
-          <small>MY FAVOURITE SONG</small>
+          <small>FAVOURITE SONG</small>
+
           <strong>Stay</strong>
+
           <span>King</span>
         </div>
 
@@ -747,50 +824,59 @@ function SpotifyDemo() {
         </a>
       </div>
 
-      <p>A little more about you, through music.</p>
+      <div className="song-caption">
+        Discover it on Spotify
+      </div>
     </div>
   );
 }
 
 /* =========================================
-   EASY TO REMEMBER
+   MEMORABLE ADDRESS
    ========================================= */
 
 function AddressDemo({ username, paused }) {
-  const examples = ["samarth", "aisha", "rohan", "yourname"];
+  const examples = [
+    "samarth",
+    "aisha",
+    "rohan",
+    "yourname",
+  ];
 
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    if (
-      username ||
-      paused ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      setIndex((old) => (old + 1) % 4);
-    }, 2600);
-
-    return () => window.clearInterval(timer);
-  }, [username, paused]);
+  const [index] = useRotation(
+    examples.length,
+    2500,
+    paused || Boolean(username)
+  );
 
   const current = username || examples[index];
 
   return (
     <div className="address-demo">
-      <div className="address-icon">
-        <Icon name="link" />
-      </div>
-
       <div className="address-text">
-        linkitin.site/
+        <span>linkitin.site/</span>
+
         <strong key={current}>{current}</strong>
       </div>
 
-      <p>Easy to say. Easy to remember.</p>
+      <div className="address-underline" />
+
+      <div className="address-examples">
+        <span>
+          <Icon name="instagram" brand />
+          Bio
+        </span>
+
+        <span>
+          <Icon name="id-card" />
+          Business card
+        </span>
+
+        <span>
+          <Icon name="file-lines" />
+          Résumé
+        </span>
+      </div>
     </div>
   );
 }
@@ -806,17 +892,17 @@ function ShareDemo({ me }) {
     ? `${SITE}/${encodeURIComponent(me)}`
     : SITE;
 
-  async function copy(instagram = false) {
+  async function copy(platform = "") {
     try {
       await navigator.clipboard.writeText(url);
 
       setMessage(
-        instagram
-          ? "Copied! Paste it into your Instagram profile links."
-          : "Link copied!"
+        platform
+          ? `Copied! Paste it into your ${platform}.`
+          : "Link copied successfully."
       );
     } catch {
-      setMessage(`Copy this link manually — ${url}`);
+      setMessage(`Copy this link — ${url}`);
     }
   }
 
@@ -829,7 +915,9 @@ function ShareDemo({ me }) {
     try {
       await navigator.share({
         title: "Linkitin",
-        text: me ? "Check out my Linkitin page" : "Discover Linkitin",
+        text: me
+          ? "Check out my Linkitin page"
+          : "Discover Linkitin",
         url,
       });
 
@@ -843,11 +931,13 @@ function ShareDemo({ me }) {
 
   return (
     <div className="share-demo">
-      <div className="share-address">
+      <div className="share-link">
         <Icon name="link" />
+
         <span>{url.replace("https://", "")}</span>
 
         <button
+          type="button"
           onClick={() => copy()}
           aria-label="Copy link"
         >
@@ -855,10 +945,17 @@ function ShareDemo({ me }) {
         </button>
       </div>
 
-      <div className="share-actions">
-        <button onClick={() => copy(true)}>
-          <i className="fab fa-instagram" style={{ color: "#d54879" }} />
-          Instagram bio
+      <div className="share-icons">
+        <button
+          type="button"
+          onClick={() => copy("Instagram bio")}
+        >
+          <i
+            className="fab fa-instagram"
+            style={{ color: "#d74979" }}
+          />
+
+          <span>Instagram</span>
         </button>
 
         <a
@@ -866,8 +963,12 @@ function ShareDemo({ me }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          <i className="fab fa-whatsapp" style={{ color: "#159d53" }} />
-          WhatsApp
+          <i
+            className="fab fa-whatsapp"
+            style={{ color: "#24a461" }}
+          />
+
+          <span>WhatsApp</span>
         </a>
 
         <a
@@ -875,20 +976,37 @@ function ShareDemo({ me }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          <i className="fab fa-telegram" style={{ color: "#278bc4" }} />
-          Telegram
+          <i
+            className="fab fa-telegram"
+            style={{ color: "#278fc8" }}
+          />
+
+          <span>Telegram</span>
         </a>
 
-        <button onClick={share}>
+        <button
+          type="button"
+          onClick={() => copy("Snapchat profile")}
+        >
+          <i
+            className="fab fa-snapchat"
+            style={{ color: "#b38b00" }}
+          />
+
+          <span>Snapchat</span>
+        </button>
+
+        <button type="button" onClick={share}>
           <Icon name="share-nodes" />
-          More apps
+
+          <span>More</span>
         </button>
       </div>
 
       <p className="share-status" role="status">
         {message ||
           (me
-            ? "Share your Linkitin profile."
+            ? "Share your personal page."
             : "Try sharing the Linkitin homepage.")}
       </p>
     </div>
@@ -902,28 +1020,63 @@ function ShareDemo({ me }) {
 function AnalyticsDemo() {
   return (
     <div className="analytics">
-      <div className="analytics-head">
-        <strong>Your activity</strong>
-        <small>Demo · 7 days</small>
+      <div className="analytics-heading">
+        <div>
+          <small>PROFILE VIEWS</small>
+
+          <strong>2,840</strong>
+        </div>
+
+        <span>Demo · 7 days</span>
       </div>
 
-      {STATS.map(([label, number, width], index) => (
-        <div key={label} className="analytics-item">
-          <div>
-            <span>{label}</span>
-            <strong>{number}</strong>
-          </div>
+      <svg
+        className="analytics-chart"
+        viewBox="0 0 360 125"
+        role="img"
+        aria-label="Example profile views increasing over seven days"
+      >
+        <path
+          d="M0 25 H360 M0 65 H360 M0 105 H360"
+          fill="none"
+          stroke="#ededed"
+          strokeDasharray="4 5"
+        />
 
-          <div className="bar">
-            <span
-              style={{
-                width: `${width}%`,
-                "--delay": `${index * 0.15}s`,
-              }}
-            />
+        <path
+          className="chart-path"
+          d="M2 104 C24 102 34 70 55 77 S88 96 110 67 S146 47 166 52 S201 80 222 46 S255 15 274 32 S308 49 330 22 L357 10"
+          fill="none"
+          stroke="#8b68b5"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+
+        <circle
+          cx="357"
+          cy="10"
+          r="3"
+          fill="#8b68b5"
+        />
+      </svg>
+
+      <div className="chart-days">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
+          (day) => (
+            <span key={day}>{day}</span>
+          )
+        )}
+      </div>
+
+      <div className="analytics-list">
+        {STATS.slice(1).map(([label, value]) => (
+          <div key={label}>
+            <span>{label}</span>
+
+            <strong>{value}</strong>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -932,33 +1085,43 @@ function AnalyticsDemo() {
    SEARCH DISCOVERY
    ========================================= */
 
-function SearchDemo() {
+function SearchDemo({ paused }) {
+  const [index] = useRotation(
+    SEARCH_NAMES.length,
+    2500,
+    paused
+  );
+
   return (
     <div className="search-demo">
-      <div className="search-box">
+      <div className="search-platform">
+        <span>Discoverable through</span>
+
+        <strong key={SEARCH_NAMES[index]}>
+          {SEARCH_NAMES[index]}
+        </strong>
+      </div>
+
+      <div className="search-query">
         <Icon name="magnifying-glass" />
-        Samarth developer Sagara
+
+        <span>Samarth developer Sagara</span>
       </div>
 
       <div className="search-result">
-        <div className="search-site">
-          <span>L</span>
-
-          <div>
-            <strong>Linkitin</strong>
-            <small>linkitin.site/samarth</small>
-          </div>
-        </div>
+        <small>linkitin.site/samarth</small>
 
         <h3>Samarth — Full-stack developer</h3>
 
         <p>
-          Discover Samarth’s projects, social profiles, skills
-          and favourite music in one place.
+          Explore Samarth’s projects, skills, social profiles
+          and favourite music.
         </p>
       </div>
 
-      <small>Illustrative search result</small>
+      <small className="search-example">
+        Example result · Placement isn’t guaranteed
+      </small>
     </div>
   );
 }
@@ -969,23 +1132,38 @@ function SearchDemo() {
 
 function PrivacyDemo() {
   const items = [
-    ["lock", "Private editing access", "Keep your editing browser safe."],
-    ["eye", "Public by choice", "Only share details you want people to see."],
-    ["chart-simple", "Owner analytics", "View your page activity privately."],
-    ["rectangle-ad", "Ad-free profiles", "Keep the focus on your content."],
+    [
+      "lock",
+      "Personal editing access",
+      "Keep control through your original browser.",
+    ],
+    [
+      "eye",
+      "Choose what’s public",
+      "Share only the information you’re comfortable publishing.",
+    ],
+    [
+      "chart-simple",
+      "Private analytics",
+      "Keep your page insights for yourself.",
+    ],
+    [
+      "rectangle-ad",
+      "No distracting ads",
+      "Keep visitors focused on your content.",
+    ],
   ];
 
   return (
-    <div className="privacy-list">
-      {items.map(([icon, title, description]) => (
-        <div key={title}>
-          <span>
-            <Icon name={icon} />
-          </span>
+    <div className="privacy-demo">
+      {items.map(([icon, title, text]) => (
+        <div className="privacy-row" key={title}>
+          <Icon name={icon} />
 
           <div>
             <strong>{title}</strong>
-            <p>{description}</p>
+
+            <p>{text}</p>
           </div>
         </div>
       ))}
@@ -994,12 +1172,14 @@ function PrivacyDemo() {
 }
 
 /* =========================================
-   MAIN PAGE
+   MAIN HOME PAGE
    ========================================= */
 
 export default function Home() {
   const [name, setName] = useState("");
+
   const [me, setMe] = useState("");
+
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -1015,10 +1195,12 @@ export default function Home() {
         setMe(saved.username);
       }
     } catch {
-      // Continue as a new visitor.
+      // New visitor.
     }
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       setPaused(true);
     }
   }, []);
@@ -1046,25 +1228,39 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>Linkitin — Everything you are, in one link</title>
+        <title>
+          Linkitin — Everything you are, in one link
+        </title>
 
-        <meta name="description" content={DESCRIPTION} />
+        <meta
+          name="description"
+          content={DESCRIPTION}
+        />
 
         <meta
           name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover"
+          content="width=device-width,initial-scale=1,viewport-fit=cover"
         />
 
-        <meta name="theme-color" content="#f4e9f7" />
-        <meta name="robots" content="index,follow,max-image-preview:large" />
+        <meta name="theme-color" content="#f5edf6" />
+
+        <meta
+          name="robots"
+          content="index,follow,max-image-preview:large"
+        />
+
         <meta name="author" content="Samartha GS" />
 
         <link rel="canonical" href={SITE} />
+
         <link rel="icon" href="/icon.png" />
+
         <link rel="manifest" href="/manifest.json" />
 
         <meta property="og:type" content="website" />
+
         <meta property="og:site_name" content="Linkitin" />
+
         <meta property="og:url" content={SITE} />
 
         <meta
@@ -1072,15 +1268,37 @@ export default function Home() {
           content="Linkitin — Everything you are, in one link"
         />
 
-        <meta property="og:description" content={DESCRIPTION} />
-        <meta property="og:image" content={`${SITE}/og-image.png`} />
+        <meta
+          property="og:description"
+          content={DESCRIPTION}
+        />
 
-        <meta name="twitter:card" content="summary_large_image" />
+        <meta
+          property="og:image"
+          content={`${SITE}/og-image.png`}
+        />
+
+        <meta
+          name="twitter:card"
+          content="summary_large_image"
+        />
+
         <meta name="twitter:title" content="Linkitin" />
-        <meta name="twitter:description" content={DESCRIPTION} />
-        <meta name="twitter:image" content={`${SITE}/og-image.png`} />
 
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <meta
+          name="twitter:description"
+          content={DESCRIPTION}
+        />
+
+        <meta
+          name="twitter:image"
+          content={`${SITE}/og-image.png`}
+        />
+
+        <link
+          rel="preconnect"
+          href="https://fonts.googleapis.com"
+        />
 
         <link
           rel="preconnect"
@@ -1110,18 +1328,18 @@ export default function Home() {
 
       <div className={`linkitin ${paused ? "paused" : ""}`}>
         <main>
-          {/* HERO */}
+          {/* WELCOME */}
 
           <section className="hero" id="home">
-            <div className="hero-sky" aria-hidden="true" />
+            <div className="hero-background" aria-hidden="true" />
 
             <div className="hero-content">
               <h1 aria-label="Linkitin">
-                {"Linkitin".split("").map((letter, index) => (
+                {"Linkitin".split("").map((letter, i) => (
                   <span
-                    key={index}
+                    key={i}
                     aria-hidden="true"
-                    style={{ "--delay": `${index * 0.105}s` }}
+                    style={{ "--delay": `${i * 0.1}s` }}
                   >
                     {letter}
                   </span>
@@ -1133,20 +1351,25 @@ export default function Home() {
                 everything you love.
               </p>
 
-              <Claim name={name} setName={setName} me={me} />
+              <Claim
+                name={name}
+                setName={setName}
+                me={me}
+              />
 
               <ProfileCount paused={paused} />
             </div>
 
-            <a className="scroll-link" href="#about">
+            <a className="scroll-link" href="#how">
               See how it works
+
               <Icon name="arrow-down" />
             </a>
           </section>
 
-          {/* INTRODUCTION */}
+          {/* HOW IT WORKS */}
 
-          <section className="intro" id="about">
+          <section className="intro" id="how">
             <Reveal>
               <div className="eyebrow">
                 <Icon name="link" />
@@ -1156,61 +1379,31 @@ export default function Home() {
               <h2>What is Linkitin?</h2>
 
               <p className="intro-text">
-                Think of it as your own little corner of the
-                internet. Introduce yourself, share your photos,
-                hobbies, birthday, favourite games and music.
-                Add your social accounts, promote your business
-                and give people a way to reach you.
+                Your own little corner of the internet. Share
+                who you are, what you love and what you do.
+                Bring your photos, birthday, hobbies, favourite
+                games, music and social accounts together.
+                Promote your work, connect with friends and
+                grow your audience through one simple link.
               </p>
             </Reveal>
 
             <Reveal>
-              <LinkAnimation />
-            </Reveal>
-
-            <Reveal>
-              <div className="intro-words">
-                <span>Watch my YouTube</span>
-                <span>Shop now</span>
-                <span>Like & subscribe</span>
-                <span>Book a concert</span>
-                <span>Connect with me</span>
-                <span>Contact for paid edits</span>
-                <span>Follow my journey</span>
-                <span>Work with me</span>
-              </div>
-
-              <p className="intro-ending">
-                All of it. One link.
-              </p>
+              <EverythingAnimation paused={paused} />
             </Reveal>
           </section>
 
           <div className="features">
-            {/* AI */}
+            {/* AI BIO */}
 
             <Feature
               id="ai"
               icon="wand-magic-sparkles"
               label="AI-assisted bio"
               title="A few words are enough."
-              description="Tell Linkitin a little about yourself. Turn a few simple details into a personal introduction, then make it sound like you."
+              text="Struggling to introduce yourself? Start with your name, interests and what you do. Turn those little details into a personal introduction you can make your own."
             >
               <BioDemo paused={paused} />
-            </Feature>
-
-            {/* IDENTITY */}
-
-            <Feature
-              id="identity"
-              icon="user"
-              label="About you"
-              title="More than a username."
-              description="Your name, your photo, your story. Share where you’re from, what you enjoy, what you’re learning and the little things that make you who you are."
-              color="#b35e82"
-              reverse
-            >
-              <AboutExample />
             </Feature>
 
             {/* BADGES */}
@@ -1220,23 +1413,24 @@ export default function Home() {
               icon="certificate"
               label="Personal badges"
               title="Claim your badge."
-              description="A developer today, a traveller tomorrow. Pick a badge that tells visitors something about you before they even read your bio."
+              text="Developer, editor, traveller or something entirely different. Choose a badge that represents who you are and display it beside your name."
+              color="#985b9e"
+              reverse
             >
               <BadgeDemo paused={paused} />
             </Feature>
 
-            {/* SOCIAL */}
+            {/* SOCIAL LINKS */}
 
             <Feature
               id="socials"
               icon="at"
               label="Social connections"
               title="Find you everywhere."
-              description="Instagram, Snapchat, WhatsApp, Telegram, YouTube, Discord and more. Give people the freedom to connect with you wherever they feel at home."
-              color="#477bc2"
-              reverse
+              text="From Snapchat streaks to YouTube subscribers. Bring Instagram, WhatsApp, Telegram, Discord and your other favourite platforms together."
+              color="#507bb9"
             >
-              <SocialDemo />
+              <SocialAnimation />
             </Feature>
 
             {/* PROMOTIONS */}
@@ -1244,15 +1438,16 @@ export default function Home() {
             <Feature
               id="promote"
               icon="bullhorn"
-              label="For creators and businesses"
-              title="Give your work an audience."
-              description="Sell products, take paid editing requests, promote your next concert or invite brands to collaborate. Turn attention into opportunities."
-              color="#b36a38"
+              label="Creators and businesses"
+              title="Turn visits into opportunities."
+              text="Sell your products, take paid editing requests, promote your next concert or find your next brand collaboration. Give your audience a clear way to take the next step."
+              color="#aa683d"
+              reverse
             >
-              <PromotionDemo />
+              <PromotionDemo paused={paused} />
             </Feature>
 
-            {/* MUSIC */}
+            {/* FAVOURITE SONG */}
 
             <Feature
               id="music"
@@ -1260,22 +1455,22 @@ export default function Home() {
               brand
               label="Favourite song"
               title="What’s on repeat?"
-              description="Share the Spotify track you can’t stop listening to. Let visitors discover a little more about your taste in music."
-              color="#16894c"
-              reverse
+              text="Share the Spotify song you can’t stop listening to. Sometimes one track says more about you than a whole paragraph."
+              color="#238951"
             >
-              <SpotifyDemo />
+              <SongDemo />
             </Feature>
 
-            {/* ADDRESS */}
+            {/* PERSONAL LINK */}
 
             <Feature
               id="address"
               icon="link"
               label="Your personal address"
-              title="Easy to say. Hard to forget."
-              description="Choose a username that feels like you. Put it on your Instagram bio, your résumé, your business card or simply tell a friend."
-              color="#8551c4"
+              title="Easy to say. Easy to remember."
+              text="Choose a username that feels like you. Put your link in your Instagram bio, print it on a business card or simply tell a friend."
+              color="#8053b2"
+              reverse
             >
               <AddressDemo
                 username={me || name}
@@ -1289,10 +1484,9 @@ export default function Home() {
               id="share"
               icon="share-nodes"
               label="Share anywhere"
-              title="One tap away."
-              description="Copy your link into your Instagram bio or Snapchat profile. Send it through WhatsApp, Telegram, messages and other apps using your phone’s share menu."
-              color="#477bc2"
-              reverse
+              title="Send it your way."
+              text="Copy your link into your Instagram bio, add it to Snapchat or send it directly through WhatsApp, Telegram and your favourite chat apps."
+              color="#507bb9"
             >
               <ShareDemo me={me} />
             </Feature>
@@ -1301,11 +1495,12 @@ export default function Home() {
 
             <Feature
               id="analytics"
-              icon="chart-simple"
+              icon="chart-line"
               label="Your analytics"
-              title="See what connects."
-              description="Understand which links people open, how often your page is shared and what your visitors enjoy. Use those insights to grow your audience."
-              color="#a15882"
+              title="Know what people love."
+              text="See how many people visit your page, which links they open and how often they share it. Understand your audience and make your next move."
+              color="#9c5481"
+              reverse
             >
               <AnalyticsDemo />
             </Feature>
@@ -1315,13 +1510,12 @@ export default function Home() {
             <Feature
               id="discover"
               icon="magnifying-glass"
-              label="Search visibility"
-              title="Make it easier to find you."
-              description="A clear public profile with your name, skills and relevant links gives search engines more context about you. Eligible pages may appear in Google or ChatGPT search results. Visibility and verification are never guaranteed."
-              color="#477bc2"
-              reverse
+              label="Search and discovery"
+              title="Give people a way to find you."
+              text="A clear public profile can help search engines understand who you are. Your page may also appear in web-backed answers from ChatGPT, Gemini, Perplexity, Copilot and other search services."
+              color="#507bb9"
             >
-              <SearchDemo />
+              <SearchDemo paused={paused} />
             </Feature>
 
             {/* PRIVACY */}
@@ -1330,21 +1524,22 @@ export default function Home() {
               id="privacy"
               icon="shield-halved"
               label="Privacy and access"
-              title="Share on your terms."
-              description="Choose what you want to make public. Your editing access is saved in your browser, so keep that browser safe. Clearing its data can remove your editing access."
-              color="#7458ad"
+              title="You choose what to share."
+              text="Decide what belongs on your public profile. Your editing access stays in the browser you used to create your page. Clearing its data can remove that access."
+              color="#8053b2"
+              reverse
             >
               <PrivacyDemo />
             </Feature>
           </div>
 
-          {/* GROWTH */}
+          {/* GROW TOGETHER */}
 
           <section className="growth">
             <Reveal>
               <div className="eyebrow">
                 <Icon name="arrow-trend-up" />
-                For everyone
+                Made for everyone
               </div>
 
               <h2>
@@ -1354,38 +1549,36 @@ export default function Home() {
               </h2>
 
               <p>
-                Help a friend discover your work. Give a creator
-                their next subscriber. Find your next customer,
-                collaborator or community.
+                Help someone discover your work. Give a creator
+                their next subscriber. Find a customer, meet a
+                collaborator or reconnect with an old friend.
               </p>
 
-              <div className="growth-icons" aria-hidden="true">
-                {SOCIALS.slice(0, 7).map(([icon, name, color], i) => (
-                  <span
-                    key={name}
-                    style={{
-                      color,
-                      "--delay": `${i * 0.2}s`,
-                    }}
-                  >
-                    <Icon name={icon} brand />
-                  </span>
-                ))}
+              <div className="growth-people">
+                <AvatarStack />
               </div>
             </Reveal>
           </section>
 
-          {/* FINAL CTA */}
+          {/* FINAL CLAIM */}
 
           <section className="final-cta">
             <Reveal>
-              <h2>Your link is waiting.</h2>
+              <h2>
+                Your name.
+                <br />
+                Your link.
+              </h2>
 
               <p>
-                Start with your name. Make it yours.
+                Make a little space on the internet yours.
               </p>
 
-              <Claim name={name} setName={setName} me={me} />
+              <Claim
+                name={name}
+                setName={setName}
+                me={me}
+              />
             </Reveal>
           </section>
         </main>
@@ -1393,56 +1586,74 @@ export default function Home() {
         {/* FOOTER */}
 
         <footer className="footer">
-          <div className="footer-main">
-            <div>
-              <a href="#home" className="footer-logo">
-                Linkitin
-              </a>
+          <div className="footer-top">
+            <a className="footer-logo" href="#home">
+              Linkitin
+            </a>
 
-              <p>Everything you are, in one link.</p>
+            <span>Everything you are, in one link.</span>
+          </div>
+
+          <div className="footer-table">
+            <div className="footer-row">
+              <strong>Explore</strong>
+
+              <a href="#how">How it works</a>
+
+              <a href="#badges">Badges</a>
+
+              <a href="#socials">Social links</a>
             </div>
 
-            <div className="footer-links">
-              <div>
-                <strong>Explore</strong>
+            <div className="footer-row">
+              <strong>Features</strong>
 
-                <a href="#about">How it works</a>
-                <a href="#badges">Badges</a>
-                <a href="#socials">Social links</a>
-                <a href="#music">Music</a>
-              </div>
+              <a href="#ai">AI bio</a>
 
-              <div>
-                <strong>Features</strong>
+              <a href="#music">Music</a>
 
-                <a href="#ai">AI bio</a>
-                <a href="#promote">Promotions</a>
-                <a href="#analytics">Analytics</a>
-                <a href="#privacy">Privacy & access</a>
-              </div>
+              <a href="#analytics">Analytics</a>
+            </div>
 
-              <div>
-                <strong>Linkitin</strong>
+            <div className="footer-row">
+              <strong>Resources</strong>
 
-                <a href={me ? `/${encodeURIComponent(me)}` : "/create"}>
-                  {me ? "My page" : "Create a page"}
-                </a>
+              <a href="#privacy">Privacy</a>
 
-                <a href="#share">Share</a>
+              <a href="#share">Share</a>
 
-                <a
-                  href="https://samarthags.in"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Developer <Icon name="arrow-up-right-from-square" />
-                </a>
-              </div>
+              <a href="#discover">Discovery</a>
+            </div>
+
+            <div className="footer-row">
+              <strong>Connect</strong>
+
+              <a
+                href="https://samarthags.in"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Developer
+              </a>
+
+              <a
+                href="https://samarthags.in"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon name="bug" /> Report a bug
+              </a>
+
+              <a href={me ? `/${encodeURIComponent(me)}` : "/create"}>
+                {me ? "My page" : "Create page"}
+              </a>
             </div>
           </div>
 
           <div className="footer-bottom">
-            <span>© {new Date().getFullYear()} Linkitin</span>
+            <span>
+              © {new Date().getFullYear()} Linkitin
+            </span>
 
             <a
               href="https://samarthags.in"
@@ -1456,7 +1667,10 @@ export default function Home() {
 
         <button
           className="motion-toggle"
-          aria-label={paused ? "Play animations" : "Pause animations"}
+          type="button"
+          aria-label={
+            paused ? "Play animations" : "Pause animations"
+          }
           aria-pressed={paused}
           onClick={() => setPaused((old) => !old)}
         >
@@ -1468,7 +1682,7 @@ export default function Home() {
 }
 
 /* =========================================
-   COMPLETE STYLES
+   FULL CSS
    ========================================= */
 
 const CSS = `
@@ -1478,7 +1692,7 @@ const CSS = `
 
 html{
   scroll-behavior:smooth;
-  scroll-padding-top:30px;
+  scroll-padding-top:25px;
 }
 
 body{
@@ -1490,12 +1704,12 @@ body{
 }
 
 .linkitin{
-  --ink:#141414;
-  --muted:#626262;
-  --purple:#8850c9;
-  --line:#ededed;
   --heading:'Plus Jakarta Sans',Arial,sans-serif;
-  font-family:'DM Sans',Arial,sans-serif;
+  --body:'DM Sans',Arial,sans-serif;
+  --ink:#151515;
+  --muted:#686868;
+  --line:#ededed;
+  font-family:var(--body);
   font-size:17px;
   line-height:1.6;
   overflow:clip;
@@ -1517,6 +1731,7 @@ body{
 .linkitin a{
   color:inherit;
   text-decoration:none;
+  -webkit-tap-highlight-color:transparent;
 }
 
 .linkitin button,
@@ -1528,26 +1743,27 @@ body{
 
 .linkitin button{
   cursor:pointer;
-  border:0;
   background:none;
+  border:0;
+  padding:0;
 }
 
 .linkitin button:disabled{
+  opacity:.72;
   cursor:wait;
-  opacity:.75;
 }
 
 .linkitin :focus-visible{
-  outline:3px solid #9167c5;
-  outline-offset:5px;
+  outline:3px solid #9973c0;
+  outline-offset:4px;
 }
 
 .linkitin ::selection{
-  background:#e9dafc;
+  background:#e8dcf6;
   color:#111;
 }
 
-.linkitin .sr-only{
+.sr-only{
   position:absolute;
   width:1px;
   height:1px;
@@ -1556,209 +1772,249 @@ body{
   white-space:nowrap;
 }
 
-/* HERO */
+/* =========================================
+   WELCOME
+   ========================================= */
 
 .hero{
   position:relative;
   isolation:isolate;
-  min-height:100vh;
-  min-height:100svh;
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  padding:clamp(120px,18svh,220px) 22px 90px;
   text-align:center;
+  min-height:100vh;
+  min-height:100svh;
+  padding:145px 24px 45px;
 }
 
-.hero-sky{
+.hero-background{
   position:absolute;
   z-index:-1;
   inset:0;
   overflow:hidden;
   background:linear-gradient(
     180deg,
-    #f3e8f6 0%,
-    #faf6fc 41%,
-    #fff 78%
+    #f6eff7 0%,
+    #fcf9fc 46%,
+    #fff 83%
   );
 }
 
-.hero-sky:before{
+.hero-background:before{
   content:"";
   position:absolute;
-  inset:-14%;
+  inset:-12%;
   background:
-    radial-gradient(ellipse at 75% 12%,#f6bfad 0%,transparent 43%),
-    radial-gradient(ellipse at 22% 13%,#d8c2ef 0%,transparent 44%),
-    radial-gradient(ellipse at 83% 32%,#f9d8e6 0%,transparent 42%),
-    radial-gradient(ellipse at 10% 42%,#e7e5fa 0%,transparent 46%);
-  animation:skyDrift 16s ease-in-out infinite alternate;
-  mask-image:linear-gradient(#000 0%,#000 22%,transparent 76%);
-  -webkit-mask-image:linear-gradient(#000 0%,#000 22%,transparent 76%);
+    radial-gradient(
+      ellipse at 75% 12%,
+      #f5d3c6 0%,
+      transparent 42%
+    ),
+    radial-gradient(
+      ellipse at 22% 12%,
+      #e0d2f0 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 75% 37%,
+      #f6e2ea 0%,
+      transparent 46%
+    ),
+    radial-gradient(
+      ellipse at 14% 42%,
+      #eeebfa 0%,
+      transparent 48%
+    );
+  mask-image:linear-gradient(
+    #000 0%,
+    #000 22%,
+    transparent 76%
+  );
+  -webkit-mask-image:linear-gradient(
+    #000 0%,
+    #000 22%,
+    transparent 76%
+  );
+  animation:softBackground 18s ease-in-out infinite alternate;
 }
 
 .hero-content{
   width:100%;
-  max-width:780px;
-  margin:auto 0;
+  max-width:760px;
   display:flex;
   flex-direction:column;
   align-items:center;
+  margin:auto 0;
 }
 
 .hero h1{
   font-family:var(--heading);
-  font-size:clamp(76px,12vw,158px);
+  font-size:clamp(90px,11vw,150px);
   font-weight:800;
-  letter-spacing:-.088em;
-  line-height:1.12;
-  padding-right:.08em;
   color:#111;
+  letter-spacing:-.09em;
+  line-height:1.15;
+  padding-right:.08em;
 }
 
 .hero h1 span{
   display:inline-block;
-  animation:letterWave 5.8s ease-in-out infinite;
-  animation-delay:var(--delay);
   transform-origin:center bottom;
+  animation:letterWave 5.6s ease-in-out infinite;
+  animation-delay:var(--delay);
 }
 
 .hero-description{
-  max-width:500px;
-  font-size:clamp(18px,2.1vw,23px);
-  letter-spacing:-.035em;
+  max-width:490px;
+  margin:28px auto 35px!important;
+  font-size:clamp(18px,2vw,22px);
+  color:#575757;
+  letter-spacing:-.032em;
   line-height:1.55;
-  color:#535353;
-  margin:28px auto 34px!important;
-  animation:fadeUp .9s .15s both;
+  text-wrap:balance;
+  animation:fadeUp .85s .1s both;
 }
+
+/* =========================================
+   USERNAME CLAIM
+   ========================================= */
 
 .claim-wrap{
   width:100%;
-  max-width:570px;
+  max-width:550px;
   margin-inline:auto;
-  animation:fadeUp .85s .25s both;
+  animation:fadeUp .85s .2s both;
 }
 
 .claim-form{
   display:flex;
-  gap:10px;
+  align-items:stretch;
   width:100%;
+  gap:10px;
 }
 
 .username-field{
   flex:1;
   min-width:0;
-  min-height:59px;
   display:flex;
   align-items:center;
-  background:#fff;
-  border:1px solid #dadada;
-  border-radius:17px;
   padding:0 18px;
-  color:#797979;
+  min-height:56px;
+  border:1px solid #dedede;
+  border-radius:17px;
+  background:#fff;
+  color:#777;
   font-size:16px;
   letter-spacing:-.025em;
-  box-shadow:0 3px 8px #15151503;
-  transition:border-color .25s,box-shadow .25s,transform .25s;
+  transition:
+    border-color .25s,
+    box-shadow .25s,
+    transform .25s;
+}
+
+.username-field>span{
+  white-space:nowrap;
 }
 
 .username-field:focus-within{
-  border-color:#9d81bb;
-  box-shadow:0 0 0 4px #eee7f6;
+  border-color:#b7a5ca;
+  box-shadow:0 0 0 4px #f2edf7;
   transform:translateY(-1px);
 }
 
 .username-field input{
+  width:100%;
   min-width:0;
   flex:1;
-  width:100%;
-  color:#171717;
   border:0;
   outline:0!important;
-  background:transparent;
   padding:0;
-  height:56px;
+  border-radius:0;
+  background:none;
+  height:54px;
+  color:#171717;
   font-size:16px;
   font-weight:600;
-  border-radius:0;
   appearance:none;
 }
 
 .username-field input::placeholder{
-  font-weight:400;
   color:#aaa;
+  font-weight:400;
 }
 
-.claim-button{
-  position:relative;
-  isolation:isolate;
-  overflow:hidden;
+.claim-button,
+.my-page{
   display:flex;
   align-items:center;
   justify-content:center;
   gap:14px;
-  min-height:59px;
-  padding:0 28px;
-  border-radius:17px;
-  background:#131313!important;
+  position:relative;
+  overflow:hidden;
+  min-height:56px;
+  padding:0 25px!important;
+  background:#151515!important;
   color:#fff!important;
-  font-size:16px!important;
-  font-weight:700!important;
-  letter-spacing:-.025em;
+  border-radius:17px;
   white-space:nowrap;
-  transition:transform .25s,box-shadow .3s,background .3s;
+  font-weight:700!important;
+  font-size:15px!important;
+  transition:
+    transform .24s,
+    background .24s,
+    box-shadow .24s;
 }
 
 .claim-button:before{
   position:absolute;
   content:"";
-  width:30%;
-  height:250%;
-  left:-55%;
-  top:-70%;
+  top:-75%;
+  left:-65%;
+  width:35%;
+  height:260%;
+  transform:rotate(25deg);
   background:linear-gradient(
     90deg,
     transparent,
-    #ffffff18,
+    #ffffff17,
     transparent
   );
-  transform:rotate(20deg);
-  animation:buttonSweep 6s infinite;
-  pointer-events:none;
+  animation:buttonSweep 6s ease infinite;
 }
 
-.claim-button:hover{
+.claim-button:hover,
+.my-page:hover{
   transform:translateY(-3px);
-  box-shadow:0 10px 24px -10px #0005;
+  box-shadow:0 10px 22px -12px #0005;
   background:#252525!important;
 }
 
-.claim-button:active{
-  transform:scale(.975);
+.claim-button:active,
+.my-page:active{
+  transform:scale(.94);
 }
 
 .claim-button .fa-arrow-right{
-  font-size:14px;
-  transition:transform .25s;
-  animation:arrowMove 3s ease-in-out infinite;
+  font-size:15px;
+  animation:arrowMove 3.5s ease infinite;
 }
 
 .claim-button:hover .fa-arrow-right{
   animation:none;
-  transform:translateX(5px);
+  transform:translateX(3px);
 }
 
-.claim-button.pressed:after{
-  content:"";
-  position:absolute;
-  width:28px;
-  height:28px;
-  border-radius:100%;
-  background:#ffffff25;
-  animation:ripple .5s ease-out forwards;
-  pointer-events:none;
+.my-page{
+  max-width:360px;
+  margin:auto;
+  justify-content:space-between;
+}
+
+.my-page span{
+  overflow:hidden;
+  text-overflow:ellipsis;
 }
 
 .claim-note{
@@ -1768,27 +2024,33 @@ body{
   flex-wrap:wrap;
   gap:8px;
   font-size:13px;
-  color:#696969;
   font-weight:500;
-  margin-top:17px!important;
+  color:#737373;
+  margin-top:16px!important;
 }
 
 .claim-note i{
+  color:#9464bd;
   font-size:12px;
-  color:#9558c9;
+}
+
+.middle-dot{
+  color:#999;
 }
 
 .claim-note.error{
-  color:#b43343;
+  color:#b63748;
 }
 
-/* PROFILE COUNT */
+/* =========================================
+   SMALL PROFILE COUNT
+   ========================================= */
 
 .profile-count{
   display:flex;
   flex-direction:column;
   align-items:center;
-  margin-top:36px;
+  margin-top:45px;
   animation:fadeUp .8s .45s both;
 }
 
@@ -1796,116 +2058,100 @@ body{
   display:flex;
   align-items:center;
   justify-content:center;
-  margin-bottom:10px;
 }
 
-.avatar{
-  width:39px;
-  height:39px;
-  border-radius:50%;
-  position:relative;
-  display:inline-flex;
-  align-items:center;
+.avatar-stack>span{
+  display:flex;
   justify-content:center;
-  overflow:hidden;
-  flex-shrink:0;
+  align-items:center;
+  width:31px;
+  height:31px;
+  border-radius:50%;
+  border:2px solid white;
+  font-size:11px;
   font-weight:800;
-  font-size:13px;
-  border:2.5px solid #fff;
-}
-
-.avatar img{
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:100%;
-  object-fit:cover;
-}
-
-.avatar-stack .avatar{
-  box-shadow:0 4px 9px #2221;
-  animation:avatarEnter .65s cubic-bezier(.2,.8,.25,1.25) both;
+  box-shadow:0 3px 8px #00000008;
+  animation:avatarEnter .65s cubic-bezier(.2,.8,.25,1.25) backwards;
   animation-delay:var(--delay);
   transition:transform .25s;
 }
 
-.avatar-stack .avatar+.avatar{
-  margin-left:-10px;
+.avatar-stack>span+span{
+  margin-left:-7px;
 }
 
-.avatar-stack .avatar:hover{
-  z-index:4;
+.avatar-stack>span:hover{
   transform:translateY(-5px);
+  z-index:3;
 }
 
-.count-label{
-  font-size:13px;
-  font-weight:500;
-  color:#717171;
+.count-copy{
+  display:flex;
+  align-items:baseline;
+  gap:5px;
+  margin-top:9px;
 }
 
-.count-number{
-  font-family:var(--heading);
-  font-weight:800;
-  font-size:30px;
+.count-copy strong{
+  font-size:18px;
+  letter-spacing:-.045em;
   line-height:1.3;
-  letter-spacing:-.055em;
+  font-weight:800;
   font-variant-numeric:tabular-nums;
 }
 
-.count-caption{
-  display:flex;
-  align-items:center;
-  gap:7px;
-  color:#777;
-  font-size:12px;
-  margin-top:3px;
+.count-copy>span{
+  font-size:13px;
+  color:#636363;
 }
 
-.demo-label{
-  padding:1px 6px;
-  border-radius:6px;
-  background:#f2f2f2;
-  color:#777;
-  font-size:10px;
+.profile-count>small{
+  font-size:11px;
+  color:#888;
+  margin-top:2px;
 }
 
 .scroll-link{
-  margin-top:48px;
+  margin-top:55px;
   display:inline-flex;
-  gap:10px;
   align-items:center;
-  color:#707070!important;
+  justify-content:center;
+  gap:9px;
   font-size:14px;
   font-weight:600;
+  color:#777!important;
+  padding:10px;
 }
 
 .scroll-link i{
-  animation:scrollArrow 2.4s infinite;
+  font-size:13px;
+  animation:scrollArrow 2.5s infinite;
 }
 
-/* INTRO */
+/* =========================================
+   INTRODUCTION
+   ========================================= */
 
 .intro{
   max-width:1050px;
   margin:auto;
   text-align:center;
-  padding:120px 24px;
+  padding:120px 24px 85px;
 }
 
 .eyebrow{
   display:flex;
   align-items:center;
   gap:10px;
+  color:#777;
   font-size:15px;
   font-weight:600;
-  color:#757575;
   margin-bottom:18px;
 }
 
 .eyebrow i{
-  color:var(--accent,#8952c8);
   font-size:17px;
+  color:var(--accent,#8b59ba);
 }
 
 .intro .eyebrow,
@@ -1914,164 +2160,170 @@ body{
 }
 
 .linkitin h2{
-  font-size:clamp(38px,5vw,65px);
+  font-size:clamp(39px,5vw,65px);
   line-height:1.12;
-  letter-spacing:-.063em;
+  letter-spacing:-.062em;
   font-weight:800;
   color:#151515;
   text-wrap:balance;
 }
 
 .intro-text{
-  max-width:750px;
+  max-width:740px;
   margin:25px auto 0!important;
   font-size:clamp(17px,2vw,21px);
-  color:#646464;
-  letter-spacing:-.02em;
+  color:#656565;
   line-height:1.8;
+  letter-spacing:-.025em;
 }
 
-.flow{
+/* =========================================
+   EVERYTHING ANIMATION
+   ========================================= */
+
+.everything{
   position:relative;
   max-width:760px;
+  margin:40px auto 0;
   width:100%;
-  height:440px;
-  margin:34px auto;
+}
+
+.flow-stage{
+  position:relative;
+  height:445px;
   isolation:isolate;
 }
 
-.flow-orbit{
+.flow-ring{
   position:absolute;
-  left:50%;
   top:50%;
+  left:50%;
   transform:translate(-50%,-50%);
-  border:1px dashed #e5dfec;
+  border:1px dashed #e9e4ed;
   border-radius:50%;
   z-index:-1;
+  animation:ringFade 8.5s ease-in-out infinite;
 }
 
-.orbit-one{
-  width:74%;
-  height:76%;
+.flow-ring-one{
+  width:80%;
+  height:80%;
 }
 
-.orbit-two{
-  width:48%;
-  height:52%;
+.flow-ring-two{
+  width:54%;
+  height:55%;
 }
 
-.flow-item{
+.flow-node{
   position:absolute;
   inset:0;
   display:grid;
   place-items:center;
-  animation:mergeItem 8s ease-in-out infinite;
-  animation-delay:var(--delay);
   pointer-events:none;
+  animation:mergeItem 8.5s ease-in-out infinite both;
+  animation-delay:var(--delay);
 }
 
-.flow-chip{
+.flow-node-0{
+  --x:0%;
+  --y:-39%;
+}
+
+.flow-node-1{
+  --x:35%;
+  --y:-22%;
+}
+
+.flow-node-2{
+  --x:35%;
+  --y:23%;
+}
+
+.flow-node-3{
+  --x:0%;
+  --y:39%;
+}
+
+.flow-node-4{
+  --x:-35%;
+  --y:23%;
+}
+
+.flow-node-5{
+  --x:-35%;
+  --y:-22%;
+}
+
+.flow-node-inner{
   display:flex;
+  flex-direction:column;
   align-items:center;
-  gap:8px;
-  padding:11px 15px;
+  gap:7px;
   font-size:13px;
+  color:#606060;
   font-weight:600;
-  white-space:nowrap;
-  border:1px solid #ededed;
-  border-radius:16px;
+}
+
+.flow-node-inner i{
   background:#fff;
-  box-shadow:0 6px 20px #2015300a;
+  padding:6px;
+  font-size:31px;
 }
 
-.flow-chip i{
-  font-size:19px;
+.flow-node-inner span{
+  white-space:nowrap;
+  background:#fff;
+  padding:0 4px;
 }
 
-.flow-center{
+.flow-bio{
   position:absolute;
   top:50%;
   left:50%;
-  transform:translate(-50%,-50%);
-  display:grid;
-  place-items:center;
-}
-
-.flow-person,
-.flow-result{
-  grid-area:1/1;
-}
-
-.flow-person{
-  animation:flowPerson 8s ease-in-out infinite;
-}
-
-.flow-person .avatar{
-  width:84px;
-  height:84px;
-  box-shadow:0 8px 30px #21163013;
-  border:5px solid #fff;
+  width:43%;
+  max-width:290px;
+  font-size:16px;
+  line-height:1.6;
+  color:#555;
+  font-weight:500;
+  animation:mergeText 8.5s ease-in-out infinite both;
 }
 
 .flow-result{
+  position:absolute;
+  top:50%;
+  left:50%;
   display:flex;
   align-items:center;
   gap:10px;
-  font-size:17px;
-  padding:16px 24px;
-  font-weight:700;
-  border-radius:18px;
   white-space:nowrap;
   background:#171717;
   color:#fff;
-  animation:flowResult 8s ease-in-out infinite;
-}
-
-.intro-words{
-  display:flex;
-  justify-content:center;
-  flex-wrap:wrap;
-  gap:9px;
-  max-width:720px;
-  margin:auto;
-}
-
-.intro-words span{
-  font-size:14px;
-  color:#5a5a5a;
-  background:#f6f5f7;
-  padding:8px 15px;
-  border-radius:50px;
-  transition:transform .25s,background .25s;
-}
-
-.intro-words span:hover{
-  transform:translateY(-3px);
-  background:#eee7f6;
-}
-
-.intro-ending{
-  font-size:26px;
+  font-size:17px;
   font-weight:700;
-  letter-spacing:-.045em;
-  margin-top:32px!important;
+  border-radius:17px;
+  padding:15px 24px;
+  animation:flowResult 8.5s ease-in-out infinite both;
 }
 
-/* FEATURE LAYOUT */
+/* =========================================
+   SECTIONS
+   ========================================= */
 
 .features{
-  max-width:1140px;
-  padding:0 34px;
+  max-width:1130px;
   margin:auto;
+  padding:0 35px;
 }
 
 .feature{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(50px,9vw,110px);
   align-items:center;
-  gap:clamp(45px,8vw,105px);
-  padding:120px 0;
-  border-top:1px solid var(--line);
+  padding:125px 0;
+  border-top:1px solid #eeeeee;
 }
 
 .feature.reverse .feature-copy{
@@ -2079,33 +2331,33 @@ body{
 }
 
 .feature-copy>p{
-  font-size:clamp(17px,1.8vw,20px);
+  margin-top:23px;
+  font-size:clamp(17px,1.7vw,20px);
   line-height:1.75;
-  color:#656565;
+  color:#666;
   letter-spacing:-.022em;
-  margin-top:24px;
 }
 
-.feature-art{
-  min-width:0;
+.feature-visual{
   width:100%;
+  min-width:0;
   max-width:490px;
   margin:auto;
 }
 
-.feature-art small{
-  color:#777;
+.feature-visual small{
   font-size:13px;
+  color:#777;
 }
 
-/* SCROLL ANIMATION */
+/* SCROLL REVEAL */
 
 .reveal-ready{
   opacity:0;
   transform:translateY(35px);
   transition:
     opacity .8s ease,
-    transform .9s cubic-bezier(.2,.75,.25,1);
+    transform .95s cubic-bezier(.2,.75,.25,1);
 }
 
 .reveal-ready.visible{
@@ -2113,610 +2365,675 @@ body{
   transform:none;
 }
 
-.feature-art.reveal-ready{
-  transition-delay:.1s;
+.feature-visual.reveal-ready{
+  transition-delay:.12s;
 }
 
-/* AI DEMO */
+/* =========================================
+   AI BIO
+   ========================================= */
 
 .bio-demo{
-  max-width:440px;
+  max-width:435px;
   margin:auto;
 }
 
+.example-label{
+  display:block;
+  font-weight:600;
+  margin-bottom:14px;
+}
+
 .bio-prompt{
+  padding:0 0 17px;
+  border-bottom:1px solid #e6e6e6;
   display:flex;
   align-items:center;
-  gap:12px;
-  color:#666;
-  font-size:15px;
-  padding:17px 20px;
-  background:#f6f5f7;
-  border-radius:16px;
+  gap:13px;
+  color:#363636;
+  font-size:16px;
 }
 
 .bio-prompt i{
-  color:#8760b0;
+  font-size:14px;
+  color:#8b5cb5;
 }
 
-.bio-arrow{
+.bio-transition{
   display:flex;
+  align-items:center;
   justify-content:center;
-  padding:18px;
-  font-size:15px;
-  color:#9160c7;
+  gap:12px;
+  padding:23px 0;
+  color:#9c79bf;
 }
 
-.bio-output{
-  min-height:212px;
-  padding:23px;
-  border-left:3px solid #cbb1e9;
-  background:linear-gradient(90deg,#f8f4fd,transparent);
+.bio-transition span{
+  height:1px;
+  width:26px;
+  background:#e8deef;
+}
+
+.bio-transition i{
+  font-size:13px;
+  animation:scrollArrow 2.7s infinite;
+}
+
+.bio-generated{
+  min-height:186px;
 }
 
 .bio-heading{
-  color:#8554b8;
-  font-weight:700;
   font-size:14px;
   display:flex;
   align-items:center;
   gap:9px;
+  font-weight:700;
+  color:#8656b4;
   margin-bottom:12px;
 }
 
-.bio-output p{
-  font-size:17px;
-  line-height:1.75;
+.bio-generated p{
+  font-size:19px;
+  line-height:1.7;
   color:#444;
+  letter-spacing:-.025em;
 }
 
-.cursor{
+.typing-cursor{
   display:inline-block;
   height:1em;
   width:2px;
+  margin-left:2px;
   vertical-align:middle;
-  background:#9464c9;
+  background:#9265bd;
   animation:blink 1s steps(1) infinite;
 }
 
-.demo-dots{
+.example-dots{
   display:flex;
+  align-items:center;
   justify-content:center;
-  gap:6px;
-  margin-top:17px;
+  gap:4px;
 }
 
-.demo-dots button{
-  width:26px;
-  height:26px;
+.example-dots button{
+  width:28px;
+  height:32px;
   display:grid;
   place-items:center;
-  padding:0;
 }
 
-.demo-dots button:before{
+.example-dots button:before{
   content:"";
-  background:#ddd;
-  height:7px;
-  width:7px;
+  width:6px;
+  height:6px;
   border-radius:20px;
-  transition:width .25s,background .25s;
+  background:#ddd;
+  transition:background .25s,width .25s;
 }
 
-.demo-dots button[aria-pressed=true]:before{
-  background:#9061c5;
-  width:20px;
+.example-dots button[aria-pressed=true]:before{
+  width:19px;
+  background:#9870bd;
 }
 
-/* ABOUT */
-
-.about-example,
-.badge-preview{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  text-align:center;
-}
-
-.about-example>.avatar,
-.badge-preview>.avatar{
-  width:100px;
-  height:100px;
-  border:4px solid #fff;
-  box-shadow:0 0 0 1px #eee,0 8px 20px #1212120b;
-}
-
-.about-example h3,
-.badge-preview h3{
-  font-size:31px;
-  letter-spacing:-.055em;
-  margin-top:13px;
-}
-
-.location{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  color:#777;
-  font-size:14px;
-}
-
-.about-example>p{
-  margin:20px auto!important;
-  color:#555;
-  max-width:375px;
-  line-height:1.7;
-}
-
-.about-details{
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:center;
-  gap:8px;
-}
-
-.about-details span{
-  font-size:13px;
-  padding:7px 12px;
-  background:#f7f7f7;
-  border-radius:40px;
-  color:#555;
-}
-
-.about-details i{
-  margin-right:5px;
-  color:#965f97;
-}
-
-.about-example>small{
-  margin-top:18px;
-}
-
-/* BADGES */
+/* =========================================
+   BADGES
+   ========================================= */
 
 .badge-demo{
   text-align:center;
 }
 
-.profile-badge{
+.badge-display{
+  min-height:135px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+}
+
+.main-badge{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  gap:9px;
-  padding:8px 17px;
-  border-radius:12px;
-  font-size:15px;
+  gap:13px;
+  position:relative;
+  padding:16px 25px;
+  border-radius:50px;
+  border:1.5px solid currentColor;
+  font-size:23px;
+  line-height:1.3;
   font-weight:700;
-  margin-top:10px;
-  border:1px solid currentColor;
-  animation:badgeEnter .45s cubic-bezier(.2,.8,.25,1.3) both;
+  letter-spacing:-.035em;
+  animation:badgeEnter .55s cubic-bezier(.2,.8,.25,1.2) both;
+}
+
+.main-badge i{
+  font-size:22px;
+}
+
+.badge-decoration{
+  width:32px;
+  height:1px;
+  background:#e5ddec;
+  animation:badgeLine 2.5s ease-in-out infinite;
 }
 
 .badge-options{
   display:flex;
-  justify-content:center;
   flex-wrap:wrap;
-  gap:8px;
-  margin:33px auto 16px;
+  align-items:center;
+  justify-content:center;
+  gap:10px 19px;
+  margin:25px auto 21px;
 }
 
 .badge-options button{
-  display:flex;
-  gap:7px;
+  display:inline-flex;
   align-items:center;
-  border:1px solid #e6e6e6;
-  border-radius:12px;
-  padding:10px 13px;
-  font-size:13px;
-  font-weight:600;
-  transition:transform .2s,background .2s;
+  gap:7px;
+  color:#777;
+  font-size:14px;
+  padding:6px 0;
+  font-weight:500;
+  border-bottom:1px solid transparent;
+  transition:transform .25s,color .25s;
 }
 
 .badge-options button:hover{
   transform:translateY(-3px);
+  color:#111;
 }
 
 .badge-options button[aria-pressed=true]{
-  border-color:#bba2db;
-  background:#f8f3fc;
+  color:#171717;
+  font-weight:700;
+  border-color:#b8a5ce;
 }
 
-/* SOCIALS */
+/* =========================================
+   SOCIAL ICONS
+   ========================================= */
 
-.social-grid{
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:24px 10px;
+.social-animation{
+  width:100%;
+  overflow:hidden;
+  padding:30px 0;
+  display:flex;
+  flex-direction:column;
+  gap:48px;
+  mask-image:linear-gradient(
+    90deg,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+  -webkit-mask-image:linear-gradient(
+    90deg,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+}
+
+.social-track{
+  display:flex;
+  width:max-content;
+  animation:socialScroll 32s linear infinite;
+}
+
+.social-track.backward{
+  animation-direction:reverse;
+  animation-duration:29s;
+}
+
+.social-animation:hover .social-track{
+  animation-play-state:paused;
+}
+
+.social-group{
+  display:flex;
+  align-items:center;
+  flex-shrink:0;
 }
 
 .social-item{
   display:flex;
   flex-direction:column;
+  justify-content:center;
   align-items:center;
-  gap:8px;
+  width:105px;
+  flex-shrink:0;
+  gap:12px;
 }
 
-.social-item>span{
-  width:61px;
-  height:61px;
-  font-size:27px;
-  display:grid;
-  place-items:center;
-  border-radius:19px;
-  border:1px solid #e9e9e9;
-  background:#fff;
-  box-shadow:0 5px 16px #00000005;
-  animation:socialLift 6s ease-in-out infinite;
+.social-item i{
+  font-size:37px;
+  animation:socialFloat 5.5s ease-in-out infinite;
   animation-delay:var(--delay);
 }
 
-.social-item small{
-  font-size:12px;
-  color:#666;
+.social-item span{
+  font-size:13px;
+  color:#777;
+  font-weight:500;
 }
 
-/* PROMOTIONS */
+/* =========================================
+   PROMOTIONS
+   ========================================= */
 
-.promotion-list{
+.promotion-demo{
   display:flex;
   flex-direction:column;
-  gap:12px;
 }
 
 .promotion-row{
   display:flex;
   align-items:center;
-  gap:15px;
-  padding:14px;
-  border:1px solid #e8e8e8;
-  border-radius:19px;
-  box-shadow:0 4px 15px #19191905;
-  transition:transform .25s;
+  gap:18px;
+  padding:19px 4px;
+  border-bottom:1px solid #ececec;
+  transition:transform .35s;
 }
 
-.visible .promotion-row{
-  animation:fadeUp .65s both;
-  animation-delay:var(--delay);
+.promotion-row:first-child{
+  border-top:1px solid #ececec;
 }
 
-.promotion-row:hover{
-  transform:translateX(4px);
+.promotion-symbol{
+  font-size:21px;
+  color:var(--promo-color);
+  min-width:30px;
+  text-align:center;
 }
 
-.promotion-icon{
-  flex-shrink:0;
-  width:49px;
-  height:49px;
-  border-radius:13px;
-  display:grid;
-  place-items:center;
-  font-size:19px;
-}
-
-.promotion-row>div{
+.promotion-copy{
   flex:1;
-  min-width:0;
   display:flex;
   flex-direction:column;
+  gap:3px;
 }
 
-.promotion-row strong{
-  font-size:15px;
-  line-height:1.35;
+.promotion-copy strong{
+  font-size:16px;
+  font-weight:600;
+  letter-spacing:-.025em;
+}
+
+.promotion-copy span{
+  font-size:13px;
+  color:#888;
 }
 
 .promotion-row>i{
   color:#aaa;
   font-size:13px;
-  margin-right:5px;
+  transition:transform .35s,color .35s;
 }
 
-/* SPOTIFY */
+.promotion-row.active{
+  transform:translateX(7px);
+}
 
-.spotify-demo{
-  max-width:440px;
+.promotion-row.active>i{
+  color:var(--promo-color);
+  transform:translate(2px,-2px);
+}
+
+.promotion-row.active .promotion-copy span{
+  color:var(--promo-color);
+}
+
+/* =========================================
+   MUSIC
+   ========================================= */
+
+.song-demo{
+  max-width:420px;
   margin:auto;
 }
 
-.spotify-brand{
+.song-content{
   display:flex;
+  gap:20px;
   align-items:center;
-  justify-content:center;
-  gap:8px;
-  font-size:25px;
-  font-weight:800;
-  letter-spacing:-.055em;
-  margin-bottom:25px;
+  border-top:1px solid #e8e8e8;
+  border-bottom:1px solid #e8e8e8;
+  padding:24px 4px;
 }
 
-.spotify-brand i{
-  color:#159b4b;
-  font-size:32px;
-}
-
-.song-row{
-  display:flex;
-  align-items:center;
-  gap:16px;
-  padding:17px;
-  border:1px solid #e5e5e5;
-  border-radius:21px;
-  box-shadow:0 5px 20px #00000006;
-}
-
-.song-cover{
-  display:grid;
-  place-items:center;
-  width:65px;
-  height:65px;
-  flex-shrink:0;
-  border-radius:15px;
-  background:#f4f4f4;
-  color:#159b4b;
-  font-size:32px;
+.song-icon{
+  font-size:48px;
+  color:#199d50;
+  line-height:1;
 }
 
 .song-info{
   display:flex;
   flex-direction:column;
   flex:1;
-  min-width:0;
-  line-height:1.4;
+  gap:2px;
 }
 
 .song-info small{
   font-size:10px;
   font-weight:700;
-  letter-spacing:.08em;
+  letter-spacing:.09em;
+  color:#929292;
 }
 
 .song-info strong{
-  font-size:20px;
+  font-size:24px;
+  line-height:1.3;
+  letter-spacing:-.04em;
 }
 
 .song-info span{
+  font-size:15px;
   color:#777;
-  font-size:14px;
 }
 
-.song-row>a{
-  width:41px;
-  height:41px;
+.song-content>a{
   display:grid;
   place-items:center;
-  border-radius:50%;
-  background:#f5f5f5;
-  font-size:14px;
-}
-
-.spotify-demo>p{
-  margin-top:20px;
-  text-align:center;
+  width:42px;
+  height:42px;
+  font-size:16px;
   color:#777;
-  font-size:14px;
+  transition:transform .25s;
 }
 
-/* ADDRESS */
+.song-content>a:hover{
+  transform:translate(3px,-3px);
+}
+
+.song-caption{
+  text-align:center;
+  margin-top:18px;
+  font-size:13px;
+  color:#888;
+}
+
+/* =========================================
+   ADDRESS
+   ========================================= */
 
 .address-demo{
   text-align:center;
 }
 
-.address-icon{
-  display:grid;
-  place-items:center;
-  width:66px;
-  height:66px;
-  border-radius:22px;
-  margin:0 auto 21px;
-  color:#8551c4;
-  background:#f1eafb;
-  font-size:26px;
+.address-text{
+  display:flex;
+  align-items:baseline;
+  justify-content:center;
+  flex-wrap:wrap;
+  font-family:var(--heading);
+  font-size:clamp(23px,2.8vw,35px);
+  letter-spacing:-.055em;
+  font-weight:600;
+  color:#999;
 }
 
-.address-text{
-  font-family:var(--heading);
-  font-size:clamp(23px,2.8vw,34px);
-  letter-spacing:-.055em;
-  color:#999;
+.address-text strong{
+  color:#171717;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  animation:addressChange .5s ease both;
+}
+
+.address-underline{
+  height:2px;
+  width:80%;
+  margin:15px auto 30px;
+  background:#e8e8e8;
+  overflow:hidden;
+}
+
+.address-underline:after{
+  display:block;
+  content:"";
+  height:100%;
+  width:100%;
+  background:#a587c0;
+  transform-origin:left;
+  animation:underlineMove 2.5s ease infinite;
+}
+
+.address-examples{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:22px;
+}
+
+.address-examples span{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  font-size:13px;
+  color:#777;
+}
+
+.address-examples i{
+  font-size:15px;
+}
+
+/* =========================================
+   SHARING
+   ========================================= */
+
+.share-link{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:15px 3px;
+  border-bottom:1px solid #e6e6e6;
+}
+
+.share-link>i{
+  color:#8554b8;
+}
+
+.share-link>span{
+  flex:1;
+  min-width:0;
+  font-size:17px;
   font-weight:600;
   overflow-wrap:anywhere;
 }
 
-.address-text strong{
-  display:inline-block;
-  color:#161616;
-  max-width:100%;
-  animation:addressEnter .55s ease both;
-}
-
-.address-demo p{
-  margin-top:12px;
-  font-size:15px;
-  color:#777;
-}
-
-/* SHARE */
-
-.share-address{
-  display:flex;
-  align-items:center;
-  gap:13px;
-  background:#f5f5f6;
-  padding:13px 16px;
-  border-radius:16px;
-  font-size:15px;
-}
-
-.share-address>span{
-  flex:1;
-  overflow-wrap:anywhere;
-}
-
-.share-address>i{
-  color:#8551c4;
-}
-
-.share-address button{
-  padding:9px;
-}
-
-.share-actions{
+.share-link button{
+  width:40px;
+  height:40px;
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  margin:17px 0;
+  place-items:center;
+  color:#666;
 }
 
-.share-actions button,
-.share-actions a{
+.share-icons{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:9px;
+  margin-top:33px;
+}
+
+.share-icons button,
+.share-icons a{
   display:flex;
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:9px;
-  font-size:14px;
-  font-weight:600;
-  border:1px solid #e8e8e8;
-  padding:20px 8px;
-  border-radius:17px;
-  transition:transform .25s,background .25s;
+  gap:11px;
+  min-width:0;
+  flex:1;
+  transition:transform .25s;
 }
 
-.share-actions i{
-  font-size:26px;
+.share-icons button:hover,
+.share-icons a:hover{
+  transform:translateY(-5px);
 }
 
-.share-actions button:hover,
-.share-actions a:hover{
-  transform:translateY(-3px);
-  background:#fafafa;
+.share-icons i{
+  font-size:29px;
+}
+
+.share-icons span{
+  font-size:12px;
+  color:#777;
 }
 
 .share-status{
-  font-size:13px;
   text-align:center;
-  color:#777;
+  color:#888;
+  font-size:13px;
+  margin-top:25px!important;
   overflow-wrap:anywhere;
 }
 
-/* ANALYTICS */
+/* =========================================
+   ANALYTICS
+   ========================================= */
 
 .analytics{
-  padding:26px;
-  border:1px solid #ebebeb;
-  border-radius:24px;
+  width:100%;
 }
 
-.analytics-head,
-.analytics-item>div:first-child{
+.analytics-heading{
   display:flex;
-  align-items:center;
   justify-content:space-between;
-  gap:15px;
+  align-items:center;
 }
 
-.analytics-head{
-  margin-bottom:27px;
+.analytics-heading>div{
+  display:flex;
+  flex-direction:column;
 }
 
-.analytics-head>strong{
-  font-size:21px;
+.analytics-heading small{
+  font-size:10px;
+  letter-spacing:.12em;
+  font-weight:700;
+}
+
+.analytics-heading strong{
+  font-family:var(--heading);
+  font-size:37px;
+  font-weight:800;
+  letter-spacing:-.065em;
+}
+
+.analytics-heading>span{
+  font-size:12px;
+  color:#888;
+}
+
+.analytics-chart{
+  display:block;
+  width:100%;
+  overflow:visible;
+  margin:20px 0 3px;
+}
+
+.visible .chart-path{
+  stroke-dasharray:600;
+  stroke-dashoffset:600;
+  animation:chartDraw 2.3s ease forwards;
+}
+
+.chart-days{
+  display:flex;
+  justify-content:space-between;
+  color:#919191;
+  font-size:11px;
+}
+
+.analytics-list{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  margin-top:28px;
+  border-top:1px solid #eaeaea;
+  padding-top:20px;
+}
+
+.analytics-list>div{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+}
+
+.analytics-list>div+div{
+  padding-left:17px;
+  border-left:1px solid #e9e9e9;
+}
+
+.analytics-list span{
+  font-size:13px;
+  color:#777;
+}
+
+.analytics-list strong{
+  font-size:22px;
+  font-weight:700;
   letter-spacing:-.04em;
 }
 
-.analytics-item{
-  margin-top:23px;
-  font-size:15px;
-}
+/* =========================================
+   SEARCH
+   ========================================= */
 
-.analytics-item span{
-  color:#666;
-}
-
-.bar{
-  background:#f2f2f2;
-  height:8px;
-  border-radius:20px;
-  margin-top:8px;
-  overflow:hidden;
-}
-
-.bar>span{
-  display:block;
-  height:100%;
-  border-radius:20px;
-  background:#b99adc;
-  transform-origin:left;
-}
-
-.analytics-item:nth-child(3) .bar>span{
-  background:#98b8e0;
-}
-
-.analytics-item:nth-child(4) .bar>span{
-  background:#e0a5bd;
-}
-
-.analytics-item:nth-child(5) .bar>span{
-  background:#d7b38e;
-}
-
-.visible .bar>span{
-  animation:barGrow 1.2s ease both;
-  animation-delay:var(--delay);
-}
-
-/* SEARCH */
-
-.search-box{
+.search-platform{
   display:flex;
-  gap:13px;
-  align-items:center;
-  padding:15px 21px;
-  font-size:15px;
-  color:#555;
-  border:1px solid #e4e4e4;
-  border-radius:60px;
-  box-shadow:0 4px 12px #00000008;
+  flex-direction:column;
+  text-align:center;
+  margin-bottom:33px;
 }
 
-.search-box i{
+.search-platform>span{
+  font-size:13px;
+  color:#888;
+}
+
+.search-platform strong{
+  font-family:var(--heading);
+  font-size:34px;
+  font-weight:800;
+  letter-spacing:-.06em;
+  animation:addressChange .5s ease both;
+}
+
+.search-query{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-size:15px;
+  padding:13px 2px;
+  border-bottom:1px solid #e6e6e6;
+  color:#555;
+}
+
+.search-query i{
   color:#999;
 }
 
 .search-result{
-  margin:25px 6px;
-}
-
-.search-site{
-  display:flex;
-  align-items:center;
-  gap:11px;
-}
-
-.search-site>span{
-  width:36px;
-  height:36px;
-  border-radius:50%;
-  display:grid;
-  place-items:center;
-  background:#eee8f6;
-  font-weight:800;
-}
-
-.search-site>div{
-  display:flex;
-  flex-direction:column;
-  font-size:14px;
+  margin-top:23px;
+  margin-bottom:18px;
 }
 
 .search-result h3{
-  margin:12px 0 5px;
-  color:#315cad;
-  font-size:21px;
+  font-size:20px;
   font-weight:600;
-  letter-spacing:-.03em;
+  color:#3d64a4;
+  margin:5px 0 8px;
+  letter-spacing:-.035em;
 }
 
 .search-result p{
@@ -2725,191 +3042,207 @@ body{
   line-height:1.65;
 }
 
-/* PRIVACY */
+.search-example{
+  font-size:12px!important;
+  color:#888!important;
+}
 
-.privacy-list{
+/* =========================================
+   PRIVACY
+   ========================================= */
+
+.privacy-demo{
   display:flex;
   flex-direction:column;
-  gap:25px;
 }
 
-.privacy-list>div{
+.privacy-row{
+  padding:20px 0;
   display:flex;
-  gap:17px;
   align-items:flex-start;
+  gap:18px;
+  border-bottom:1px solid #ededed;
 }
 
-.privacy-list>div>span{
-  width:48px;
-  height:48px;
-  display:grid;
-  place-items:center;
+.privacy-row:first-child{
+  border-top:1px solid #ededed;
+}
+
+.privacy-row>i{
+  margin-top:5px;
+  width:24px;
   flex-shrink:0;
-  color:#7952b1;
-  background:#f3edf9;
-  border-radius:15px;
-  font-size:18px;
+  color:#8a62b4;
+  font-size:19px;
 }
 
-.privacy-list strong{
+.privacy-row strong{
   font-size:17px;
+  font-weight:600;
+  letter-spacing:-.02em;
 }
 
-.privacy-list p{
-  color:#747474;
+.privacy-row p{
+  color:#777;
   font-size:15px;
-  line-height:1.5;
-  margin-top:3px;
+  margin-top:4px;
+  line-height:1.55;
 }
 
-/* GROWTH */
+/* =========================================
+   ENDING
+   ========================================= */
 
 .growth{
-  padding:150px 24px;
   text-align:center;
-  background:#faf9fb;
+  background:#fff;
+  max-width:1060px;
+  padding:140px 24px;
+  margin:auto;
+  border-top:1px solid #ededed;
 }
 
 .growth h2{
-  font-size:clamp(43px,7vw,90px);
+  font-size:clamp(43px,7vw,88px);
 }
 
 .growth p{
-  margin:25px auto 38px;
   max-width:560px;
+  margin:28px auto 35px;
   color:#666;
   font-size:19px;
   line-height:1.7;
 }
 
-.growth-icons{
-  display:flex;
-  justify-content:center;
-  flex-wrap:wrap;
-  gap:13px;
+.growth-people .avatar-stack>span{
+  width:43px;
+  height:43px;
+  font-size:15px;
 }
 
-.growth-icons span{
-  display:grid;
-  place-items:center;
-  width:55px;
-  height:55px;
-  background:#fff;
-  border:1px solid #eee;
-  border-radius:17px;
-  font-size:25px;
-  animation:socialLift 5s ease-in-out infinite;
-  animation-delay:var(--delay);
+.growth-people .avatar-stack>span+span{
+  margin-left:-10px;
 }
-
-/* FINAL CTA */
 
 .final-cta{
-  padding:160px 24px;
+  max-width:1060px;
+  margin:auto;
   text-align:center;
-  background:
-    radial-gradient(ellipse at 20% 110%,#e7dcf4,transparent 65%),
-    radial-gradient(ellipse at 85% 110%,#f8ded6,transparent 65%),
-    #fff;
+  padding:135px 24px;
+  border-top:1px solid #ededed;
+  background:#fff;
 }
 
 .final-cta h2{
-  font-size:clamp(42px,6vw,76px);
+  font-size:clamp(50px,7vw,90px);
+  letter-spacing:-.075em;
 }
 
 .final-cta>.reveal>p{
-  color:#666;
-  margin:20px auto 35px;
   font-size:19px;
+  color:#666;
+  margin:25px auto 35px;
 }
 
-/* FOOTER */
+/* =========================================
+   FOOTER
+   ========================================= */
 
 .footer{
-  max-width:1130px;
-  padding:70px 28px 30px;
+  max-width:1110px;
   margin:auto;
+  padding:0 25px 40px;
+  background:#fff;
 }
 
-.footer-main{
+.footer-top{
   display:flex;
+  align-items:center;
   justify-content:space-between;
-  gap:50px;
+  gap:15px;
+  border-top:1px solid #e8e8e8;
+  padding:30px 0;
 }
 
 .footer-logo{
   font-family:var(--heading);
-  font-size:34px;
+  font-size:33px;
   font-weight:800;
-  letter-spacing:-.075em;
+  letter-spacing:-.08em;
 }
 
-.footer-main p{
-  color:#777;
-  font-size:15px;
-  margin-top:6px;
-}
-
-.footer-links{
-  display:flex;
-  gap:65px;
-}
-
-.footer-links>div{
-  display:flex;
-  flex-direction:column;
-  gap:10px;
-}
-
-.footer-links strong{
-  font-size:15px;
-  margin-bottom:5px;
-}
-
-.footer-links a{
-  color:#747474;
+.footer-top>span{
   font-size:14px;
-  transition:color .2s;
+  color:#777;
 }
 
-.footer-links a:hover,
+.footer-table{
+  border-top:1px solid #e8e8e8;
+}
+
+.footer-row{
+  display:grid;
+  grid-template-columns:1.2fr 1fr 1fr 1fr;
+  gap:20px;
+  padding:20px 0;
+  border-bottom:1px solid #eaeaea;
+  align-items:center;
+}
+
+.footer-row strong{
+  font-size:14px;
+  font-weight:700;
+}
+
+.footer-row a{
+  font-size:14px;
+  color:#777;
+  transition:color .25s;
+}
+
+.footer-row a:hover,
 .footer-bottom a:hover{
-  color:#111;
+  color:#151515;
 }
 
-.footer-links i{
-  font-size:10px;
+.footer-row i{
+  font-size:12px;
+  margin-right:4px;
 }
 
 .footer-bottom{
   display:flex;
   justify-content:space-between;
+  gap:15px;
   flex-wrap:wrap;
-  gap:12px;
-  margin-top:55px;
-  padding-top:25px;
-  border-top:1px solid #eee;
+  padding-top:28px;
   font-size:13px;
-  color:#777;
+  color:#888;
 }
 
-/* MOTION CONTROL */
+/* =========================================
+   ANIMATION CONTROL
+   ========================================= */
 
 .motion-toggle{
   position:fixed;
-  z-index:20;
   right:18px;
   bottom:calc(18px + env(safe-area-inset-bottom));
-  width:40px;
-  height:40px;
-  border-radius:50%;
+  width:38px;
+  height:38px;
+  z-index:20;
   display:grid;
   place-items:center;
-  border:1px solid #e4e4e4!important;
-  background:#ffffffed!important;
-  color:#777!important;
-  font-size:13px!important;
-  box-shadow:0 3px 12px #00000006;
+  border-radius:50%;
+  background:#fffffff2!important;
+  border:1px solid #e7e7e7!important;
+  color:#818181!important;
+  font-size:12px!important;
+  transition:transform .25s;
+}
+
+.motion-toggle:hover{
+  transform:scale(1.08);
 }
 
 .linkitin.paused *,
@@ -2927,130 +3260,270 @@ body{
 .linkitin.paused .hero-description,
 .linkitin.paused .claim-wrap,
 .linkitin.paused .profile-count,
-.linkitin.paused .avatar,
-.linkitin.paused .promotion-row,
-.linkitin.paused .profile-badge,
+.linkitin.paused .avatar-stack>span,
+.linkitin.paused .main-badge,
 .linkitin.paused .address-text strong,
-.linkitin.paused .bar>span{
+.linkitin.paused .search-platform strong{
   animation:none!important;
   opacity:1;
   transform:none;
 }
 
-.linkitin.paused .flow-item{
+.linkitin.paused .flow-node{
   animation:none!important;
+  opacity:1;
   transform:translate(var(--x),var(--y));
 }
 
-.linkitin.paused .flow-person{
+.linkitin.paused .flow-bio{
   display:none;
 }
 
 .linkitin.paused .flow-result{
   animation:none!important;
+  transform:translate(-50%,-50%);
   opacity:1;
 }
 
-/* ANIMATIONS */
+.linkitin.paused .chart-path{
+  animation:none!important;
+  stroke-dashoffset:0;
+}
 
-@keyframes skyDrift{
-  from{transform:translate3d(-2%,0,0) scale(1)}
-  to{transform:translate3d(4%,3%,0) scale(1.08)}
+/* =========================================
+   KEYFRAME ANIMATIONS
+   ========================================= */
+
+@keyframes softBackground{
+  from{
+    transform:translate3d(-2%,0,0) scale(1);
+  }
+  to{
+    transform:translate3d(3%,2%,0) scale(1.06);
+  }
 }
 
 @keyframes letterWave{
-  0%,55%,100%{transform:translateY(0) rotate(0)}
-  63%{transform:translateY(-.055em) rotate(-1.2deg)}
-  72%{transform:translateY(.012em) rotate(.4deg)}
-  80%{transform:translateY(0) rotate(0)}
+  0%,54%,100%{
+    transform:translateY(0) rotate(0);
+  }
+  63%{
+    transform:translateY(-.052em) rotate(-1deg);
+  }
+  72%{
+    transform:translateY(.012em) rotate(.4deg);
+  }
+  80%{
+    transform:translateY(0) rotate(0);
+  }
 }
 
 @keyframes fadeUp{
-  from{opacity:0;transform:translateY(18px)}
-  to{opacity:1;transform:translateY(0)}
+  from{
+    opacity:0;
+    transform:translateY(18px);
+  }
+  to{
+    opacity:1;
+    transform:translateY(0);
+  }
 }
 
 @keyframes avatarEnter{
-  from{opacity:0;transform:translateX(19px) scale(.7)}
-  to{opacity:1;transform:translateX(0) scale(1)}
+  from{
+    opacity:0;
+    transform:translateX(19px) scale(.72);
+  }
+  to{
+    opacity:1;
+    transform:translateX(0) scale(1);
+  }
 }
 
 @keyframes buttonSweep{
-  0%,70%{left:-55%}
-  95%,100%{left:135%}
+  0%,70%{
+    left:-65%;
+  }
+  95%,100%{
+    left:145%;
+  }
 }
 
 @keyframes arrowMove{
-  0%,65%,100%{transform:translateX(0)}
-  78%{transform:translateX(5px)}
-  88%{transform:translateX(1px)}
-}
-
-@keyframes ripple{
-  from{transform:scale(.2);opacity:1}
-  to{transform:scale(25);opacity:0}
+  0%,60%,100%{
+    transform:translateX(0);
+  }
+  74%{
+    transform:translateX(4px);
+  }
+  88%{
+    transform:translateX(0);
+  }
 }
 
 @keyframes scrollArrow{
-  0%,100%{transform:translateY(0)}
-  50%{transform:translateY(5px)}
+  0%,100%{
+    transform:translateY(0);
+  }
+  50%{
+    transform:translateY(5px);
+  }
 }
 
 @keyframes mergeItem{
   0%{
     opacity:0;
-    transform:translate(var(--x),var(--y)) scale(.75);
+    transform:translate(var(--x),var(--y)) scale(.65);
   }
-  10%,39%{
+  9%{
     opacity:1;
     transform:translate(var(--x),var(--y)) scale(1);
   }
-  56%,100%{
+  43%{
+    opacity:1;
+    transform:translate(var(--x),var(--y)) scale(1);
+  }
+  60%{
     opacity:0;
-    transform:translate(0,0) scale(.3);
+    transform:translate(0,0) scale(.25);
+  }
+  100%{
+    opacity:0;
+    transform:translate(0,0) scale(.25);
   }
 }
 
-@keyframes flowPerson{
-  0%,47%{opacity:1;transform:scale(1)}
-  57%,92%{opacity:0;transform:scale(.55)}
-  100%{opacity:1;transform:scale(1)}
+@keyframes mergeText{
+  0%,8%{
+    opacity:0;
+    transform:translate(-50%,-40%) scale(.9);
+  }
+  17%,44%{
+    opacity:1;
+    transform:translate(-50%,-50%) scale(1);
+  }
+  60%,100%{
+    opacity:0;
+    transform:translate(-50%,-50%) scale(.4);
+  }
 }
 
 @keyframes flowResult{
-  0%,65%{opacity:0;transform:scale(.7)}
-  73%{opacity:1;transform:scale(1.04)}
-  78%,91%{opacity:1;transform:scale(1)}
-  100%{opacity:0;transform:scale(.8)}
+  0%,65%{
+    opacity:0;
+    transform:translate(-50%,-50%) scale(.65);
+  }
+  73%{
+    opacity:1;
+    transform:translate(-50%,-50%) scale(1.045);
+  }
+  78%,92%{
+    opacity:1;
+    transform:translate(-50%,-50%) scale(1);
+  }
+  100%{
+    opacity:0;
+    transform:translate(-50%,-50%) scale(.85);
+  }
+}
+
+@keyframes ringFade{
+  0%,55%{
+    opacity:1;
+  }
+  68%,94%{
+    opacity:.15;
+  }
+  100%{
+    opacity:1;
+  }
 }
 
 @keyframes blink{
-  0%,49%{opacity:1}
-  50%,100%{opacity:0}
+  0%,49%{
+    opacity:1;
+  }
+  50%,100%{
+    opacity:0;
+  }
 }
 
 @keyframes badgeEnter{
-  from{opacity:0;transform:translateY(7px) scale(.85)}
-  to{opacity:1;transform:translateY(0) scale(1)}
+  from{
+    opacity:0;
+    transform:translateY(12px) scale(.8) rotate(-3deg);
+  }
+  to{
+    opacity:1;
+    transform:translateY(0) scale(1) rotate(0);
+  }
 }
 
-@keyframes socialLift{
-  0%,60%,100%{transform:translateY(0)}
-  73%{transform:translateY(-6px)}
-  86%{transform:translateY(0)}
+@keyframes badgeLine{
+  0%,100%{
+    transform:scaleX(.65);
+    opacity:.5;
+  }
+  50%{
+    transform:scaleX(1);
+    opacity:1;
+  }
 }
 
-@keyframes addressEnter{
-  from{opacity:0;transform:translateY(7px)}
-  to{opacity:1;transform:translateY(0)}
+@keyframes socialScroll{
+  from{
+    transform:translateX(0);
+  }
+  to{
+    transform:translateX(-50%);
+  }
 }
 
-@keyframes barGrow{
-  from{transform:scaleX(0)}
-  to{transform:scaleX(1)}
+@keyframes socialFloat{
+  0%,65%,100%{
+    transform:translateY(0);
+  }
+  77%{
+    transform:translateY(-6px);
+  }
+  88%{
+    transform:translateY(0);
+  }
 }
 
-/* TABLET */
+@keyframes addressChange{
+  from{
+    opacity:0;
+    transform:translateY(8px);
+  }
+  to{
+    opacity:1;
+    transform:translateY(0);
+  }
+}
+
+@keyframes underlineMove{
+  0%{
+    transform:scaleX(0);
+  }
+  65%{
+    transform:scaleX(1);
+  }
+  100%{
+    transform:scaleX(1);
+    opacity:0;
+  }
+}
+
+@keyframes chartDraw{
+  to{
+    stroke-dashoffset:0;
+  }
+}
+
+/* =========================================
+   TABLET
+   ========================================= */
 
 @media(max-width:900px){
   .features{
@@ -3060,46 +3533,35 @@ body{
 
   .feature{
     grid-template-columns:1fr;
-    gap:48px;
-    padding:90px 0;
+    gap:50px;
+    padding:95px 0;
   }
 
   .feature.reverse .feature-copy{
     order:0;
   }
 
-  .feature-copy{
-    max-width:580px;
-  }
-
-  .feature-copy h2{
-    max-width:530px;
-  }
-
-  .footer-main{
-    flex-direction:column;
-    gap:40px;
-  }
-
-  .footer-links{
-    justify-content:space-between;
-    gap:25px;
-  }
-
   .hero h1{
     font-size:clamp(90px,15vw,135px);
   }
+
+  .feature-copy{
+    max-width:580px;
+  }
 }
 
-/* MOBILE */
+/* =========================================
+   MOBILE
+   ========================================= */
 
 @media(max-width:600px){
   .hero{
+    min-height:100svh;
     justify-content:flex-start;
     padding:
-      clamp(135px,22svh,230px)
+      clamp(145px,25svh,235px)
       20px
-      calc(28px + env(safe-area-inset-bottom));
+      calc(24px + env(safe-area-inset-bottom));
   }
 
   .hero-content{
@@ -3107,131 +3569,200 @@ body{
   }
 
   .hero h1{
-    font-size:clamp(70px,17.8vw,100px);
-    letter-spacing:-.085em;
+    font-size:clamp(68px,17.8vw,96px);
+    letter-spacing:-.087em;
+    line-height:1.15;
   }
 
   .hero-description{
+    max-width:320px;
     font-size:17px;
-    max-width:330px;
     line-height:1.6;
-    margin:25px auto 29px!important;
-    letter-spacing:-.025em;
-    text-wrap:balance;
+    letter-spacing:-.027em;
+    margin:25px auto 28px!important;
+  }
+
+  .claim-wrap{
+    max-width:390px;
   }
 
   .claim-form{
-    flex-direction:column;
-    gap:11px;
+    flex-direction:row;
+    gap:9px;
+    align-items:stretch;
   }
 
   .username-field{
-    border-radius:17px;
-    min-height:56px;
-    padding:0 17px;
+    min-height:53px;
+    border-radius:16px;
+    padding:0 15px;
     font-size:16px;
   }
 
   .username-field input{
-    height:54px;
+    height:51px;
+    font-size:16px;
   }
 
   .claim-button{
-    width:100%;
-    min-height:55px;
-    border-radius:17px;
-    font-size:16px!important;
-    letter-spacing:-.02em;
+    width:53px;
+    height:53px;
+    min-height:53px;
+    flex-shrink:0;
+    border-radius:16px;
+    padding:0!important;
+  }
+
+  .desktop-claim{
+    display:none;
+  }
+
+  .claim-button .fa-arrow-right{
+    font-size:18px;
   }
 
   .claim-note{
-    font-size:13px;
-    margin-top:17px!important;
+    font-size:12px;
+    margin-top:15px!important;
     gap:7px;
   }
 
+  .claim-note i{
+    font-size:11px;
+  }
+
   .profile-count{
-    margin-top:31px;
+    margin-top:43px;
   }
 
-  .avatar-stack .avatar{
-    width:38px;
-    height:38px;
+  .avatar-stack>span{
+    width:29px;
+    height:29px;
+    font-size:10px;
+    border-width:2px;
   }
 
-  .avatar-stack .avatar+.avatar{
-    margin-left:-9px;
+  .avatar-stack>span+span{
+    margin-left:-7px;
   }
 
-  .count-number{
-    font-size:29px;
+  .count-copy{
+    margin-top:8px;
+    gap:5px;
+  }
+
+  .count-copy strong{
+    font-size:17px;
+  }
+
+  .count-copy>span{
+    font-size:12px;
+  }
+
+  .profile-count>small{
+    font-size:10px;
   }
 
   .scroll-link{
     margin-top:auto;
-    padding-top:48px;
+    padding-top:60px;
     font-size:13px;
   }
 
+  .scroll-link i{
+    font-size:12px;
+  }
+
   .intro{
-    padding:105px 20px 85px;
+    padding:95px 20px 75px;
   }
 
   .linkitin h2{
-    font-size:clamp(35px,9.3vw,48px);
-    line-height:1.12;
+    font-size:clamp(35px,9vw,47px);
+    line-height:1.13;
     letter-spacing:-.057em;
   }
 
   .intro-text{
+    margin-top:21px!important;
     font-size:17px;
     line-height:1.75;
   }
 
-  .flow{
-    height:340px;
-    margin:22px auto;
+  .everything{
+    margin-top:28px;
   }
 
-  .flow-chip{
-    padding:11px;
-    width:50px;
-    height:50px;
-    justify-content:center;
-    border-radius:16px;
+  .flow-stage{
+    height:380px;
   }
 
-  .flow-chip i{
-    font-size:23px;
+  .flow-ring-one{
+    width:88%;
+    height:80%;
   }
 
-  .flow-chip span{
-    display:none;
+  .flow-ring-two{
+    width:59%;
+    height:55%;
   }
 
-  .flow-person .avatar{
-    height:67px;
-    width:67px;
-    border-width:3px;
+  .flow-node-0{
+    --x:0%;
+    --y:-39%;
+  }
+
+  .flow-node-1{
+    --x:34%;
+    --y:-23%;
+  }
+
+  .flow-node-2{
+    --x:34%;
+    --y:23%;
+  }
+
+  .flow-node-3{
+    --x:0%;
+    --y:39%;
+  }
+
+  .flow-node-4{
+    --x:-34%;
+    --y:23%;
+  }
+
+  .flow-node-5{
+    --x:-34%;
+    --y:-23%;
+  }
+
+  .flow-node-inner{
+    font-size:11px;
+    gap:5px;
+  }
+
+  .flow-node-inner i{
+    font-size:25px;
+    padding:5px;
+  }
+
+  .flow-node-inner span{
+    max-width:105px;
+    white-space:normal;
+    line-height:1.25;
+  }
+
+  .flow-bio{
+    width:54%;
+    font-size:13px;
+    line-height:1.55;
   }
 
   .flow-result{
     font-size:14px;
-    padding:13px 16px;
+    padding:14px 18px;
     border-radius:15px;
-  }
-
-  .intro-words{
-    gap:7px;
-  }
-
-  .intro-words span{
-    font-size:12px;
-    padding:7px 11px;
-  }
-
-  .intro-ending{
-    font-size:23px;
   }
 
   .features{
@@ -3239,174 +3770,281 @@ body{
   }
 
   .feature{
-    padding:78px 0;
-    gap:40px;
+    padding:82px 0;
+    gap:44px;
   }
 
   .eyebrow{
-    font-size:15px;
+    font-size:14px;
     margin-bottom:17px;
+    gap:9px;
+  }
+
+  .eyebrow i{
+    font-size:16px;
   }
 
   .feature-copy>p{
     font-size:17px;
-    line-height:1.7;
+    line-height:1.72;
     margin-top:20px;
   }
 
-  .bio-output{
-    min-height:230px;
-    padding:19px;
+  .bio-prompt{
+    font-size:15px;
   }
 
-  .bio-output p{
-    font-size:16px;
+  .bio-generated{
+    min-height:210px;
   }
 
-  .about-example>p{
-    font-size:16px;
+  .bio-generated p{
+    font-size:17px;
   }
 
-  .about-details span{
-    font-size:12px;
-    padding:7px 10px;
+  .badge-display{
+    min-height:115px;
+  }
+
+  .main-badge{
+    font-size:21px;
+    padding:14px 22px;
+  }
+
+  .main-badge i{
+    font-size:19px;
+  }
+
+  .badge-decoration{
+    width:23px;
   }
 
   .badge-options{
-    gap:7px;
+    gap:8px 16px;
+    margin:20px auto;
   }
 
   .badge-options button{
-    padding:9px 11px;
+    font-size:13px;
+  }
+
+  .social-animation{
+    gap:38px;
+    padding:22px 0;
+  }
+
+  .social-item{
+    width:90px;
+    gap:10px;
+  }
+
+  .social-item i{
+    font-size:32px;
+  }
+
+  .social-item span{
     font-size:12px;
-  }
-
-  .social-grid{
-    gap:22px 5px;
-  }
-
-  .social-item>span{
-    height:53px;
-    width:53px;
-    border-radius:16px;
-    font-size:24px;
-  }
-
-  .social-item small{
-    font-size:11px;
   }
 
   .promotion-row{
-    padding:12px;
-    border-radius:17px;
-    gap:12px;
+    gap:14px;
+    padding:17px 3px;
   }
 
-  .promotion-icon{
-    width:45px;
-    height:45px;
+  .promotion-symbol{
+    font-size:19px;
+    min-width:25px;
   }
 
-  .promotion-row strong{
-    font-size:14px;
+  .promotion-copy strong{
+    font-size:15px;
   }
 
-  .promotion-row small{
+  .promotion-copy span{
     font-size:12px;
   }
 
-  .song-row{
-    padding:14px;
-    gap:13px;
+  .song-content{
+    padding:21px 3px;
+    gap:17px;
   }
 
-  .song-cover{
-    width:55px;
-    height:55px;
+  .song-icon{
+    font-size:43px;
+  }
+
+  .song-info strong{
+    font-size:22px;
   }
 
   .address-text{
-    font-size:clamp(22px,6.5vw,30px);
+    font-size:clamp(22px,6.7vw,31px);
   }
 
-  .analytics{
-    padding:21px;
+  .address-examples{
+    gap:15px;
+  }
+
+  .address-examples span{
+    font-size:12px;
+  }
+
+  .share-icons{
+    gap:5px;
+  }
+
+  .share-icons i{
+    font-size:26px;
+  }
+
+  .share-icons span{
+    font-size:10px;
+  }
+
+  .share-link>span{
+    font-size:16px;
+  }
+
+  .analytics-heading strong{
+    font-size:33px;
+  }
+
+  .analytics-list span{
+    font-size:12px;
+  }
+
+  .analytics-list strong{
+    font-size:20px;
+  }
+
+  .analytics-list>div+div{
+    padding-left:12px;
+  }
+
+  .search-platform strong{
+    font-size:31px;
+  }
+
+  .search-result h3{
+    font-size:19px;
+  }
+
+  .privacy-row{
+    gap:15px;
+  }
+
+  .privacy-row strong{
+    font-size:16px;
+  }
+
+  .privacy-row p{
+    font-size:14px;
   }
 
   .growth{
     padding:100px 21px;
+    margin:0 20px;
   }
 
   .growth h2{
-    font-size:clamp(40px,10vw,54px);
+    font-size:clamp(39px,9.8vw,52px);
   }
 
   .growth p{
     font-size:17px;
+    margin:22px auto 30px;
   }
 
-  .growth-icons{
-    gap:9px;
-  }
-
-  .growth-icons span{
-    width:39px;
-    height:39px;
-    font-size:19px;
-    border-radius:12px;
+  .growth-people .avatar-stack>span{
+    width:37px;
+    height:37px;
+    font-size:13px;
   }
 
   .final-cta{
-    padding:110px 20px;
+    padding:105px 20px;
+  }
+
+  .final-cta h2{
+    font-size:clamp(48px,12vw,66px);
   }
 
   .final-cta>.reveal>p{
     font-size:17px;
-    margin:17px auto 28px;
+    margin:20px auto 28px;
   }
 
   .footer{
-    padding:52px 21px 75px;
+    padding:0 20px 75px;
   }
 
-  .footer-links{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:30px;
+  .footer-top{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:4px;
+    padding:25px 0;
+  }
+
+  .footer-logo{
+    font-size:30px;
+  }
+
+  .footer-top>span{
+    font-size:13px;
+  }
+
+  .footer-row{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px;
+    padding:18px 0;
+  }
+
+  .footer-row strong{
+    grid-column:1/-1;
+    font-size:14px;
+  }
+
+  .footer-row a{
+    font-size:12px;
+    overflow-wrap:anywhere;
   }
 
   .footer-bottom{
-    margin-top:38px;
     font-size:12px;
+    gap:10px;
+    padding-top:23px;
   }
 
   .motion-toggle{
     right:13px;
-    bottom:calc(14px + env(safe-area-inset-bottom));
-    width:37px;
-    height:37px;
+    bottom:calc(13px + env(safe-area-inset-bottom));
+    width:35px;
+    height:35px;
+    font-size:11px!important;
   }
 }
 
-/* SHORT MOBILE SCREENS */
+/* SHORT PHONES */
 
 @media(max-width:600px) and (max-height:740px){
   .hero{
-    padding-top:clamp(80px,14svh,120px);
+    padding-top:clamp(95px,18svh,140px);
   }
 
   .hero-description{
-    margin:20px auto 24px!important;
+    margin:20px auto 25px!important;
   }
 
   .profile-count{
-    margin-top:25px;
+    margin-top:33px;
   }
 
   .scroll-link{
-    padding-top:32px;
+    padding-top:45px;
   }
 }
+
+/* VERY SMALL PHONES */
 
 @media(max-width:360px){
   .hero{
@@ -3421,22 +4059,47 @@ body{
     font-size:16px;
   }
 
+  .username-field{
+    padding:0 12px;
+  }
+
+  .claim-button{
+    width:50px;
+    height:52px;
+    min-height:52px;
+  }
+
   .claim-note{
-    font-size:12px;
+    font-size:11px;
   }
 
   .features{
     padding-inline:17px;
   }
 
-  .social-item>span{
-    width:47px;
-    height:47px;
+  .flow-stage{
+    height:365px;
   }
 
-  .share-actions button,
-  .share-actions a{
-    font-size:13px;
+  .flow-bio{
+    font-size:12px;
+  }
+
+  .flow-node-inner span{
+    max-width:84px;
+    font-size:10px;
+  }
+
+  .share-icons span{
+    font-size:9px;
+  }
+
+  .share-icons i{
+    font-size:24px;
+  }
+
+  .footer-row a{
+    font-size:11px;
   }
 }
 
@@ -3459,16 +4122,47 @@ body{
     transform:none;
   }
 
-  .flow-item{
+  .flow-node{
     transform:translate(var(--x),var(--y));
+    opacity:1;
   }
 
-  .flow-person{
+  .flow-bio{
     display:none;
   }
 
   .flow-result{
+    transform:translate(-50%,-50%);
     opacity:1;
+  }
+
+  .chart-path{
+    stroke-dashoffset:0!important;
+  }
+
+  .social-animation{
+    mask-image:none;
+    -webkit-mask-image:none;
+    overflow:visible;
+  }
+
+  .social-track{
+    width:100%;
+  }
+
+  .social-group{
+    width:100%;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:20px 0;
+  }
+
+  .social-group[aria-hidden=true]{
+    display:none;
+  }
+
+  .social-item{
+    width:25%;
   }
 
   .motion-toggle{
