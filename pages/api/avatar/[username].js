@@ -1,3 +1,4 @@
+import {publicUser} from "../../../lib/publicUser";
 // pages/api/avatar/[username].js
 // Serves the user's avatar as a real image URL.
 // WhatsApp / Instagram / Twitter crawlers cannot load base64 data URLs
@@ -14,7 +15,7 @@ export default async function handler(req, res) {
     const client = await clientPromise;
     const db     = client.db(process.env.DB_NAME);
     const user   = await db.collection("users").findOne(
-      { username: username.toLowerCase() },
+      publicUser(username.toLowerCase()),
       { projection: { avatar: 1, _id: 0 } }
     );
 
