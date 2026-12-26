@@ -27,11 +27,11 @@ export default async function handler(req, res) {
       username: user.username || "",
       name: user.name || "",
       dob: user.dob || null,
-      bio: user.bio || "",
+      bio: user.aboutme || "",
       aboutme: user.aboutme || "",
       socialProfiles: user.socialProfiles || {},
       links: user.links || [],
-      interests: user.interests || {},
+      interests: { role: user.interests?.role || "" },
       favSong: user.favSong || "",
       favArtist: user.favArtist || "",
     });
