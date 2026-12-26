@@ -1,565 +1,84 @@
 import { publicUser } from "../lib/publicUser";
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clientPromise from "../lib/mongodb";
 import ItinScoreBadge from "../components/ItinScoreBadge";
-
 import { PLAT, socialUrl, roleInfo, moods, visibleLink } from "../lib/design";
 import QR from "../components/QR";
-function linkIcon(title = "") {
-  if (/shop|store|buy/i.test(title)) return "fas fa-bag-shopping";
-  if (/portfolio|work/i.test(title)) return "fas fa-briefcase";
-  if (/video|watch/i.test(title)) return "fas fa-play";
-  if (/contact|book/i.test(title)) return "fas fa-envelope";
-  return "fas fa-link";
-}
-const safeUrl = (u = "") => (/^(https?:|mailto:|tel:)/i.test(u) ? u : "#");
 
+const safeUrl = (url = "") => /^(https?:|mailto:|tel:)/i.test(url) ? url : "#";
+const track = (username, event) => fetch("/api/track", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,event}),keepalive:true}).catch(()=>{});
 function calcAge(dob) {
   if (!dob) return null;
-  const t = new Date(),
-    b = new Date(dob + "T00:00:00");
-  let a = t.getFullYear() - b.getFullYear();
-  if (
-    t.getMonth() < b.getMonth() ||
-    (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())
-  )
-    a--;
-  return a > 0 ? a : null;
+  const b = new Date(`${dob}T00:00:00`), t = new Date();
+  if (Number.isNaN(b.getTime())) return null;
+  let years = t.getFullYear()-b.getFullYear();
+  if(t.getMonth()<b.getMonth()||(t.getMonth()===b.getMonth()&&t.getDate()<b.getDate())) years--;
+  return years > 0 ? years : null;
 }
-
-const track = (username, event) =>
-  fetch("/api/track", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, event }),
-  }).catch(() => {});
-
+function shareURL(label, url) {
+  const u=encodeURIComponent(url);
+  const paths={WhatsApp:`https://wa.me/?text=${u}`,Telegram:`https://t.me/share/url?url=${u}`,X:`https://twitter.com/intent/tweet?url=${u}`,Facebook:`https://www.facebook.com/sharer/sharer.php?u=${u}`,LinkedIn:`https://www.linkedin.com/sharing/share-offsite/?url=${u}`,Reddit:`https://www.reddit.com/submit?url=${u}`,Email:`mailto:?body=${u}`};
+  return paths[label];
+}
 const CSS = `
-*{box-sizing:border-box}
-body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variable",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.profile{--tone:color-mix(in srgb,var(--b) 38%,white);--ease:cubic-bezier(.2,0,0,1);background:white;min-height:100svh;max-width:580px;margin:auto;text-align:center;overflow-wrap:anywhere}
-.profile :is(h1,p){margin:0}
-.profile a{color:inherit;text-decoration:none}
-.profile button{font:inherit;color:inherit;cursor:pointer;border:0}
-.profile :is(button,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .27s var(--ease),background-color .25s,border-radius .3s var(--ease),box-shadow .3s}
-.profile :focus-visible{outline:3px solid #2463b7;outline-offset:3px}
-.photo{height:clamp(270px,min(102vw,52svh),448px);position:relative;overflow:hidden;display:grid;place-items:center;background:var(--tone);color:var(--ink);font-weight:680;font-size:88px}
-.photo.noPhoto{height:230px}
-.photo img{position:absolute;inset:0;object-fit:cover;object-position:50% 28%;width:100%;height:100%;animation:portraitIn .85s var(--ease) both}
-.photo:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 56%,#ffffff54 72%,#ffffffef 94%,white)}
-.profile .share,.profile .x{width:46px;height:46px;border-radius:50%;background:white;display:grid;place-items:center;font-size:18px}
-.profile .share{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:1;box-shadow:0 2px 8px #17263017;color:#202124}
-.profile h1{position:relative;font-size:clamp(2.15rem,9.6vw,3.15rem);font-weight:690;line-height:1.08;letter-spacing:-.052em;margin:-48px 18px 0;text-wrap:balance}
-.profile h1.long{font-size:clamp(1.85rem,7.6vw,2.5rem)}
-.profile .hello{color:var(--ink);font-weight:550;margin-top:7px}
-.pills,.socials{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
-.pills{gap:6px;padding:0 10px;margin-top:15px;animation:enter .58s .09s backwards}
-.profile .pill{display:inline-flex;gap:5px;align-items:center;border-radius:30px;background:#f2f4f6;color:#45484e;padding:7px 10px;font-size:.79rem;font-weight:580;line-height:1.35;max-width:100%}
-.pill i{font-size:11px}
-.profile .role{background:var(--tone);color:var(--ink)}
-.content{padding:0 clamp(16px,5vw,32px) max(32px,env(safe-area-inset-bottom));min-width:0}
-.profile .bio{margin:19px auto 0;max-width:39ch;white-space:pre-line;color:#51545b;font-size:clamp(1rem,.9rem + .47vw,1.155rem);line-height:1.58;text-wrap:pretty;letter-spacing:-.012em}
-.socials{gap:clamp(6px,2vw,12px);margin:21px auto 0}
-.soc,.ic,.play{display:grid;place-items:center;background:#f2f4f7;width:48px;height:48px;border-radius:50%;font-size:20px;flex:none}
-.links{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:26px}
-.socials:empty,.links:empty{display:none}
-.profile .link{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#f6f7f9;border-radius:24px;padding:14px 19px 14px 14px;font-size:clamp(1rem,.94rem + .32vw,1.15rem);font-weight:630;letter-spacing:-.02em}
-.ic{border-radius:16px;width:46px;height:46px;background:white;overflow:hidden}
-.ic img{width:100%;height:100%;object-fit:cover}
-.links .link:first-child{background:var(--tone)}
-.links .link:first-child .ic{color:var(--ink)}
-.grow{min-width:0;flex:1}
-.grow small,.grow em{display:block;font-weight:450;font-size:13px;color:#5b6069;letter-spacing:0}
-.grow em{font-style:normal;letter-spacing:.12em;font-size:10px;font-weight:650}
-.out{width:21px;flex:none;transition:transform .3s var(--ease)}
-.play{width:36px;height:36px;font-size:13px;background:white}
-.song{margin-top:12px}
-.song iframe{border:0;border-radius:18px;margin-top:12px}
-.profile .open,.profile .foot{font-size:14px;font-weight:560;display:inline-block;padding:12px;color:var(--ink)}
-.profile .foot{margin-top:20px;color:#565c66}
-.back{position:fixed;inset:0;background:#13192259;z-index:20;display:flex;align-items:end;justify-content:center;animation:fade .22s both}
-.sheet{background:white;border-radius:32px 32px 0 0;padding:12px 14px max(24px,env(safe-area-inset-bottom));width:min(100%,490px);max-height:85svh;overflow:auto;animation:enter .4s var(--ease) both}
-.handle{background:#dadce0;width:36px;height:4px;border-radius:4px;margin:0 auto 12px}
-.head{display:flex;align-items:center;text-align:left;padding:8px}
-.profile .x{font-size:23px;background:#f4f5f7}
-.grid{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
-.profile .grid>*{display:grid;place-items:center;width:76px;font-size:12px;background:white;gap:5px}
-.grid i{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#f3f5f8;font-size:20px}
-.sheet input{width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid #ddd}
-.up{animation:enter .55s var(--ease) backwards}
-@keyframes portraitIn{from{transform:scale(1.035);opacity:.55}}
-@keyframes fade{from{opacity:0}}
-@keyframes enter{from{opacity:0;translate:0 13px}}
-@media(hover:hover){
-.profile :is(.soc,.share):hover{background:var(--tone);border-radius:17px;transform:translateY(-2px)}
-.profile .link:hover{transform:translateY(-2px);box-shadow:0 5px 14px #2021240f;border-radius:19px}
-.link:hover .out{transform:translate(2px,-2px)}
-.profile .foot:hover{text-decoration:underline}
-}
-.profile :is(.soc,.link,.share,.grid>*,button.pill):active{transform:scale(.965)}
-@media(max-width:370px){.soc{width:44px;height:44px}.profile .pill{font-size:12px;padding:6px 8px}.pills{gap:5px}}
-@media(min-width:581px){.profile{margin:4vh auto;min-height:auto;border-radius:36px;overflow:hidden}.back{align-items:center}.sheet{border-radius:28px}.handle{display:none}}
-@media(min-width:960px){
-body{display:grid;align-items:center;min-height:100svh}
-.profile{width:min(92vw,1060px);max-width:none;display:grid;grid-template-columns:48% 52%;align-items:center}
-.identity{align-self:stretch;display:flex;flex-direction:column;padding-bottom:42px}
-.photo{flex:1;min-height:455px;max-height:660px;border-radius:0 32px 0 0}
-.content{padding:48px clamp(32px,4vw,56px)}
-.profile .bio{margin-top:0;font-size:1.22rem}
-.profile .foot{margin-bottom:-12px}
-}
-@media(prefers-reduced-motion:reduce){.profile *,.profile *:before,.profile *:after{animation:none!important;transition:none!important}}
-
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{color-scheme:light}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f1f0ec;color:#171714;font-family:'DM Sans',sans-serif;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer}a{text-decoration:none;color:inherit}button,a{-webkit-tap-highlight-color:transparent}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #456cff;outline-offset:4px}
+.lp{--ease:cubic-bezier(.22,1,.36,1);--ink:#171714;--line:#deded9;--muted:#777873;--white:#fafaf7;min-height:100svh;max-width:1480px;margin:auto;background:var(--white);overflow:hidden}
+.lp-header{height:74px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);border-bottom:1px solid var(--line);gap:18px}
+.lp-brand{display:flex;align-items:center;gap:10px;font:700 20px 'Space Grotesk',sans-serif;letter-spacing:-.075em}.lp-mark{width:22px;height:22px;background:var(--ink);display:grid;place-items:center;color:white;font-size:15px;font-weight:700;transform:skew(-8deg)}
+.lp-headright{display:flex;align-items:center;gap:20px}.lp-index{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap}.lp-btn{border:1px solid var(--ink);background:var(--ink);color:#fff;min-height:42px;padding:0 17px;display:inline-flex;justify-content:center;align-items:center;gap:12px;font-size:12px;font-weight:800;letter-spacing:.055em;text-transform:uppercase;transition:background .26s,color .26s,transform .35s var(--ease)}.lp-btn:hover{background:transparent;color:var(--ink);transform:translateY(-2px)}.lp-btn svg{width:17px;height:17px}
+.lp-main{display:grid;grid-template-columns:minmax(0,48%) minmax(0,52%);min-height:min(790px,calc(100svh - 74px))}.lp-photo{position:relative;overflow:hidden;min-height:700px;background:#dbdcd7}.lp-photo img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center 27%;animation:lp-image 1.2s var(--ease) both}.lp-photo:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 58%,rgba(0,0,0,.33) 100%);pointer-events:none}.lp-fallback{position:absolute;inset:0;display:grid;place-items:center;font:700 clamp(110px,20vw,280px) 'Space Grotesk';color:#565b55;background:linear-gradient(125deg,#dedfda,#b3bcb4)}.lp-photo-label{position:absolute;bottom:28px;left:clamp(24px,4vw,60px);z-index:1;color:#fff;font-size:10px;letter-spacing:.23em;font-weight:700;text-transform:uppercase}.lp-photo-label:before{content:'';display:inline-block;background:#f9f9f7;width:21px;height:1px;vertical-align:middle;margin-right:10px}
+.lp-details{padding:clamp(34px,5.4vw,88px) clamp(22px,5vw,82px) 34px;display:flex;flex-direction:column;justify-content:center;min-width:0}.lp-kicker{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:10px;letter-spacing:.19em;color:#6b6d65;text-transform:uppercase;margin-bottom:18px}.lp-kicker:after{content:'';height:1px;background:var(--line);flex:1;max-width:70px}.lp-name{font:700 clamp(54px,7.6vw,116px)/.91 'Space Grotesk',sans-serif;letter-spacing:-.092em;overflow-wrap:anywhere;margin:0;max-width:10ch;animation:lp-up .8s .07s both}.lp-name.long{font-size:clamp(42px,6.5vw,88px);letter-spacing:-.075em}.lp-handle{font:600 14px 'Space Grotesk',sans-serif;color:#898984;letter-spacing:-.02em;margin:17px 0 0}.lp-meta{display:flex;gap:8px 20px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;margin-top:32px}.lp-meta span,.lp-meta button{background:none;border:0;padding:0;color:#60635b;font-size:11px;font-weight:700;letter-spacing:.03em}.lp-meta .lp-role{color:var(--ink)}.lp-meta button{text-decoration:underline;text-underline-offset:4px}.lp-score{display:inline-flex;align-items:center}.lp-bio{font-size:clamp(15px,1.65vw,19px);line-height:1.65;white-space:pre-line;max-width:46ch;letter-spacing:-.018em;color:#4a4b46;margin:25px 0 0;animation:lp-up .7s .14s both}.lp-socials{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}.lp-social{width:45px;height:45px;display:grid;place-items:center;border:1px solid #d8d9d3;background:transparent;transition:background .25s,color .25s,transform .3s var(--ease)}.lp-social i{font-size:18px}.lp-social:hover{background:var(--ink);color:#fff;transform:translateY(-3px)}
+.lp-links{margin-top:35px}.lp-sectionhead{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:0 0 13px;font-size:10px;letter-spacing:.2em;font-weight:800;text-transform:uppercase}.lp-sectionhead span:last-child{color:#999b92}.lp-link{display:flex;align-items:center;gap:16px;padding:17px 0;min-height:73px;border-top:1px solid var(--line);transition:padding .3s var(--ease),color .25s}.lp-link:last-child{border-bottom:1px solid var(--line)}.lp-link:hover{padding-left:10px}.lp-link-number{color:#a1a29d;font:600 12px 'Space Grotesk',sans-serif;flex:0 0 26px}.lp-link-art{width:40px;height:40px;display:grid;place-items:center;background:#edeee9;flex:none}.lp-link-art img{width:100%;height:100%;object-fit:cover}.lp-link-art i{font-size:16px}.lp-link-title{font:600 clamp(15px,1.5vw,18px) 'Space Grotesk',sans-serif;letter-spacing:-.04em;flex:1;min-width:0;overflow-wrap:anywhere}.lp-arrow{width:22px;height:22px;transition:transform .32s var(--ease)}.lp-link:hover .lp-arrow{transform:translate(3px,-3px)}
+.lp-song{margin-top:30px;border:1px solid var(--line)}.lp-song-trigger{width:100%;display:flex;gap:13px;align-items:center;text-align:left;padding:12px;background:#eeefea;border:0}.lp-song-cover{width:52px;height:52px;background:#191b18;display:grid;place-items:center;color:#fff;flex:none}.lp-song-cover img{width:100%;height:100%;object-fit:cover}.lp-song-cover i{font-size:23px}.lp-song-info{flex:1;min-width:0}.lp-song-eyebrow{display:block;font-size:9px;font-weight:800;letter-spacing:.18em;color:#73756e;margin-bottom:4px}.lp-song-title{display:block;font:700 15px 'Space Grotesk',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lp-song-artist{display:block;font-size:11px;color:#747670;margin-top:3px}.lp-song-toggle{font-size:11px;font-weight:800;letter-spacing:.04em;flex:none}.lp-song-player{padding:10px;background:#eeefea}.lp-song-player iframe{display:block;border:0;width:100%;height:152px;border-radius:0}
+.lp-foot{display:flex;align-items:center;justify-content:space-between;padding:19px clamp(20px,5vw,76px);border-top:1px solid var(--line);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;gap:15px}.lp-foot a{text-decoration:underline;text-underline-offset:5px}.lp-foot span{color:#999b95}
+.lp-overlay{position:fixed;inset:0;z-index:90;background:rgba(15,16,14,.65);display:flex;justify-content:flex-end;animation:lp-fade .3s both;backdrop-filter:blur(5px)}.lp-drawer{background:var(--white);width:min(100%,500px);height:100%;overflow-y:auto;padding:clamp(23px,4vw,42px);box-shadow:-20px 0 75px #0002;animation:lp-slide .45s var(--ease) both}.lp-drawer-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.lp-drawer-kicker{font-size:10px;letter-spacing:.2em;color:#83857d;font-weight:800}.lp-drawer h2{font:700 clamp(44px,8vw,66px)/1 'Space Grotesk';letter-spacing:-.075em;margin:13px 0 7px}.lp-close{border:1px solid var(--line);background:none;width:40px;height:40px;font:500 23px 'Space Grotesk'}.lp-share-desc{color:#797a74;font-size:13px;line-height:1.6;margin:0 0 30px}.lp-url-label{font-size:10px;letter-spacing:.15em;font-weight:800;margin-bottom:9px}.lp-url-wrap{display:flex;border:1px solid #c7c9c2;min-height:51px}.lp-url-wrap input{border:0;background:transparent;padding:0 14px;min-width:0;width:100%;font-size:12px;outline:0}.lp-copy{background:var(--ink);color:#fff;border:0;padding:0 17px;white-space:nowrap;font-size:11px;font-weight:800}.lp-share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:27px 0}.lp-share-option{background:#f0f0eb;min-height:58px;border:1px solid #dfe0d9;display:flex;align-items:center;gap:12px;text-align:left;padding:13px;font-weight:700;font-size:12px;transition:background .2s,transform .3s var(--ease)}.lp-share-option:hover{background:#e3e6df;transform:translateY(-2px)}.lp-share-option i{font-size:18px;min-width:20px}.lp-qr{border-top:1px solid var(--line);padding:18px 0}.lp-native{width:100%}.lp-modal-end{margin-top:35px;color:#999b93;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+@keyframes lp-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}@keyframes lp-image{from{opacity:.5;transform:scale(1.055)}to{opacity:1;transform:scale(1)}}@keyframes lp-fade{from{opacity:0}to{opacity:1}}@keyframes lp-slide{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@media(max-width:900px){.lp-main{grid-template-columns:minmax(0,45%) minmax(0,55%)}.lp-details{padding:38px 32px}.lp-photo{min-height:710px}.lp-name{font-size:clamp(50px,7.4vw,80px)}}
+@media(max-width:680px){body{background:var(--white)}.lp-header{height:62px;padding:0 20px}.lp-index{display:none}.lp-brand{font-size:19px}.lp-header .lp-btn{min-height:36px;padding:0 12px;font-size:10px}.lp-main{display:block;min-height:0}.lp-photo{min-height:0;height:clamp(310px,104vw,520px)}.lp-photo-label{bottom:20px;left:22px}.lp-details{padding:34px 22px 48px}.lp-kicker{margin-bottom:14px}.lp-name{font-size:clamp(56px,15vw,92px);max-width:100%}.lp-name.long{font-size:clamp(43px,11vw,72px)}.lp-handle{margin-top:13px}.lp-meta{margin-top:25px;padding:14px 0}.lp-bio{margin-top:21px;font-size:16px}.lp-socials{margin-top:23px}.lp-social{height:43px;width:43px}.lp-links{margin-top:34px}.lp-link{min-height:69px;padding:14px 0}.lp-foot{padding:20px 22px;align-items:flex-start;font-size:9px;line-height:1.7}.lp-overlay{align-items:flex-end}.lp-drawer{width:100%;height:auto;max-height:min(90svh,850px);padding:26px 22px max(24px,env(safe-area-inset-bottom));animation:lp-bottom .44s var(--ease) both}.lp-drawer h2{font-size:49px}}@keyframes lp-bottom{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@media(max-width:370px){.lp-name{font-size:52px}.lp-details{padding-inline:17px}.lp-headright{gap:5px}.lp-socials{gap:6px}.lp-link{gap:10px}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 `;
-
-const delay = (n) => ({ animationDelay: `${n * 52}ms` });
-
-export default function ProfilePage({ user, pageUrl }) {
-  const [broken, setBroken] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [birthday, setBirthday] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [share, setShare] = useState(false);
-
-  useEffect(() => {
-    if (user?.username) track(user.username, "view");
-  }, [user?.username]);
-
-  const name = user?.name || "Profile not found";
-  const title = user
-    ? `${user.name} (@${user.username}) | Linkitin`
-    : "Not Found | Linkitin";
-  const bio = user?.aboutme || user?.bio || "";
-  const desc = bio.slice(0, 150) || `${name} on Linkitin`;
-
-  const [, role, badgeIcon] = roleInfo(user?.interests?.role);
-  const [clock, setClock] = useState(null);
-  const age = clock && calcAge(user?.dob);
-  const [showQR, setShowQR] = useState(false);
-  const [a, b, ink] = moods[user?.mood] || ["#e9effa", "#a8ccff", "#174987"];
-  useEffect(() => {
-    const size = window.matchMedia("(max-width:767px)");
-    const update = () => setClock({ date: new Date(), small: size.matches });
-    update();
-    size.addEventListener("change", update);
-    document.addEventListener("visibilitychange", update);
-    const timer = setInterval(update, 15000);
-    return () => {
-      clearInterval(timer);
-      size.removeEventListener("change", update);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
-  const hour = clock?.date.getHours();
-  const hello =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const socials = Object.entries(user?.socialProfiles || {}).filter(
-    ([k, v]) => PLAT[k] && typeof v === "string" && v.trim(),
-  );
-
-  const [manual, setManual] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(pageUrl);
-      setCopied(true);
-    } catch {
-      setManual(true);
-    }
-  };
-  useEffect(() => {
-    if (!share) return;
-    const key = (e) => {
-      if (e.key === "Escape") setShare(false);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [share]);
-  const u = encodeURIComponent(pageUrl || "");
-  const shares = [
-    ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`, "#25D366"],
-
-    [
-      "Snapchat",
-      "fab fa-snapchat",
-      `https://www.snapchat.com/scan?attachmentUrl=${u}`,
-      "#B89B00",
-    ],
-    [
-      "Telegram",
-      "fab fa-telegram",
-      `https://t.me/share/url?url=${u}`,
-      "#26A5E4",
-    ],
-    [
-      "Twitter",
-      "fab fa-x-twitter",
-      `https://twitter.com/intent/tweet?url=${u}`,
-      "#111",
-    ],
-    [
-      "Facebook",
-      "fab fa-facebook-f",
-      `https://facebook.com/sharer/sharer.php?u=${u}`,
-      "#1877F2",
-    ],
-    [
-      "LinkedIn",
-      "fab fa-linkedin-in",
-      `https://linkedin.com/sharing/share-offsite/?url=${u}`,
-      "#0A66C2",
-    ],
-    [
-      "Reddit",
-      "fab fa-reddit-alien",
-      `https://reddit.com/submit?url=${u}`,
-      "#FF4500",
-    ],
-    ["Email", "fas fa-envelope", `mailto:?body=${u}`, "#EA4335"],
-    ["SMS", "fas fa-comment-sms", `sms:?body=${u}`, "#1DB954"],
-  ];
-
-  const jsonLd = user && {
-    "@context": "https://schema.org",
-    "@type": "ProfilePage",
-    url: pageUrl,
-    mainEntity: {
-      "@type": "Person",
-      name: user.name,
-      image: user.avatar || undefined,
-      alternateName: "@" + user.username,
-      knowsAbout: user.interests?.skills,
-      description: bio,
-      sameAs: socials
-        .filter(
-          ([k]) =>
-            k !== "email" &&
-            k !== "whatsapp" &&
-            socialUrl(k, user.socialProfiles[k]) !== "#",
-        )
-        .map(([k, v]) => socialUrl(k, v)),
-    },
-  };
-
-  return (
-    <>
-      <Head>
-        <title>{title}</title>
-        <meta name="description" content={desc} />
-        <meta
-          name="viewport"
-          content="width=device-width,initial-scale=1,viewport-fit=cover"
-        />
-        <meta name="theme-color" content="#ffffff" />
-        <meta name="robots" content={user ? "index, follow" : "noindex"} />
-        <link rel="canonical" href={pageUrl} />
-        <link rel="icon" href="/icon.png" />
-        <meta property="og:type" content="profile" />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={desc} />
-        <meta property="og:url" content={pageUrl} />
-        {user?.avatar && <meta property="og:image" content={user.avatar} />}
-        <meta name="twitter:card" content="summary_large_image" />
-        {jsonLd && (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-            }}
-          />
-        )}
-
-        <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      </Head>
-
-      {!user ? (
-        <main>
-          <h1>Profile not found</h1>
-          <p className="bio">This username doesn't exist yet.</p>
-          <a className="foot" href="/create">
-            Create your profile
-          </a>
-        </main>
-      ) : (
-        <main className="profile" style={{ "--a": a, "--b": b, "--ink": ink }}>
-          <div className="identity">
-            <div
-              className={"photo" + (!user.avatar || broken ? " noPhoto" : "")}
-            >
-              {user.avatar && !broken ? (
-                <img
-                  src={user.avatar}
-                  onError={() => setBroken(true)}
-                  alt={name}
-                />
-              ) : (
-                name.charAt(0)
-              )}
-              <button
-                className="share"
-                onClick={() => {
-                  setShare(true);
-                  track(user.username, "share");
-                }}
-                aria-label="Share"
-              >
-                <i className="fas fa-share-nodes" />
-              </button>
-            </div>
-
-            <h1
-              className={name.length > 16 ? "up long" : "up"}
-              style={delay(1)}
-            >
-              {name}
-            </h1>
-            {user.greeting && clock && <p className="hello">{hello}</p>}
-            <div className="pills">
-              {user.location && (
-                <span className="pill">
-                  <i className="fas fa-location-dot" /> {user.location}
-                </span>
-              )}
-              {age && (
-                <button className="pill" onClick={() => setBirthday(!birthday)}>
-                  {birthday ? (
-                    new Date(user.dob + "T00:00:00").toLocaleDateString(
-                      "en-US",
-                      {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      },
-                    )
-                  ) : (
-                    <>
-                      <i className="fas fa-user" /> {age} y/o
-                    </>
-                  )}
-                </button>
-              )}
-              {role && (
-                <span className="pill role">
-                  <i className={"fas fa-" + badgeIcon} />
-                  <span>{role}</span>
-                </span>
-              )}
-              <ItinScoreBadge username={user.username} />
-            </div>
-          </div>
-          <div className="content">
-            {bio && (
-              <p className="bio up" style={delay(3)}>
-                {bio}
-              </p>
-            )}
-
-            <div className="socials up" style={delay(5)}>
-              {socials.map(([k, v]) => (
-                <a
-                  key={k}
-                  className="soc"
-                  href={socialUrl(k, v)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={PLAT[k][3]}
-                  onClick={() => track(user.username, "link_click")}
-                >
-                  <i className={PLAT[k][0]} />
-                </a>
-              ))}
-            </div>
-
-            <div className="links">
-              {(user.links || [])
-                .filter((l) => visibleLink(l, clock?.date, clock?.small))
-                .map((l, i) => (
-                  <a
-                    key={l.id || i}
-                    className="link up"
-                    style={delay(4 + Math.min(i, 4))}
-                    href={safeUrl(l.url)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => track(user.username, "link_click")}
-                  >
-                    <span className="ic">
-                      {/^(https:|data:)/.test(l.icon || "") ? (
-                        <img src={l.icon} alt="" />
-                      ) : (
-                        <i
-                          className={
-                            /^fa[sb] /.test(l.icon || "") &&
-                            l.icon !== "fas fa-link"
-                              ? l.icon
-                              : linkIcon(l.title)
-                          }
-                        />
-                      )}
-                    </span>
-                    <span className="grow">{l.title}</span>
-                    <svg
-                      className="out"
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    >
-                      <path d="M5 19 19 5M6 5h13v13" />
-                    </svg>
-                  </a>
-                ))}
-            </div>
-
-            {user.favSongTrackId && (
-              <div className="song up" style={delay(6)}>
-                <button
-                  className="link"
-                  aria-expanded={playing}
-                  onClick={() => {
-                    if (!playing) track(user.username, "spotify_play");
-                    setPlaying(!playing);
-                  }}
-                >
-                  <span className="ic">
-                    {user.favSongImage ? (
-                      <img src={user.favSongImage} alt="" />
-                    ) : (
-                      <i className="fab fa-spotify" />
-                    )}
-                  </span>
-                  <span className="grow">
-                    <em>ON REPEAT</em>
-                    {user.favSong || "My favourite song"}
-                    <small>{user.favArtist}</small>
-                  </span>
-                  <span className="play">
-                    <i
-                      className={playing ? "fas fa-chevron-up" : "fas fa-play"}
-                    />
-                  </span>
-                </button>
-                {playing && (
-                  <div className="up">
-                    <iframe
-                      src={`https://open.spotify.com/embed/track/${user.favSongTrackId}?utm_source=generator&autoplay=1`}
-                      width="100%"
-                      height="380"
-                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                      title={user.favSong || "Favourite song"}
-                    />
-                    <a
-                      className="open"
-                      href={`https://open.spotify.com/track/${user.favSongTrackId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open in Spotify
-                    </a>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <a href="/" className="foot">
-              Create your own profile — it's free
-            </a>
-          </div>
-          {share && (
-            <div className="back" onClick={() => setShare(false)}>
-              <div
-                className="sheet"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Share"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="handle" />
-                <div className="head">
-                  <div className="grow">
-                    <b>Share</b>
-                    <small>{pageUrl}</small>
-                  </div>
-                  <button
-                    autoFocus
-                    className="x"
-                    onClick={() => setShare(false)}
-                    aria-label="Close"
-                  >
-                    ×
-                  </button>
-                </div>
-                {manual && (
-                  <input
-                    aria-label="Profile link"
-                    readOnly
-                    value={pageUrl}
-                    onFocus={(e) => e.target.select()}
-                    onClick={(e) => e.target.select()}
-                  />
-                )}
-                <div className="grid">
-                  <button
-                    onClick={() => setShowQR(!showQR)}
-                    aria-expanded={showQR}
-                  >
-                    <i className="fas fa-qrcode" />
-                    QR code
-                  </button>
-                  <button onClick={copy}>
-                    <i
-                      className={copied ? "fas fa-check" : "fas fa-copy"}
-                      style={{ color: "var(--ink)" }}
-                    />
-                    {copied ? "Copied!" : "Copy Link"}
-                  </button>
-                  {shares.map(([label, icon, href, color]) => (
-                    <a
-                      key={label}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <i className={icon} style={{ color }} />
-                      {label}
-                    </a>
-                  ))}
-                </div>
-                {showQR && <QR url={pageUrl} mood={user.mood} />}
-              </div>
-            </div>
-          )}
-        </main>
-      )}
-    </>
-  );
+function Arrow(){return <svg className="lp-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12"/></svg>}
+function ShareIcon(){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M4 14v6h16v-6"/></svg>}
+export default function ProfilePage({user,pageUrl}){
+ const [broken,setBroken]=useState(false),[playing,setPlaying]=useState(false),[birthday,setBirthday]=useState(false),[share,setShare]=useState(false),[showQR,setShowQR]=useState(false),[copied,setCopied]=useState(false),[manual,setManual]=useState(false),[clock,setClock]=useState(null);
+ const closeRef=useRef(null), triggerRef=useRef(null);
+ useEffect(()=>{if(user?.username)track(user.username,"view")},[user?.username]);
+ useEffect(()=>{const update=()=>setClock({date:new Date(),small:window.matchMedia('(max-width:767px)').matches});update();window.addEventListener('resize',update);document.addEventListener('visibilitychange',update);return()=>{window.removeEventListener('resize',update);document.removeEventListener('visibilitychange',update)}},[]);
+ useEffect(()=>{if(!share)return;const old=document.body.style.overflow;document.body.style.overflow='hidden';closeRef.current?.focus();const onKey=e=>{if(e.key==='Escape')setShare(false);if(e.key==='Tab'){const nodes=[...document.querySelectorAll('.lp-drawer a[href],.lp-drawer button:not([disabled]),.lp-drawer input')];if(!nodes.length)return;const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}};document.addEventListener('keydown',onKey);return()=>{document.body.style.overflow=old;document.removeEventListener('keydown',onKey);triggerRef.current?.focus()}},[share]);
+ if(!user)return <main style={{padding:40,fontFamily:'sans-serif'}}><h1>Profile not found</h1><p>This username doesn't exist yet.</p><a href="/create">Create your profile</a></main>;
+ const name=user.name||user.username||'Profile', bio=user.aboutme||user.bio||'', title=`${name} (@${user.username}) | Linkitin`, desc=bio.slice(0,150)||`${name} on Linkitin`, age=clock&&calcAge(user.dob),[,,ink]=moods[user.mood]||['#e9effa','#a8ccff','#174987'];
+ const socials=Object.entries(user.socialProfiles||{}).filter(([k,v])=>PLAT[k]&&typeof v==='string'&&v.trim()&&safeUrl(socialUrl(k,v))!=='#');
+ const [,role]=roleInfo(user.interests?.role);
+ const links=(user.links||[]).filter(l=>visibleLink(l,clock?.date,clock?.small));
+ const jsonLd={"@context":"https://schema.org","@type":"ProfilePage",url:pageUrl,mainEntity:{"@type":"Person",name,image:user.avatar||undefined,alternateName:'@'+user.username,description:bio,sameAs:socials.filter(([k])=>k!=='email'&&k!=='whatsapp').map(([k,v])=>socialUrl(k,v))}};
+ const copy=async()=>{try{await navigator.clipboard.writeText(pageUrl);setCopied(true);setTimeout(()=>setCopied(false),2200)}catch{setManual(true)}};
+ const nativeShare=async()=>{if(navigator.share){try{await navigator.share({title:name,text:`Check out ${name} on Linkitin`,url:pageUrl});track(user.username,'share_native')}catch{}}else await copy()};
+ const openShare=()=>{setShare(true);track(user.username,'share')};
+ return <><Head><title>{title}</title><meta name="description" content={desc}/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/><meta name="theme-color" content="#fafaf7"/><meta name="robots" content="index, follow"/><link rel="canonical" href={pageUrl}/><link rel="icon" href="/icon.png"/><meta property="og:type" content="profile"/><meta property="og:title" content={title}/><meta property="og:description" content={desc}/><meta property="og:url" content={pageUrl}/>{user.avatar&&<meta property="og:image" content={user.avatar}/>}<meta name="twitter:card" content="summary_large_image"/><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd).replace(/</g,'\\u003c')}}/><style dangerouslySetInnerHTML={{__html:CSS}}/></Head>
+ <main className="lp" style={{'--accent':ink}}>
+  <header className="lp-header"><a className="lp-brand" href="/" aria-label="Linkitin homepage"><span className="lp-mark">L</span>linkitin.</a><div className="lp-headright"><span className="lp-index">A SPACE FOR THE REAL YOU</span><button className="lp-btn" ref={triggerRef} onClick={openShare}><ShareIcon/> SHARE PROFILE</button></div></header>
+  <div className="lp-main"><section className="lp-photo" aria-label={`${name}'s portrait`}>{user.avatar&&!broken?<img src={user.avatar} alt={name} onError={()=>setBroken(true)}/>:<div className="lp-fallback" aria-hidden="true">{name.charAt(0).toUpperCase()}</div>}<span className="lp-photo-label">THE PERSON BEHIND THE PROFILE</span></section>
+  <section className="lp-details" aria-label="Profile information"><div className="lp-kicker">INTRODUCING / {user.username}</div><h1 className={'lp-name'+(name.length>15?' long':'')}>{name}</h1><p className="lp-handle">@{user.username}</p>
+   {(user.location||age||role||user.username)&&<div className="lp-meta">{user.location&&<span>{user.location}</span>}{age&&<button type="button" onClick={()=>setBirthday(!birthday)} aria-label="Show age or birthday">{birthday?new Date(user.dob+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):`${age} YEARS OLD`}</button>}{role&&<span className="lp-role">{role}</span>}<span className="lp-score"><ItinScoreBadge username={user.username}/></span></div>}
+   {bio&&<p className="lp-bio">{bio}</p>}
+   {!!socials.length&&<div className="lp-socials" aria-label="Social profiles">{socials.map(([k,v])=><a className="lp-social" key={k} href={safeUrl(socialUrl(k,v))} target="_blank" rel="noopener noreferrer" aria-label={PLAT[k][3]||k} onClick={()=>track(user.username,'link_click')}><i className={PLAT[k][0]} aria-hidden="true"/></a>)}</div>}
+   {!!links.length&&<section className="lp-links"><div className="lp-sectionhead"><span>EXPLORE MY WORLD</span><span>{String(links.length).padStart(2,'0')} LINKS</span></div>{links.map((l,i)=><a className="lp-link" href={safeUrl(l.url)} target="_blank" rel="noopener noreferrer" onClick={()=>track(user.username,'link_click')} key={l.id||i}><span className="lp-link-number">{String(i+1).padStart(2,'0')}</span><span className="lp-link-art">{/^(https:|data:image\/)/i.test(l.icon||'')?<img alt="" src={l.icon}/>:<i className={/^fa[sb] /.test(l.icon||'')?l.icon:'fas fa-link'} aria-hidden="true"/>}</span><span className="lp-link-title">{l.title}</span><Arrow/></a>)}</section>}
+   {user.favSongTrackId&&<section className="lp-song"><button className="lp-song-trigger" aria-expanded={playing} onClick={()=>{if(!playing)track(user.username,'spotify_play');setPlaying(p=>!p)}}><span className="lp-song-cover">{user.favSongImage?<img src={user.favSongImage} alt=""/>:<i className="fab fa-spotify"/>}</span><span className="lp-song-info"><span className="lp-song-eyebrow">CURRENTLY ON REPEAT</span><span className="lp-song-title">{user.favSong||'My favourite song'}</span><span className="lp-song-artist">{user.favArtist}</span></span><span className="lp-song-toggle">{playing?'CLOSE −':'LISTEN +'}</span></button>{playing&&<div className="lp-song-player"><iframe title={user.favSong||'Favourite song'} src={`https://open.spotify.com/embed/track/${encodeURIComponent(user.favSongTrackId)}`} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"/></div>}</section>}
+  </section></div>
+  <footer className="lp-foot"><a href="/">CREATE YOUR OWN PROFILE — IT'S FREE <span aria-hidden="true">↗</span></a><span>POWERED BY LINKITIN</span></footer>
+  {share&&<div className="lp-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setShare(false)}}><section className="lp-drawer" role="dialog" aria-modal="true" aria-labelledby="lp-share-title"><div className="lp-drawer-top"><div><div className="lp-drawer-kicker">PASS IT ON / LINKITIN</div><h2 id="lp-share-title">Share this<br/>profile.</h2></div><button className="lp-close" aria-label="Close share panel" onClick={()=>setShare(false)} ref={closeRef}>×</button></div><p className="lp-share-desc">Good people are worth sharing. Send this page to someone who should see it.</p><div className="lp-url-label">PROFILE LINK</div><div className="lp-url-wrap"><input value={pageUrl} aria-label="Profile URL" readOnly onFocus={e=>e.target.select()} onClick={e=>e.target.select()}/><button className="lp-copy" onClick={copy}>{copied?'COPIED ✓':'COPY LINK ↗'}</button></div>{manual&&<p className="lp-share-desc">Select and copy the link above.</p>}<div className="lp-share-actions">{['WhatsApp','Telegram','X','Facebook','LinkedIn','Reddit','Email'].map(item=><a className="lp-share-option" key={item} href={shareURL(item,pageUrl)} target={item==='Email'?undefined:'_blank'} rel="noopener noreferrer" onClick={()=>track(user.username,'share')}><i className={item==='X'?'fab fa-x-twitter':item==='Email'?'fas fa-envelope':`fab fa-${item.toLowerCase()}`} aria-hidden="true"/>{item}<span style={{marginLeft:'auto'}}>↗</span></a>)}<button className="lp-share-option" onClick={()=>setShowQR(s=>!s)} aria-expanded={showQR}><i className="fas fa-qrcode" aria-hidden="true"/>QR CODE <span style={{marginLeft:'auto'}}>{showQR?'−':'+'}</span></button></div>{showQR&&<div className="lp-qr"><QR url={pageUrl} mood={user.mood}/></div>}<button className="lp-btn lp-native" onClick={nativeShare}><ShareIcon/> SHARE USING YOUR DEVICE</button><p className="lp-modal-end">LINKITIN / YOUR SPACE, YOUR STORY.</p></section></div>}
+ </main></>;
 }
-
-export async function getServerSideProps({ params }) {
-  const username = params.username.toLowerCase();
-  const pageUrl =
-    (process.env.NEXT_PUBLIC_BASE_URL || "https://linkitin.site").replace(
-      /\/$/,
-      "",
-    ) +
-    "/" +
-    username;
-  const db = (await clientPromise).db(process.env.DB_NAME);
-  const fields =
-    "username name location dob aboutme socialProfiles interests.role favSong favArtist favSongImage favSongTrackId links avatar greeting mood".split(
-      " ",
-    );
-  const projection = {
-    _id: 0,
-    ...Object.fromEntries(fields.map((f) => [f, 1])),
-  };
-  const user = await db
-    .collection("users")
-    .findOne(publicUser(username), { projection });
-  if (!user) return { notFound: true };
-  user.interests = { role: user.interests?.role || "" };
-  delete user.bio;
-  return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
+export async function getServerSideProps({params}){
+ const username=String(params.username||'').toLowerCase();
+ const pageUrl=(process.env.NEXT_PUBLIC_BASE_URL||'https://linkitin.site').replace(/\/$/,'')+'/'+encodeURIComponent(username);
+ const db=(await clientPromise).db(process.env.DB_NAME);
+ const fields='username name location dob aboutme socialProfiles interests.role favSong favArtist favSongImage favSongTrackId links avatar greeting mood'.split(' ');
+ const projection={_id:0,...Object.fromEntries(fields.map(field=>[field,1]))};
+ const user=await db.collection('users').findOne(publicUser(username),{projection});
+ if(!user)return {notFound:true};
+ user.interests={role:user.interests?.role||''};
+ return {props:{pageUrl,user:JSON.parse(JSON.stringify(user))}};
 }
