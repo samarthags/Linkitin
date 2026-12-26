@@ -6,6 +6,13 @@ import ItinScoreBadge from "../components/ItinScoreBadge";
 
 import { PLAT, socialUrl, roleInfo, moods, visibleLink } from "../lib/design";
 import QR from "../components/QR";
+function linkIcon(title = "") {
+  if (/shop|store|buy/i.test(title)) return "fas fa-bag-shopping";
+  if (/portfolio|work/i.test(title)) return "fas fa-briefcase";
+  if (/video|watch/i.test(title)) return "fas fa-play";
+  if (/contact|book/i.test(title)) return "fas fa-envelope";
+  return "fas fa-link";
+}
 const safeUrl = (u = "") => (/^(https?:|mailto:|tel:)/i.test(u) ? u : "#");
 
 function calcAge(dob) {
@@ -29,124 +36,81 @@ const track = (username, event) =>
   }).catch(() => {});
 
 const CSS = `
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:#fff;color:#111;font-family:'Sora Variable',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-button{font:inherit;color:inherit;cursor:pointer}
-main{padding-bottom:56px;text-align:center}
-main>*:not(.photo){max-width:520px;margin-left:auto;margin-right:auto;padding-left:16px;padding-right:16px}
-.photo{position:relative;height:58vh;min-height:300px;max-height:500px;overflow:hidden;background:#f2f2f2;display:grid;place-items:center;font-size:56px;font-weight:700}
-.photo img{width:100%;height:100%;object-fit:cover;object-position:center top;animation:fade .7s both}
-.photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 62%,rgba(255,255,255,.55) 80%,rgba(255,255,255,.92) 92%,#fff)}
-.share{position:fixed;top:16px;right:16px;z-index:5;width:46px;height:46px;border-radius:13px;border:1px solid #e5e5e5;background:#fff;font-size:17px;box-shadow:0 4px 14px rgba(0,0,0,.1)}
-h1{position:relative;margin-top:-44px;font-size:clamp(32px,9vw,52px);letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}
-.pills{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
-.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #e3e3e3;background:#fff;border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;color:#555}
-.role{position:relative;overflow:hidden;border:1.5px solid transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(110deg,#7c3aed,#ec4899,#f59e0b,#7c3aed) border-box;background-size:100% 100%,300% 100%;color:#111;font-weight:700;animation:flow 5s linear infinite}
-.role i{background:linear-gradient(135deg,#7c3aed,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
-.role::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(124,58,237,.14),transparent);animation:sweep 3.5s ease-in-out infinite}
-@keyframes flow{to{background-position:0 0,300% 0}}
-@keyframes sweep{60%,100%{left:130%}}
-.bio{color:#555;font-size:15px;line-height:1.7;margin-top:18px}
-.bio::after{content:"";display:block;width:40px;height:2px;background:#111;margin:14px auto 0;opacity:.5}
-.socials{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:20px}
-.soc{width:46px;height:46px;border-radius:13px;border:1px solid #e8e8e8;display:grid;place-items:center;font-size:17px}
-.links{display:grid;gap:10px;margin-top:20px}
-.link{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid #e8e8e8;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.05);text-align:left;font-size:14px;font-weight:600}
-.ic{width:50px;height:50px;border-radius:10px;border:1px solid #e8e8e8;background:#f6f6f6;display:grid;place-items:center;overflow:hidden;font-size:22px;flex-shrink:0}
+*{box-sizing:border-box}
+body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variable",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.profile{--tone:color-mix(in srgb,var(--b) 38%,white);--ease:cubic-bezier(.2,0,0,1);background:white;min-height:100svh;max-width:580px;margin:auto;text-align:center;overflow-wrap:anywhere}
+.profile :is(h1,p){margin:0}
+.profile a{color:inherit;text-decoration:none}
+.profile button{font:inherit;color:inherit;cursor:pointer;border:0}
+.profile :is(button,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .27s var(--ease),background-color .25s,border-radius .3s var(--ease),box-shadow .3s}
+.profile :focus-visible{outline:3px solid #2463b7;outline-offset:3px}
+.photo{height:clamp(270px,min(102vw,52svh),448px);position:relative;overflow:hidden;display:grid;place-items:center;background:var(--tone);color:var(--ink);font-weight:680;font-size:88px}
+.photo.noPhoto{height:230px}
+.photo img{position:absolute;inset:0;object-fit:cover;object-position:50% 28%;width:100%;height:100%;animation:portraitIn .85s var(--ease) both}
+.photo:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 56%,#ffffff54 72%,#ffffffef 94%,white)}
+.profile .share,.profile .x{width:46px;height:46px;border-radius:50%;background:white;display:grid;place-items:center;font-size:18px}
+.profile .share{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:1;box-shadow:0 2px 8px #17263017;color:#202124}
+.profile h1{position:relative;font-size:clamp(2.15rem,9.6vw,3.15rem);font-weight:690;line-height:1.08;letter-spacing:-.052em;margin:-48px 18px 0;text-wrap:balance}
+.profile h1.long{font-size:clamp(1.85rem,7.6vw,2.5rem)}
+.profile .hello{color:var(--ink);font-weight:550;margin-top:7px}
+.pills,.socials{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+.pills{gap:6px;padding:0 10px;margin-top:15px;animation:enter .58s .09s backwards}
+.profile .pill{display:inline-flex;gap:5px;align-items:center;border-radius:30px;background:#f2f4f6;color:#45484e;padding:7px 10px;font-size:.79rem;font-weight:580;line-height:1.35;max-width:100%}
+.pill i{font-size:11px}
+.profile .role{background:var(--tone);color:var(--ink)}
+.content{padding:0 clamp(16px,5vw,32px) max(32px,env(safe-area-inset-bottom));min-width:0}
+.profile .bio{margin:19px auto 0;max-width:39ch;white-space:pre-line;color:#51545b;font-size:clamp(1rem,.9rem + .47vw,1.155rem);line-height:1.58;text-wrap:pretty;letter-spacing:-.012em}
+.socials{gap:clamp(6px,2vw,12px);margin:21px auto 0}
+.soc,.ic,.play{display:grid;place-items:center;background:#f2f4f7;width:48px;height:48px;border-radius:50%;font-size:20px;flex:none}
+.links{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:26px}
+.socials:empty,.links:empty{display:none}
+.profile .link{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#f6f7f9;border-radius:24px;padding:14px 19px 14px 14px;font-size:clamp(1rem,.94rem + .32vw,1.15rem);font-weight:630;letter-spacing:-.02em}
+.ic{border-radius:16px;width:46px;height:46px;background:white;overflow:hidden}
 .ic img{width:100%;height:100%;object-fit:cover}
-.grow{flex:1;min-width:0}
-.grow small{display:block;color:#888;font-weight:400;font-size:11.5px}
-.grow em{display:block;font-style:normal;font-size:9px;letter-spacing:.1em;color:#999}
-.play{width:34px;height:34px;border-radius:50%;background:#f0f0f0;display:grid;place-items:center;font-size:12px}
-.song{margin-top:20px}
-iframe{border:0;border-radius:12px;margin-top:10px}
-.open{display:inline-block;font-size:12px;text-decoration:underline}
-.foot{display:block;margin-top:28px;font-size:12px;color:#999;font-weight:600}
-.back{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s both}
-.sheet{width:100%;max-width:520px;background:#fff;border-radius:24px 24px 0 0;padding:12px 12px calc(36px + env(safe-area-inset-bottom));animation:slide .35s cubic-bezier(.32,1.25,.6,1) both}
-@keyframes slide{from{transform:translateY(100%)}}
-.handle{width:40px;height:4px;border-radius:2px;background:#ddd;margin:2px auto 14px}
-.head{display:flex;align-items:center;text-align:left;padding:0 8px 14px;border-bottom:1px solid #eee}
-.head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.x{width:34px;height:34px;border-radius:50%;border:1px solid #e5e5e5;background:#f6f6f6;font-size:18px}
-.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
-.grid>*{width:72px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;font-size:10.5px;font-weight:600;color:#666;transition:transform .15s}
-.grid>*:active{transform:scale(.92)}
-.grid i{width:52px;height:52px;border-radius:14px;background:#f5f5f7;display:grid;place-items:center;font-size:22px}
-.soc,.link,.pill,.share{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .3s,border-color .3s}
-.share:active{transform:scale(.92)}
-.link .fa-arrow-up-right-from-square{color:#999;transition:transform .3s}
-:focus-visible{outline:2px solid #7c3aed;outline-offset:3px}
-@media(hover:hover){
-.soc:hover{transform:translateY(-4px);box-shadow:0 12px 24px -12px rgba(0,0,0,.3)}
-.link:hover{transform:translateY(-2px);border-color:#ccc;box-shadow:0 14px 28px -16px rgba(0,0,0,.3)}
-.link:hover .fa-arrow-up-right-from-square{transform:translate(2px,-2px)}
-.share:hover{transform:scale(1.08)}
-.grid>*:hover{transform:translateY(-3px)}
-}
-@media(max-width:360px){main>*:not(.photo){padding-left:12px;padding-right:12px}.pills{gap:6px}.soc{width:42px;height:42px}}
-@media(min-width:700px){
-body{background:#f4f4f6}
-main{max-width:600px;margin:32px auto;background:#fff;border-radius:32px;overflow:hidden;box-shadow:0 30px 80px -40px rgba(0,0,0,.3)}
-.photo{height:460px}
-.share{position:absolute}
-.back{align-items:center;padding:24px}
-.sheet{border-radius:24px;padding-bottom:20px;animation-name:up}
-.handle{visibility:hidden}
-}
-@media(orientation:landscape) and (max-height:500px){.photo{height:80vh;min-height:220px}.sheet{max-height:92vh;overflow:auto}}
-.ld{position:fixed;inset:0;z-index:30;background:#fff;display:flex;align-items:center;justify-content:center;gap:8px;animation:out .3s .7s forwards}
-.ld i{width:7px;height:7px;border-radius:50%;background:#111;animation:dot 1s infinite}
-.ld i:nth-child(2){animation-delay:.15s}.ld i:nth-child(3){animation-delay:.3s}
-.soc,.link,.pill{transition:transform .2s}
-.soc:active,.link:active,.pill:active{transform:scale(.95)}
-.up{animation:up .6s cubic-bezier(.16,1,.3,1) backwards}
-@keyframes up{from{opacity:0;transform:translateY(12px)}}
+.links .link:first-child{background:var(--tone)}
+.links .link:first-child .ic{color:var(--ink)}
+.grow{min-width:0;flex:1}
+.grow small,.grow em{display:block;font-weight:450;font-size:13px;color:#5b6069;letter-spacing:0}
+.grow em{font-style:normal;letter-spacing:.12em;font-size:10px;font-weight:650}
+.out{width:21px;flex:none;transition:transform .3s var(--ease)}
+.play{width:36px;height:36px;font-size:13px;background:white}
+.song{margin-top:12px}
+.song iframe{border:0;border-radius:18px;margin-top:12px}
+.profile .open,.profile .foot{font-size:14px;font-weight:560;display:inline-block;padding:12px;color:var(--ink)}
+.profile .foot{margin-top:20px;color:#565c66}
+.back{position:fixed;inset:0;background:#13192259;z-index:20;display:flex;align-items:end;justify-content:center;animation:fade .22s both}
+.sheet{background:white;border-radius:32px 32px 0 0;padding:12px 14px max(24px,env(safe-area-inset-bottom));width:min(100%,490px);max-height:85svh;overflow:auto;animation:enter .4s var(--ease) both}
+.handle{background:#dadce0;width:36px;height:4px;border-radius:4px;margin:0 auto 12px}
+.head{display:flex;align-items:center;text-align:left;padding:8px}
+.profile .x{font-size:23px;background:#f4f5f7}
+.grid{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+.profile .grid>*{display:grid;place-items:center;width:76px;font-size:12px;background:white;gap:5px}
+.grid i{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#f3f5f8;font-size:20px}
+.sheet input{width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid #ddd}
+.up{animation:enter .55s var(--ease) backwards}
+@keyframes portraitIn{from{transform:scale(1.035);opacity:.55}}
 @keyframes fade{from{opacity:0}}
-@keyframes out{to{opacity:0;visibility:hidden}}
-@keyframes dot{40%{opacity:.2;transform:translateY(-6px)}}
-.profile{background:linear-gradient(180deg,white 40%,color-mix(in srgb,var(--a) 40%,white));min-height:100svh;overflow-wrap:anywhere}
-.profile .photo{background:linear-gradient(125deg,var(--a),var(--b));color:var(--ink)}
-.profile .photo.noPhoto{height:34vh;min-height:215px;font-size:94px;letter-spacing:-.07em}
-.profile h1{letter-spacing:-.05em;text-wrap:balance}
-.hello{color:var(--ink);font-size:14px;font-weight:600;margin-bottom:18px}
-.profile .role{background:white;color:var(--ink);border-color:var(--ink)}
-.profile .role i{color:var(--ink)}
-.profile .pills{padding-inline:18px}
-.profile .link,.profile .soc{background:#fff;box-shadow:0 5px 20px #26203408}
-.profile .soc{border-radius:16px}
-.profile .link{border-radius:21px;text-align:left}
-.profile .sheet{overflow:auto;max-height:88svh}
-.profile .favs{text-align:left;margin-top:36px}
-.favs h2{font-size:23px;letter-spacing:-.05em;margin:0 0 14px}
-.favs div{display:grid;grid-template-columns:28% 1fr;padding:15px 0;border-top:1px solid #34215718;font-size:14px;line-height:1.65}
-.favs b{color:var(--ink)}
-.favs span{color:#48454e}
-@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}.ld{display:none!important}}
+@keyframes enter{from{opacity:0;translate:0 13px}}
+@media(hover:hover){
+.profile :is(.soc,.share):hover{background:var(--tone);border-radius:17px;transform:translateY(-2px)}
+.profile .link:hover{transform:translateY(-2px);box-shadow:0 5px 14px #2021240f;border-radius:19px}
+.link:hover .out{transform:translate(2px,-2px)}
+.profile .foot:hover{text-decoration:underline}
+}
+.profile :is(.soc,.link,.share,.grid>*,button.pill):active{transform:scale(.965)}
+@media(max-width:370px){.soc{width:44px;height:44px}.profile .pill{font-size:12px;padding:6px 8px}.pills{gap:5px}}
+@media(min-width:581px){.profile{margin:4vh auto;min-height:auto;border-radius:36px;overflow:hidden}.back{align-items:center}.sheet{border-radius:28px}.handle{display:none}}
+@media(min-width:960px){
+body{display:grid;align-items:center;min-height:100svh}
+.profile{width:min(92vw,1060px);max-width:none;display:grid;grid-template-columns:48% 52%;align-items:center}
+.identity{align-self:stretch;display:flex;flex-direction:column;padding-bottom:42px}
+.photo{flex:1;min-height:455px;max-height:660px;border-radius:0 32px 0 0}
+.content{padding:48px clamp(32px,4vw,56px)}
+.profile .bio{margin-top:0;font-size:1.22rem}
+.profile .foot{margin-bottom:-12px}
+}
+@media(prefers-reduced-motion:reduce){.profile *,.profile *:before,.profile *:after{animation:none!important;transition:none!important}}
 
-.photo{height:clamp(290px,min(103vw,54svh),480px);grid-template-rows:100%}
-.photo img{object-position:50% 28%;animation:portraitIn .88s cubic-bezier(.2,.72,.24,1) both}
-@keyframes portraitIn{from{opacity:.35;transform:scale(1.026)}to{opacity:1;transform:none}}
-.profile h1{margin-top:-46px;margin-bottom:14px;line-height:1.12}
-.profile .hello{margin:-4px 0 15px}
-.profile .pills{gap:7px;padding-inline:10px;animation:up .58s .1s backwards}
-.profile .pill{max-width:100%;font-size:12px}
-.profile .role::after{animation:none}
-.profile .socials:empty,.profile .links:empty{display:none}
-.profile .soc{color:#171717;border-radius:14px;font-size:19px}
-.profile .soc,.profile .link,.profile .share{transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease}
-.profile .share{color:var(--ink)}
-.profile .links{gap:12px}
-.profile .link{min-height:74px;border-radius:17px;background:white}
-.profile .ic{flex:none;overflow:hidden}
-.profile .foot{color:#666}
-.profile .bio{white-space:pre-line;text-wrap:pretty}
-.profile .back{max-width:none;padding-inline:0;animation:fade .2s both}
-.profile .sheet{animation:up .36s cubic-bezier(.16,1,.3,1) both}
-.profile :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-@media(max-width:360px){.profile .pill{font-size:11px;padding:5px 8px}}
-@media(prefers-reduced-motion:reduce){.profile *,.profile *::before,.profile *::after{animation:none!important;transition:none!important}}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
@@ -173,7 +137,7 @@ export default function ProfilePage({ user, pageUrl }) {
   const [clock, setClock] = useState(null);
   const age = clock && calcAge(user?.dob);
   const [showQR, setShowQR] = useState(false);
-  const [a, b, ink] = moods[user?.mood] || moods.Dawn;
+  const [a, b, ink] = moods[user?.mood] || ["#e9effa", "#a8ccff", "#174987"];
   useEffect(() => {
     const size = window.matchMedia("(max-width:767px)");
     const update = () => setClock({ date: new Date(), small: size.matches });
@@ -318,167 +282,191 @@ export default function ProfilePage({ user, pageUrl }) {
         </main>
       ) : (
         <main className="profile" style={{ "--a": a, "--b": b, "--ink": ink }}>
-          <div className={"photo" + (!user.avatar || broken ? " noPhoto" : "")}>
-            {user.avatar && !broken ? (
-              <img
-                src={user.avatar}
-                onError={() => setBroken(true)}
-                alt={name}
-              />
-            ) : (
-              name.charAt(0)
-            )}
-            <button
-              className="share"
-              onClick={() => {
-                setShare(true);
-                track(user.username, "share");
-              }}
-              aria-label="Share"
+          <div className="identity">
+            <div
+              className={"photo" + (!user.avatar || broken ? " noPhoto" : "")}
             >
-              <i className="fas fa-share-nodes" />
-            </button>
-          </div>
-
-          <h1 className="up" style={delay(1)}>
-            {name}
-          </h1>
-          {user.greeting && clock && <p className="hello">{hello}</p>}
-          <div className="pills">
-            {user.location && (
-              <span className="pill">
-                <i className="fas fa-location-dot" /> {user.location}
-              </span>
-            )}
-            {age && (
-              <button className="pill" onClick={() => setBirthday(!birthday)}>
-                {birthday ? (
-                  new Date(user.dob + "T00:00:00").toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })
-                ) : (
-                  <>
-                    <i className="fas fa-user" /> {age} y/o
-                  </>
-                )}
-              </button>
-            )}
-            {role && (
-              <span className="pill role">
-                <i className={"fas fa-" + badgeIcon} />
-                <span>{role}</span>
-              </span>
-            )}
-            <ItinScoreBadge username={user.username} />
-          </div>
-          {bio && (
-            <p className="bio up" style={delay(3)}>
-              {bio}
-            </p>
-          )}
-
-          <div className="socials up" style={delay(5)}>
-            {socials.map(([k, v]) => (
-              <a
-                key={k}
-                className="soc"
-                href={socialUrl(k, v)}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={PLAT[k][3]}
-                onClick={() => track(user.username, "link_click")}
+              {user.avatar && !broken ? (
+                <img
+                  src={user.avatar}
+                  onError={() => setBroken(true)}
+                  alt={name}
+                />
+              ) : (
+                name.charAt(0)
+              )}
+              <button
+                className="share"
+                onClick={() => {
+                  setShare(true);
+                  track(user.username, "share");
+                }}
+                aria-label="Share"
               >
-                <i className={PLAT[k][0]} />
-              </a>
-            ))}
-          </div>
+                <i className="fas fa-share-nodes" />
+              </button>
+            </div>
 
-          <div className="links">
-            {(user.links || [])
-              .filter((l) => visibleLink(l, clock?.date, clock?.small))
-              .map((l, i) => (
+            <h1
+              className={name.length > 16 ? "up long" : "up"}
+              style={delay(1)}
+            >
+              {name}
+            </h1>
+            {user.greeting && clock && <p className="hello">{hello}</p>}
+            <div className="pills">
+              {user.location && (
+                <span className="pill">
+                  <i className="fas fa-location-dot" /> {user.location}
+                </span>
+              )}
+              {age && (
+                <button className="pill" onClick={() => setBirthday(!birthday)}>
+                  {birthday ? (
+                    new Date(user.dob + "T00:00:00").toLocaleDateString(
+                      "en-US",
+                      {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      },
+                    )
+                  ) : (
+                    <>
+                      <i className="fas fa-user" /> {age} y/o
+                    </>
+                  )}
+                </button>
+              )}
+              {role && (
+                <span className="pill role">
+                  <i className={"fas fa-" + badgeIcon} />
+                  <span>{role}</span>
+                </span>
+              )}
+              <ItinScoreBadge username={user.username} />
+            </div>
+          </div>
+          <div className="content">
+            {bio && (
+              <p className="bio up" style={delay(3)}>
+                {bio}
+              </p>
+            )}
+
+            <div className="socials up" style={delay(5)}>
+              {socials.map(([k, v]) => (
                 <a
-                  key={l.id || i}
-                  className="link up"
-                  style={delay(4 + Math.min(i, 4))}
-                  href={safeUrl(l.url)}
+                  key={k}
+                  className="soc"
+                  href={socialUrl(k, v)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  aria-label={PLAT[k][3]}
                   onClick={() => track(user.username, "link_click")}
                 >
-                  <span className="ic">
-                    {/^(https:|data:)/.test(l.icon || "") ? (
-                      <img src={l.icon} alt="" />
-                    ) : (
-                      <i
-                        className={
-                          /^fa[sb] /.test(l.icon || "") ? l.icon : "fas fa-link"
-                        }
-                      />
-                    )}
-                  </span>
-                  <span className="grow">{l.title}</span>
-                  <i className="fas fa-arrow-up-right-from-square" />
+                  <i className={PLAT[k][0]} />
                 </a>
               ))}
-          </div>
+            </div>
 
-          {user.favSongTrackId && (
-            <div className="song up" style={delay(6)}>
-              <button
-                className="link"
-                aria-expanded={playing}
-                onClick={() => {
-                  if (!playing) track(user.username, "spotify_play");
-                  setPlaying(!playing);
-                }}
-              >
-                <span className="ic">
-                  {user.favSongImage ? (
-                    <img src={user.favSongImage} alt="" />
-                  ) : (
-                    <i className="fab fa-spotify" />
-                  )}
-                </span>
-                <span className="grow">
-                  <em>ON REPEAT</em>
-                  {user.favSong || "My favourite song"}
-                  <small>{user.favArtist}</small>
-                </span>
-                <span className="play">
-                  <i
-                    className={playing ? "fas fa-chevron-up" : "fas fa-play"}
-                  />
-                </span>
-              </button>
-              {playing && (
-                <div className="up">
-                  <iframe
-                    src={`https://open.spotify.com/embed/track/${user.favSongTrackId}?utm_source=generator&autoplay=1`}
-                    width="100%"
-                    height="380"
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                    title={user.favSong || "Favourite song"}
-                  />
+            <div className="links">
+              {(user.links || [])
+                .filter((l) => visibleLink(l, clock?.date, clock?.small))
+                .map((l, i) => (
                   <a
-                    className="open"
-                    href={`https://open.spotify.com/track/${user.favSongTrackId}`}
+                    key={l.id || i}
+                    className="link up"
+                    style={delay(4 + Math.min(i, 4))}
+                    href={safeUrl(l.url)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => track(user.username, "link_click")}
                   >
-                    Open in Spotify
+                    <span className="ic">
+                      {/^(https:|data:)/.test(l.icon || "") ? (
+                        <img src={l.icon} alt="" />
+                      ) : (
+                        <i
+                          className={
+                            /^fa[sb] /.test(l.icon || "") &&
+                            l.icon !== "fas fa-link"
+                              ? l.icon
+                              : linkIcon(l.title)
+                          }
+                        />
+                      )}
+                    </span>
+                    <span className="grow">{l.title}</span>
+                    <svg
+                      className="out"
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    >
+                      <path d="M5 19 19 5M6 5h13v13" />
+                    </svg>
                   </a>
-                </div>
-              )}
+                ))}
             </div>
-          )}
 
-          <a href="/" className="foot">
-            Create your own profile — it's free
-          </a>
+            {user.favSongTrackId && (
+              <div className="song up" style={delay(6)}>
+                <button
+                  className="link"
+                  aria-expanded={playing}
+                  onClick={() => {
+                    if (!playing) track(user.username, "spotify_play");
+                    setPlaying(!playing);
+                  }}
+                >
+                  <span className="ic">
+                    {user.favSongImage ? (
+                      <img src={user.favSongImage} alt="" />
+                    ) : (
+                      <i className="fab fa-spotify" />
+                    )}
+                  </span>
+                  <span className="grow">
+                    <em>ON REPEAT</em>
+                    {user.favSong || "My favourite song"}
+                    <small>{user.favArtist}</small>
+                  </span>
+                  <span className="play">
+                    <i
+                      className={playing ? "fas fa-chevron-up" : "fas fa-play"}
+                    />
+                  </span>
+                </button>
+                {playing && (
+                  <div className="up">
+                    <iframe
+                      src={`https://open.spotify.com/embed/track/${user.favSongTrackId}?utm_source=generator&autoplay=1`}
+                      width="100%"
+                      height="380"
+                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      title={user.favSong || "Favourite song"}
+                    />
+                    <a
+                      className="open"
+                      href={`https://open.spotify.com/track/${user.favSongTrackId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open in Spotify
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
 
+            <a href="/" className="foot">
+              Create your own profile — it's free
+            </a>
+          </div>
           {share && (
             <div className="back" onClick={() => setShare(false)}>
               <div
@@ -503,6 +491,15 @@ export default function ProfilePage({ user, pageUrl }) {
                     ×
                   </button>
                 </div>
+                {manual && (
+                  <input
+                    aria-label="Profile link"
+                    readOnly
+                    value={pageUrl}
+                    onFocus={(e) => e.target.select()}
+                    onClick={(e) => e.target.select()}
+                  />
+                )}
                 <div className="grid">
                   <button
                     onClick={() => setShowQR(!showQR)}
@@ -514,7 +511,7 @@ export default function ProfilePage({ user, pageUrl }) {
                   <button onClick={copy}>
                     <i
                       className={copied ? "fas fa-check" : "fas fa-copy"}
-                      style={{ color: "#7c5ce0" }}
+                      style={{ color: "var(--ink)" }}
                     />
                     {copied ? "Copied!" : "Copy Link"}
                   </button>
