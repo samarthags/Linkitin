@@ -18,6 +18,7 @@ export default async function handler(req, res) {
     if (!user) return res.status(403).end();
     const a = user?.analytics || {};
     return res.status(200).json({
+      itinScore: user.itinScore || 0,
       views: a.views || 0,
       linkClicks: a.linkClicks || 0,
       spotifyPlays: a.spotifyPlays || 0,
