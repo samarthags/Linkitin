@@ -318,7 +318,14 @@ async function prepareLinks(value) {
    3. Leave counter unchanged
    ========================================================= */
 
-async function saveProfile(client, db, profile, editing, tokenHash) {
+async function saveProfile(
+  client,
+  db,
+  profile,
+  editing,
+  tokenHash,
+  recoveryHash,
+) {
   const users = db.collection(USERS);
 
   const owners = db.collection("profileOwners");
@@ -407,6 +414,7 @@ async function saveProfile(client, db, profile, editing, tokenHash) {
       await owners.insertOne(
         {
           _id: result.insertedId,
+          recoveryHash,
 
           tokenHash,
         },
@@ -620,9 +628,9 @@ export default async function handler(req, res) {
 
       location: text(location, 90),
 
-      bio: text(bio, 160),
+      bio: "",
 
-      aboutme: text(aboutme, 300) || text(bio, 160),
+      aboutme: text(aboutme, 300),
 
       avatar: safeAvatar,
 
@@ -630,7 +638,7 @@ export default async function handler(req, res) {
 
       links: safeLinks,
 
-      interests: safeInterests,
+      interests: { role: safeInterests.role },
 
       favSong: text(favSong, 200),
 
@@ -647,7 +655,16 @@ export default async function handler(req, res) {
        SAVE TO MONGODB
     ----------------------- */
 
-    await saveProfile(client, db, profile, editing, hashToken(token));
+    const recoveryKey = editing ? null : randomBytes(24).toString("hex");
+    await saveProfile(
+      client,
+      db,
+      profile,
+      editing,
+      hashToken(token),
+      recoveryKey ? hashToken(recoveryKey) : null,
+    );
+    res.setHeader("Cache-Control", "private, no-store");
 
     /* -----------------------
        SAVE BROWSER ACCESS
@@ -669,6 +686,7 @@ export default async function handler(req, res) {
 
     return res.status(editing ? 200 : 201).json({
       success: true,
+      recoveryKey,
       profile,
 
       created: !editing,
