@@ -8,8 +8,24 @@ import clientPromise from "../../lib/mongodb";
 export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
 
+  res.setHeader("Cache-Control", "no-store");
   const { username } = req.query;
-  if (!username || username.length < 3) {
+  if (
+    typeof username !== "string" ||
+    !/^[a-zA-Z0-9_-]{3,24}$/.test(username) ||
+    [
+      "api",
+      "create",
+      "admin",
+      "_next",
+      "dashboard",
+      "settings",
+      "login",
+      "signup",
+      "privacy",
+      "terms",
+    ].includes(username.toLowerCase())
+  ) {
     return res.status(200).json({ available: false });
   }
 
@@ -18,17 +34,16 @@ export default async function handler(req, res) {
 
   try {
     const client = await clientPromise;
-    const db     = client.db(process.env.DB_NAME);
+    const db = client.db(process.env.DB_NAME);
 
     const existing = await db.collection("users").findOne(
       { username: uname },
-      { projection: { _id: 1 } }  // only fetch _id — fastest possible query
+      { projection: { _id: 1 } }, // only fetch _id — fastest possible query
     );
 
     return res.status(200).json({ available: !existing });
   } catch (err) {
     console.error("[/api/check-username]", err);
-    // On error, don't block the user — return available so they can proceed
-    return res.status(200).json({ available: true });
+    return res.status(503).json({ error: "Check unavailable" });
   }
 }
