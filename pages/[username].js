@@ -1,7 +1,7 @@
 
 import { publicUser } from "../lib/publicUser";
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clientPromise from "../lib/mongodb";
 import ItinScoreBadge from "../components/ItinScoreBadge";
 import {
@@ -14,7 +14,7 @@ import {
 import QR from "../components/QR";
 
 /* =========================================================
-   LINKITIN — PUBLIC PROFILE
+   UTILITIES
    ========================================================= */
 
 function linkIcon(title = "") {
@@ -70,11 +70,11 @@ const track = (username, event) =>
   }).catch(() => {});
 
 const delay = (n) => ({
-  animationDelay: `${Math.min(n, 8) * 65}ms`,
+  "--delay": `${Math.min(n, 10) * 70}ms`,
 });
 
 /* =========================================================
-   DESIGN SYSTEM
+   GLOBAL DESIGN
    ========================================================= */
 
 const CSS = `
@@ -90,9 +90,17 @@ html {
 
 body {
   margin: 0;
-  background: #f1f3f5;
-  color: #17181a;
-  font: 400 16px/1.5 "DM Sans", system-ui, sans-serif;
+  background: #f2f3f5;
+  color: #151517;
+
+  font-family:
+    "DM Sans",
+    system-ui,
+    sans-serif;
+
+  font-size: 16px;
+  line-height: 1.5;
+
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -105,67 +113,198 @@ input {
 
 button,
 input {
-  font-family: inherit;
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
 ::selection {
-  background: #17181a;
+  background: #191919;
   color: #fff;
 }
 
 /* =========================================================
-   PROFILE CONTAINER
+   INITIAL LOADING EXPERIENCE
+   ========================================================= */
+
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #fff;
+
+  transition:
+    opacity .65s cubic-bezier(.22,1,.36,1),
+    visibility .65s,
+    transform .65s cubic-bezier(.22,1,.36,1);
+}
+
+.loading-screen.finished {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.025);
+}
+
+.loading-content {
+  width: min(220px, 65vw);
+  text-align: center;
+}
+
+.loading-logo {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 37px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.085em;
+
+  color: #161616;
+
+  animation: loadingLogo 2s ease-in-out infinite;
+}
+
+.loading-logo span {
+  color: #999;
+}
+
+.loading-track {
+  position: relative;
+
+  height: 3px;
+  width: 100%;
+
+  margin-top: 24px;
+  border-radius: 10px;
+
+  background: #eeeeef;
+  overflow: hidden;
+}
+
+.loading-progress {
+  position: relative;
+  height: 100%;
+
+  border-radius: inherit;
+
+  background: linear-gradient(
+    90deg,
+    #111,
+    #777,
+    #111
+  );
+
+  background-size: 200% 100%;
+
+  transition:
+    width .4s cubic-bezier(.22,1,.36,1);
+
+  animation: loadingShimmer 1.5s linear infinite;
+}
+
+.loading-caption {
+  margin-top: 13px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #929297;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+@keyframes loadingLogo {
+  0%, 100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: .65;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes loadingShimmer {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* =========================================================
+   PROFILE SHELL
    ========================================================= */
 
 .profile {
-  --tone: color-mix(in srgb, var(--b) 32%, white);
-  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease: cubic-bezier(.22,1,.36,1);
+  --tone: color-mix(in srgb, var(--b) 30%, white);
+  --soft-tone: color-mix(in srgb, var(--b) 12%, white);
   --surface: #f5f6f7;
-  --text: #111214;
-  --muted: #72747a;
-  --border: #eceef0;
 
   position: relative;
   isolation: isolate;
+
   background: #fff;
+
   min-height: 100svh;
   max-width: 580px;
+
   margin: auto;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
-.profile :is(h1, p) {
-  margin: 0;
+.profile.pending {
+  opacity: 0;
 }
 
-.profile a {
-  color: inherit;
-  text-decoration: none;
+.profile.ready {
+  animation: profileReveal 1s var(--ease) both;
+}
+
+.profile h1,
+.profile p {
+  margin: 0;
 }
 
 .profile button {
   font: inherit;
   color: inherit;
-  cursor: pointer;
   border: 0;
+  cursor: pointer;
 }
 
-.profile :is(button, a) {
+.profile :is(a, button) {
   touch-action: manipulation;
 
   transition:
-    transform .35s var(--ease),
-    background-color .3s ease,
-    box-shadow .35s var(--ease),
-    border-color .3s ease,
-    color .3s ease,
-    opacity .3s ease;
+    transform .4s var(--ease),
+    background .35s ease,
+    color .35s ease,
+    box-shadow .4s var(--ease),
+    border-color .35s ease;
 }
 
 .profile :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 4px;
+}
+
+@keyframes profileReveal {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* =========================================================
@@ -179,29 +318,38 @@ input {
 
 .photo {
   position: relative;
-  height: clamp(300px, min(108vw, 55svh), 480px);
   overflow: hidden;
+
   display: grid;
   place-items: center;
+
+  height: clamp(310px, min(110vw, 55svh), 490px);
+
   background: var(--tone);
   color: var(--ink);
-  font-family: "Space Grotesk", sans-serif;
-  font-weight: 700;
+
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-weight: 800;
   font-size: 100px;
 }
 
 .photo.noPhoto {
-  height: 260px;
+  height: 270px;
 }
 
 .photo img {
   position: absolute;
   inset: 0;
+
   width: 100%;
   height: 100%;
+
   object-fit: cover;
   object-position: 50% 28%;
-  animation: portraitIn 1.25s var(--ease) both;
+}
+
+.ready .photo img {
+  animation: portraitReveal 1.6s var(--ease) both;
 }
 
 .photo:before {
@@ -213,41 +361,45 @@ input {
 
   background: linear-gradient(
     180deg,
-    rgba(0,0,0,.10),
-    transparent 25%
+    rgba(0,0,0,.12),
+    transparent 30%
   );
 }
 
 .photo:after {
   content: "";
+
   position: absolute;
   inset: 0;
+
   pointer-events: none;
 
   background: linear-gradient(
-    to bottom,
+    180deg,
     transparent 38%,
-    rgba(255,255,255,.04) 50%,
-    rgba(255,255,255,.25) 66%,
-    rgba(255,255,255,.72) 83%,
-    rgba(255,255,255,.97) 96%,
+    rgba(255,255,255,.02) 48%,
+    rgba(255,255,255,.15) 60%,
+    rgba(255,255,255,.48) 74%,
+    rgba(255,255,255,.88) 90%,
     #fff 100%
   );
+}
+
+@keyframes portraitReveal {
+  from {
+    opacity: .5;
+    transform: scale(1.08);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 /* =========================================================
    SHARE BUTTON
    ========================================================= */
-
-.profile .share,
-.profile .x {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-}
 
 .profile .share {
   position: absolute;
@@ -255,25 +407,32 @@ input {
   right: 18px;
   z-index: 3;
 
-  background: rgba(255,255,255,.78);
+  width: 47px;
+  height: 47px;
 
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  display: grid;
+  place-items: center;
+
+  border-radius: 17px;
+
+  color: #161616;
+  background: rgba(255,255,255,.76);
 
   border: 1px solid rgba(255,255,255,.7);
-  box-shadow: 0 4px 24px rgba(0,0,0,.06);
 
-  color: #17181a;
-  animation: enter .8s .2s var(--ease) backwards;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+
+  box-shadow: 0 5px 30px rgba(0,0,0,.05);
 }
 
 .share svg {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
 }
 
 /* =========================================================
-   DISPLAY NAME
+   NAME AND TYPOGRAPHY
    ========================================================= */
 
 .profile h1 {
@@ -281,54 +440,85 @@ input {
   z-index: 2;
 
   font-family:
-    "Space Grotesk",
+    "Plus Jakarta Sans",
     "DM Sans",
     sans-serif;
 
-  font-size: clamp(2.8rem, 11.5vw, 4.1rem);
-  font-weight: 700;
-  line-height: .99;
+  font-weight: 800;
+
+  font-size: clamp(2.75rem, 11.7vw, 4.2rem);
+  line-height: 1.04;
   letter-spacing: -.075em;
 
-  margin: -62px 20px 0;
-  color: #111214;
+  margin: -65px 18px 0;
+
+  color: #101012;
 
   text-wrap: balance;
   overflow-wrap: anywhere;
-  font-optical-sizing: auto;
+}
+
+.name-text {
+  display: inline-block;
+
+  background: linear-gradient(
+    110deg,
+    #101012 0%,
+    #101012 30%,
+    var(--ink) 52%,
+    #101012 74%,
+    #101012 100%
+  );
+
+  background-size: 260% 100%;
+
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  animation: nameFlow 12s ease-in-out infinite;
 }
 
 .profile h1.long {
-  font-size: clamp(2.1rem, 8.7vw, 3.3rem);
-  line-height: 1.04;
+  font-size: clamp(2.1rem, 8.7vw, 3.4rem);
   letter-spacing: -.065em;
 }
 
 .profile .hello {
+  margin-top: 13px;
+
   color: var(--ink);
   font-size: 14px;
-  font-weight: 500;
-  margin-top: 13px;
-  animation: enter .75s .15s var(--ease) backwards;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+
+@keyframes nameFlow {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
 }
 
 /* =========================================================
-   PROFILE METADATA
+   PROFILE DETAILS
    ========================================================= */
 
 .pills,
 .socials {
   display: flex;
-  align-items: center;
   justify-content: center;
+  align-items: center;
   flex-wrap: wrap;
 }
 
 .pills {
   gap: 7px;
   padding: 0 18px;
-  margin-top: 19px;
-  animation: enter .8s .2s var(--ease) backwards;
+  margin-top: 18px;
 }
 
 .profile .pill {
@@ -336,15 +526,17 @@ input {
   align-items: center;
   gap: 6px;
 
-  border-radius: 8px;
   background: #f3f4f5;
-  color: #4b4d52;
+  color: #515158;
 
   padding: 8px 11px;
 
+  border-radius: 11px;
+
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
+
   max-width: 100%;
 }
 
@@ -353,70 +545,69 @@ input {
 }
 
 .profile .role {
-  background: var(--tone);
   color: var(--ink);
+  background: var(--tone);
 }
 
 /* =========================================================
-   MAIN CONTENT
+   CONTENT
    ========================================================= */
 
 .content {
+  min-width: 0;
+
   padding:
     0
-    clamp(18px, 5vw, 36px)
-    max(32px, env(safe-area-inset-bottom));
-
-  min-width: 0;
+    clamp(17px, 5vw, 36px)
+    max(30px, env(safe-area-inset-bottom));
 }
 
 .profile .bio {
   margin: 23px auto 0;
   max-width: 40ch;
 
-  white-space: pre-line;
-  color: #64666c;
-
-  font-size: clamp(.98rem, .92rem + .4vw, 1.12rem);
+  color: #64646c;
+  font-size: clamp(1rem, .94rem + .3vw, 1.12rem);
   line-height: 1.7;
   font-weight: 400;
 
-  text-wrap: pretty;
   letter-spacing: -.015em;
+  white-space: pre-line;
+  text-wrap: pretty;
 }
 
 /* =========================================================
-   SOCIAL MEDIA
+   SOCIAL ICONS
    ========================================================= */
 
 .socials {
   gap: 9px;
-  margin: 24px auto 0;
+  margin: 23px auto 0;
 }
 
-.soc,
-.ic,
-.play {
-  display: grid;
-  place-items: center;
+.soc {
+  position: relative;
 
   width: 48px;
   height: 48px;
 
+  display: grid;
+  place-items: center;
+
   flex: none;
-  font-size: 20px;
+
+  border-radius: 16px;
 
   background: #f4f5f6;
-  border-radius: 12px;
-}
+  color: #242426;
 
-.profile .soc {
+  font-size: 20px;
+
   border: 1px solid #eceef0;
-  color: #242529;
 }
 
 .soc i {
-  transition: transform .35s var(--ease);
+  transition: transform .4s var(--ease);
 }
 
 .socials:empty,
@@ -425,14 +616,304 @@ input {
 }
 
 /* =========================================================
-   LINK CARDS
+   MAGIC — ANIMATED OPTICAL ILLUSION CARD
+   ========================================================= */
+
+.profile .magic {
+  position: relative;
+  isolation: isolate;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  min-height: 156px;
+
+  margin-top: 25px;
+  padding: 23px;
+
+  border-radius: 23px;
+
+  overflow: hidden;
+
+  color: #fff;
+  background: #15141b;
+
+  text-align: left;
+
+  box-shadow:
+    0 8px 24px rgba(18,17,25,.09),
+    inset 0 0 0 1px rgba(255,255,255,.1);
+}
+
+.magic-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.magic-orbit {
+  position: absolute;
+
+  width: 350px;
+  height: 350px;
+
+  right: -110px;
+  top: -110px;
+
+  border-radius: 50%;
+
+  background: repeating-radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,.8) 0px,
+    rgba(255,255,255,.8) 1px,
+    transparent 2px,
+    transparent 11px
+  );
+
+  opacity: .32;
+
+  animation:
+    orbitFlow 9s ease-in-out infinite alternate;
+}
+
+.magic-orbit.second {
+  width: 310px;
+  height: 310px;
+
+  top: auto;
+  bottom: -190px;
+  left: -100px;
+  right: auto;
+
+  opacity: .15;
+
+  animation:
+    orbitFlow 13s ease-in-out infinite alternate-reverse;
+}
+
+.magic-color {
+  position: absolute;
+
+  width: 260px;
+  height: 240px;
+
+  top: -65px;
+  right: -60px;
+
+  background: conic-gradient(
+    from 30deg,
+    #8874ff,
+    #f1a3db,
+    #6ec8ff,
+    #af9bff,
+    #8874ff
+  );
+
+  border-radius: 50%;
+
+  filter: blur(55px);
+  opacity: .46;
+
+  animation: colorOrbit 12s linear infinite;
+}
+
+.magic-background:after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  background: linear-gradient(
+    90deg,
+    rgba(16,15,23,.96) 0%,
+    rgba(16,15,23,.75) 35%,
+    rgba(16,15,23,.04) 100%
+  );
+}
+
+.magic-sheen {
+  position: absolute;
+  inset: 0;
+
+  z-index: 1;
+  pointer-events: none;
+
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255,255,255,.08) 48%,
+    transparent 70%
+  );
+
+  transform: translateX(-120%);
+
+  animation: magicSheen 7s ease-in-out infinite;
+}
+
+.magic-copy {
+  position: relative;
+  z-index: 2;
+
+  min-width: 0;
+  flex: 1;
+}
+
+.magic-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .2em;
+
+  color: #d0c9f3;
+  text-transform: uppercase;
+}
+
+.magic-status {
+  width: 6px;
+  height: 6px;
+
+  flex: none;
+  border-radius: 50%;
+
+  background: #c4b5ff;
+
+  box-shadow: 0 0 12px #b8a6ff;
+
+  animation: magicPulse 2.5s ease-in-out infinite;
+}
+
+.magic-title {
+  display: block;
+
+  margin-top: 10px;
+
+  font-family: "Plus Jakarta Sans", sans-serif;
+
+  font-size: clamp(1.55rem, 6.5vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -.06em;
+
+  text-wrap: balance;
+}
+
+.magic-title span {
+  display: block;
+  color: #e5ddff;
+}
+
+.magic-description {
+  display: block;
+  margin-top: 9px;
+
+  font-size: 11px;
+  font-weight: 500;
+
+  color: rgba(255,255,255,.62);
+}
+
+.magic-symbol {
+  position: relative;
+  z-index: 2;
+
+  display: grid;
+  place-items: center;
+
+  flex: none;
+
+  width: 65px;
+  height: 65px;
+
+  margin-left: 12px;
+
+  color: #fff;
+
+  animation: magicFloat 4s ease-in-out infinite;
+}
+
+.magic-symbol svg {
+  width: 58px;
+  height: 58px;
+
+  filter: drop-shadow(
+    0 0 15px rgba(209,194,255,.5)
+  );
+}
+
+@keyframes orbitFlow {
+  from {
+    transform:
+      rotate(-20deg)
+      scale(.92)
+      skew(-10deg, 8deg);
+  }
+
+  to {
+    transform:
+      rotate(35deg)
+      scale(1.2)
+      skew(12deg, -8deg);
+  }
+}
+
+@keyframes colorOrbit {
+  from {
+    transform: rotate(0deg) translateX(12px);
+  }
+
+  to {
+    transform: rotate(360deg) translateX(12px);
+  }
+}
+
+@keyframes magicFloat {
+  0%, 100% {
+    transform: translateY(0) rotate(-7deg);
+  }
+
+  50% {
+    transform: translateY(-7px) rotate(7deg);
+  }
+}
+
+@keyframes magicPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: .55;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes magicSheen {
+  0%, 20% {
+    transform: translateX(-120%);
+  }
+
+  65%, 100% {
+    transform: translateX(120%);
+  }
+}
+
+/* =========================================================
+   CUSTOM LINKS
    ========================================================= */
 
 .links {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+
   gap: 10px;
-  margin-top: 30px;
+  margin-top: 14px;
 }
 
 .profile .link {
@@ -440,20 +921,22 @@ input {
 
   display: flex;
   align-items: center;
-  gap: 15px;
+
+  gap: 14px;
 
   width: 100%;
   min-height: 76px;
 
-  text-align: left;
+  padding: 13px 17px 13px 13px;
+
   background: #f5f6f7;
 
-  border: 1px solid #eceef0;
-  border-radius: 15px;
+  border: 1px solid #eef0f1;
+  border-radius: 21px;
 
-  padding: 13px 18px 13px 13px;
+  text-align: left;
 
-  font-size: clamp(1rem, .96rem + .3vw, 1.13rem);
+  font-size: clamp(1rem, .95rem + .3vw, 1.12rem);
   font-weight: 650;
   letter-spacing: -.025em;
 
@@ -461,11 +944,19 @@ input {
 }
 
 .ic {
+  display: grid;
+  place-items: center;
+
   width: 47px;
   height: 47px;
-  border-radius: 10px;
+
+  flex: none;
+
   background: #fff;
+  border-radius: 14px;
+
   overflow: hidden;
+
   font-size: 18px;
 
   transition: transform .4s var(--ease);
@@ -487,79 +978,154 @@ input {
 }
 
 .grow {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
-.grow small,
-.grow em {
+.grow small {
   display: block;
+
   font-size: 12px;
   font-weight: 450;
-  color: #6d7077;
+
+  color: #777780;
   letter-spacing: 0;
 }
 
-.grow em {
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .16em;
-  margin-bottom: 4px;
-}
-
 /* =========================================================
-   SPOTIFY MUSIC
+   ALWAYS VISIBLE SPOTIFY PLAYER
    ========================================================= */
 
 .song {
-  margin-top: 12px;
-}
+  position: relative;
 
-.song .link {
+  margin-top: 14px;
+  padding: 14px;
+
+  border-radius: 23px;
+
   background: #f5f6f7;
-}
+  border: 1px solid #eceef0;
 
-.song .ic {
-  background: #e9f6ed;
-  color: #168c46;
-}
-
-.play {
-  width: 36px;
-  height: 36px;
-  font-size: 12px;
-
-  background: #fff;
-  border-radius: 10px;
-
-  transition:
-    transform .4s var(--ease),
-    background .3s ease,
-    color .3s ease;
-}
-
-.song .link[aria-expanded="true"] .play {
-  background: #17181a;
-  color: #fff;
-}
-
-.song .link[aria-expanded="true"] {
-  background: #eef0f2;
-}
-
-.song iframe {
-  display: block;
-  width: 100%;
-  border: 0;
-  border-radius: 13px;
-  margin-top: 12px;
-}
-
-.music-player {
+  text-align: left;
   overflow: hidden;
-  animation: playerIn .65s var(--ease) both;
-  transform-origin: top center;
+}
+
+.song-header {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+  padding: 2px 2px 14px;
+}
+
+.song-artwork {
+  width: 46px;
+  height: 46px;
+
+  flex: none;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 12px;
+
+  overflow: hidden;
+
+  background: #e4f4e9;
+  color: #168b44;
+
+  font-size: 23px;
+}
+
+.song-artwork img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.song-label {
+  display: block;
+
+  margin-bottom: 4px;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
+
+  color: #777;
+}
+
+.song-title {
+  display: block;
+
+  font-weight: 700;
+  font-size: 14px;
+
+  letter-spacing: -.025em;
+}
+
+.song-artist {
+  display: block;
+
+  color: #777;
+  font-size: 12px;
+}
+
+.sound-wave {
+  display: flex;
+  align-items: center;
+
+  gap: 3px;
+  height: 24px;
+
+  padding-right: 4px;
+}
+
+.sound-wave span {
+  width: 3px;
+  height: 15px;
+
+  background: #278f52;
+  border-radius: 4px;
+
+  transform-origin: center;
+
+  animation: soundWave 1.2s ease-in-out infinite;
+}
+
+.sound-wave span:nth-child(2) {
+  animation-delay: -.3s;
+}
+
+.sound-wave span:nth-child(3) {
+  animation-delay: -.6s;
+}
+
+.sound-wave span:nth-child(4) {
+  animation-delay: -.9s;
+}
+
+@keyframes soundWave {
+  0%, 100% {
+    transform: scaleY(.4);
+  }
+
+  50% {
+    transform: scaleY(1.2);
+  }
+}
+
+.spotify-frame {
+  display: block;
+
+  width: 100%;
+  height: 152px;
+
+  border: 0;
+  border-radius: 14px;
+
+  background: #e9eaec;
 }
 
 /* =========================================================
@@ -569,22 +1135,22 @@ input {
 .profile .foot {
   display: inline-block;
 
-  margin-top: 24px;
+  margin-top: 25px;
   padding: 12px 0;
 
-  color: #83868c;
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: -.01em;
+
+  color: #88888f;
 }
 
 .footer-brand {
+  color: #262628;
   font-weight: 700;
-  color: #222326;
 }
 
 /* =========================================================
-   SHARE OVERLAY
+   SHARE DIALOG
    ========================================================= */
 
 .back {
@@ -596,12 +1162,12 @@ input {
   align-items: end;
   justify-content: center;
 
-  background: rgba(18,20,24,.32);
+  background: rgba(15,16,20,.35);
 
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 
-  animation: fade .3s ease both;
+  animation: fadeIn .3s ease both;
 }
 
 .sheet {
@@ -611,69 +1177,76 @@ input {
   overflow: auto;
   overscroll-behavior: contain;
 
-  background: #fff;
-  border-radius: 22px 22px 0 0;
-
   padding:
     13px
     20px
-    max(28px, env(safe-area-inset-bottom));
+    max(26px, env(safe-area-inset-bottom));
 
-  box-shadow: 0 -12px 80px rgba(0,0,0,.09);
+  background: #fff;
+  border-radius: 28px 28px 0 0;
+
+  box-shadow: 0 -12px 80px rgba(0,0,0,.1);
 
   animation: sheetIn .55s var(--ease) both;
 }
 
 .handle {
-  width: 32px;
+  width: 33px;
   height: 4px;
-  background: #d9dadd;
-  border-radius: 4px;
+
+  border-radius: 10px;
+  background: #dedee2;
+
   margin: 0 auto 17px;
 }
 
 .head {
   display: flex;
   align-items: center;
+
+  gap: 14px;
+
   text-align: left;
-  gap: 15px;
 
   padding: 8px 0 18px;
-  border-bottom: 1px solid #eff0f2;
+
+  border-bottom: 1px solid #eeeef0;
 }
 
 .head b {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 26px;
-  font-weight: 700;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 24px;
+  font-weight: 800;
   letter-spacing: -.055em;
 }
 
 .head small {
-  font-size: 12px;
-  margin-top: 4px;
-  color: #85878d;
+  margin-top: 5px;
 
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .profile .x {
-  background: #f3f4f5;
-  font-size: 25px;
-  font-weight: 400;
-  flex: none;
-}
+  width: 44px;
+  height: 44px;
 
-/* =========================================================
-   SHARE OPTIONS
-   ========================================================= */
+  display: grid;
+  place-items: center;
+
+  flex: none;
+
+  border-radius: 15px;
+  background: #f3f4f5;
+}
 
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+
   gap: 20px 8px;
+
   margin-top: 24px;
 }
 
@@ -681,15 +1254,17 @@ input {
   display: grid;
   place-items: center;
 
+  gap: 8px;
+
   width: 100%;
   min-width: 0;
 
-  font-size: 11px;
-  font-weight: 500;
+  padding: 0;
 
   background: transparent;
-  gap: 8px;
-  padding: 0;
+
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .grid i {
@@ -699,8 +1274,9 @@ input {
   width: 50px;
   height: 50px;
 
-  border-radius: 13px;
+  border-radius: 16px;
   background: #f3f4f6;
+
   font-size: 21px;
 
   transition:
@@ -710,85 +1286,39 @@ input {
 
 .sheet input {
   width: 100%;
-  font: inherit;
-  padding: 13px;
 
+  padding: 13px;
   margin-top: 16px;
 
-  border-radius: 10px;
-  border: 1px solid #e5e6e9;
-  background: #f7f8f9;
+  background: #f6f7f8;
+
+  border: 1px solid #e7e7eb;
+  border-radius: 12px;
 }
 
 .qr-area {
   margin-top: 24px;
   padding: 20px;
+
   background: #f6f7f8;
-  border-radius: 14px;
+  border-radius: 18px;
+
   animation: enter .5s var(--ease) both;
 }
 
 /* =========================================================
-   EMPTY PROFILE
+   PAGE ANIMATIONS
    ========================================================= */
 
-.not-found {
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  text-align: center;
-  background: #fff;
-}
-
-.not-found h1 {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: clamp(2rem, 8vw, 4rem);
-  letter-spacing: -.065em;
-  line-height: 1;
-  margin: 0;
-}
-
-.not-found p {
-  color: #777;
-  margin: 18px 0 24px;
-}
-
-.not-found a {
-  background: #111;
-  color: #fff;
-  text-decoration: none;
-  padding: 14px 24px;
-  border-radius: 10px;
-  font-weight: 600;
-}
-
-/* =========================================================
-   ANIMATIONS
-   ========================================================= */
-
-.up {
-  animation: enter .85s var(--ease) backwards;
-}
-
-@keyframes portraitIn {
-  from {
-    transform: scale(1.07);
-    opacity: .4;
-  }
-
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
+.ready .up {
+  animation: enter .9s var(--ease) backwards;
+  animation-delay: var(--delay, 0ms);
 }
 
 @keyframes enter {
   from {
     opacity: 0;
-    translate: 0 20px;
+    translate: 0 24px;
   }
 
   to {
@@ -797,7 +1327,7 @@ input {
   }
 }
 
-@keyframes fade {
+@keyframes fadeIn {
   from {
     opacity: 0;
   }
@@ -810,24 +1340,12 @@ input {
 @keyframes sheetIn {
   from {
     opacity: 0;
-    transform: translateY(70px);
+    transform: translateY(65px);
   }
 
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes playerIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px) scale(.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -844,35 +1362,44 @@ input {
 }
 
 /* =========================================================
-   HOVER INTERACTIONS
+   HOVER AND TOUCH
    ========================================================= */
 
 @media (hover: hover) {
 
   .profile .soc:hover {
     background: var(--tone);
+    transform: translateY(-4px);
     border-color: transparent;
-    transform: translateY(-3px);
   }
 
   .profile .soc:hover i {
-    transform: scale(1.08);
+    transform: scale(1.1);
+  }
+
+  .profile .link:hover {
+    transform: translateY(-3px);
+
+    box-shadow:
+      0 10px 25px rgba(0,0,0,.045);
+
+    border-color: #dfe1e5;
+  }
+
+  .profile .link:hover .ic {
+    transform: scale(1.06);
+  }
+
+  .profile .magic:hover {
+    transform: translateY(-4px);
+
+    box-shadow:
+      0 14px 35px rgba(55,38,110,.18);
   }
 
   .profile .share:hover {
     background: #fff;
     transform: translateY(-2px);
-    box-shadow: 0 8px 30px rgba(0,0,0,.09);
-  }
-
-  .profile .link:hover {
-    transform: translateY(-3px);
-    border-color: #dfe1e5;
-    box-shadow: 0 10px 24px rgba(20,24,32,.045);
-  }
-
-  .profile .link:hover .ic {
-    transform: scale(1.05);
   }
 
   .profile .grid > *:hover i {
@@ -880,16 +1407,8 @@ input {
     background: var(--tone);
   }
 
-  .profile .x:hover {
-    background: #e9ebee;
-  }
-
   .profile .foot:hover {
-    color: #17181a;
-  }
-
-  .profile button.pill:hover {
-    background: #e9ebee;
+    color: #111;
   }
 }
 
@@ -897,9 +1416,10 @@ input {
   .soc,
   .link,
   .share,
+  .magic,
+  .x,
   .grid > *,
-  button.pill,
-  .x
+  button.pill
 ):active {
   transform: scale(.97);
   transition-duration: .12s;
@@ -912,16 +1432,21 @@ input {
 @media (max-width: 370px) {
 
   .profile h1 {
-    font-size: 2.65rem;
+    font-size: 2.55rem;
   }
 
   .profile h1.long {
     font-size: 2rem;
   }
 
+  .content {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
   .soc {
-    width: 43px;
-    height: 43px;
+    width: 44px;
+    height: 44px;
     font-size: 18px;
   }
 
@@ -934,13 +1459,23 @@ input {
     padding: 6px 8px;
   }
 
-  .pills {
-    gap: 5px;
+  .profile .magic {
+    min-height: 142px;
+    padding: 18px;
   }
 
-  .content {
-    padding-left: 15px;
-    padding-right: 15px;
+  .magic-symbol {
+    width: 48px;
+    height: 48px;
+  }
+
+  .magic-symbol svg {
+    width: 45px;
+    height: 45px;
+  }
+
+  .magic-title {
+    font-size: 1.5rem;
   }
 
   .grid i {
@@ -958,11 +1493,14 @@ input {
   .profile {
     margin: 4vh auto;
     min-height: auto;
-    border-radius: 24px;
+
+    border-radius: 30px;
     overflow: hidden;
 
     border: 1px solid rgba(0,0,0,.035);
-    box-shadow: 0 20px 80px rgba(25,35,45,.045);
+
+    box-shadow:
+      0 20px 80px rgba(25,35,45,.05);
   }
 
   .back {
@@ -971,9 +1509,11 @@ input {
   }
 
   .sheet {
-    border-radius: 20px;
+    border-radius: 25px;
     padding: 25px;
-    animation: desktopSheetIn .45s var(--ease) both;
+
+    animation:
+      desktopSheetIn .45s var(--ease) both;
   }
 
   .handle {
@@ -994,38 +1534,43 @@ input {
   }
 
   .profile {
-    width: min(92vw, 1080px);
+    width: min(92vw, 1100px);
     max-width: none;
 
     display: grid;
-    grid-template-columns: 48% 52%;
+    grid-template-columns: 47% 53%;
+
     align-items: center;
   }
 
   .identity {
     align-self: stretch;
+
     display: flex;
     flex-direction: column;
-    padding-bottom: 42px;
+
+    padding-bottom: 40px;
   }
 
   .photo {
     flex: 1;
+
     min-height: 470px;
-    max-height: 680px;
-    border-radius: 0 18px 0 0;
+    max-height: 700px;
+
+    border-radius: 0 24px 0 0;
   }
 
   .profile h1 {
-    font-size: clamp(3rem, 4.6vw, 4.1rem);
+    font-size: clamp(3rem, 4.6vw, 4.2rem);
   }
 
   .profile h1.long {
-    font-size: clamp(2.3rem, 3.7vw, 3.3rem);
+    font-size: clamp(2.3rem, 3.7vw, 3.4rem);
   }
 
   .content {
-    padding: 48px clamp(32px, 4vw, 58px);
+    padding: 42px clamp(30px, 4vw, 54px);
   }
 
   .profile .bio {
@@ -1033,14 +1578,20 @@ input {
     font-size: 1.16rem;
   }
 
-  .profile .foot {
-    margin-bottom: -12px;
+  .profile .magic {
+    min-height: 164px;
   }
 }
 
 /* =========================================================
-   ACCESSIBILITY
+   PERFORMANCE AND ACCESSIBILITY
    ========================================================= */
+
+.profile.is-hidden *,
+.profile.is-hidden *:before,
+.profile.is-hidden *:after {
+  animation-play-state: paused !important;
+}
 
 @media (prefers-reduced-motion: reduce) {
 
@@ -1048,49 +1599,377 @@ input {
     scroll-behavior: auto;
   }
 
-  .profile *,
-  .profile *:before,
-  .profile *:after {
+  *,
+  *:before,
+  *:after {
     animation: none !important;
     transition: none !important;
   }
 }
 
+.not-found {
+  min-height: 100svh;
+
+  display: grid;
+  place-content: center;
+
+  padding: 25px;
+  text-align: center;
+
+  background: #fff;
+}
+
+.not-found h1 {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(2rem, 7vw, 4rem);
+  letter-spacing: -.06em;
+}
+
+.not-found p {
+  color: #777;
+}
+
+.not-found a {
+  display: inline-block;
+  padding: 14px 20px;
+
+  background: #111;
+  color: #fff;
+
+  border-radius: 14px;
+}
+
 `;
 
 /* =========================================================
-   PROFILE COMPONENT
+   INITIAL LOADING HOOK
    ========================================================= */
 
-export default function ProfilePage({ user, pageUrl }) {
+function useProfileLoading(avatar) {
+  const [ready, setReady] = useState(false);
+  const [progress, setProgress] = useState(8);
+
+  useEffect(() => {
+    let active = true;
+    let finished = false;
+    let revealTimer;
+
+    const started = Date.now();
+
+    setReady(false);
+    setProgress(8);
+
+    const timer = setInterval(() => {
+      if (!active || finished) return;
+
+      setProgress((current) =>
+        Math.min(
+          94,
+          current + Math.max(1, (94 - current) * .08)
+        )
+      );
+    }, 100);
+
+    const pageLoaded = new Promise((resolve) => {
+      if (document.readyState === "complete") {
+        resolve();
+      } else {
+        window.addEventListener("load", resolve, {
+          once: true,
+        });
+      }
+    });
+
+    const fontsLoaded =
+      document.fonts?.ready || Promise.resolve();
+
+    const imageLoaded = new Promise((resolve) => {
+      if (!avatar) {
+        resolve();
+        return;
+      }
+
+      const img = new Image();
+
+      img.onload = resolve;
+      img.onerror = resolve;
+      img.src = avatar;
+
+      if (img.complete) resolve();
+    });
+
+    const finish = () => {
+      if (!active || finished) return;
+
+      finished = true;
+      clearInterval(timer);
+      clearTimeout(timeout);
+
+      setProgress(100);
+
+      const remaining = Math.max(
+        180,
+        650 - (Date.now() - started)
+      );
+
+      revealTimer = setTimeout(() => {
+        if (active) {
+          setReady(true);
+        }
+      }, remaining);
+    };
+
+    // Prevent slow third-party resources
+    // from blocking the profile indefinitely.
+
+    const timeout = setTimeout(finish, 4500);
+
+    Promise.allSettled([
+      pageLoaded,
+      fontsLoaded,
+      imageLoaded,
+    ]).then(finish);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      clearTimeout(timeout);
+      clearTimeout(revealTimer);
+    };
+  }, [avatar]);
+
+  return {
+    ready,
+    progress,
+  };
+}
+
+/* =========================================================
+   LOADING COMPONENT
+   ========================================================= */
+
+function LoadingScreen({ ready, progress }) {
+  return (
+    <div
+      className={
+        "loading-screen" +
+        (ready ? " finished" : "")
+      }
+      aria-hidden={ready}
+    >
+      <div className="loading-content">
+        <div className="loading-logo">
+          linkitin<span>.</span>
+        </div>
+
+        <div
+          className="loading-track"
+          role="progressbar"
+          aria-label="Loading profile"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress)}
+        >
+          <div
+            className="loading-progress"
+            style={{
+              width: `${progress}%`,
+            }}
+          />
+        </div>
+
+        <div className="loading-caption">
+          {progress === 100
+            ? "Ready"
+            : "Preparing your experience"}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================
+   MAGIC CARD COMPONENT
+   ========================================================= */
+
+function MagicCard({ name, username }) {
+  const magicUrl =
+    "https://linkitin.site/" +
+    encodeURIComponent(username) +
+    "/magic";
+
+  return (
+    <a
+      href={magicUrl}
+      className="magic up"
+      style={delay(6)}
+      aria-label={`Explore Magic ${name}`}
+    >
+      <div
+        className="magic-background"
+        aria-hidden="true"
+      >
+        <div className="magic-color" />
+
+        <div className="magic-orbit" />
+
+        <div className="magic-orbit second" />
+      </div>
+
+      <div
+        className="magic-sheen"
+        aria-hidden="true"
+      />
+
+      <div className="magic-copy">
+        <div className="magic-label">
+          <span className="magic-status" />
+
+          Beyond the profile
+        </div>
+
+        <strong className="magic-title">
+          Magic
+          <span>{name}</span>
+        </strong>
+
+        <span className="magic-description">
+          A little more than meets the eye.
+        </span>
+      </div>
+
+      <div
+        className="magic-symbol"
+        aria-hidden="true"
+      >
+        <svg
+          viewBox="0 0 80 80"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M40 4C42 25 55 38 76 40C55 42 42 55 40 76C38 55 25 42 4 40C25 38 38 25 40 4Z"
+            fill="currentColor"
+          />
+
+          <path
+            d="M65 4C66 11 70 15 77 16C70 17 66 21 65 28C64 21 60 17 53 16C60 15 64 11 65 4Z"
+            fill="currentColor"
+            opacity=".65"
+          />
+
+          <path
+            d="M12 57C13 63 17 67 23 68C17 69 13 73 12 79C11 73 7 69 1 68C7 67 11 63 12 57Z"
+            fill="currentColor"
+            opacity=".5"
+          />
+        </svg>
+      </div>
+    </a>
+  );
+}
+
+/* =========================================================
+   SPOTIFY COMPONENT
+   ========================================================= */
+
+function SpotifyPlayer({ user }) {
+  if (!user?.favSongTrackId) {
+    return null;
+  }
+
+  const trackId = encodeURIComponent(
+    user.favSongTrackId
+  );
+
+  return (
+    <section
+      className="song up"
+      style={delay(8)}
+      aria-label="Favourite music"
+    >
+      <div className="song-header">
+        <div className="song-artwork">
+          {user.favSongImage ? (
+            <img
+              src={user.favSongImage}
+              alt=""
+              decoding="async"
+            />
+          ) : (
+            <i
+              className="fab fa-spotify"
+              aria-hidden="true"
+            />
+          )}
+        </div>
+
+        <div className="grow">
+          <span className="song-label">
+            ON REPEAT
+          </span>
+
+          <strong className="song-title">
+            {user.favSong || "My favourite song"}
+          </strong>
+
+          {user.favArtist && (
+            <span className="song-artist">
+              {user.favArtist}
+            </span>
+          )}
+        </div>
+
+        <div
+          className="sound-wave"
+          aria-hidden="true"
+        >
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+
+      <iframe
+        className="spotify-frame"
+        src={
+          `https://open.spotify.com/embed/track/${trackId}` +
+          "?utm_source=generator&theme=0"
+        }
+        width="100%"
+        height="152"
+        loading="eager"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        title={user.favSong || "Favourite song"}
+      />
+    </section>
+  );
+}
+
+/* =========================================================
+   MAIN PROFILE COMPONENT
+   ========================================================= */
+
+export default function ProfilePage({
+  user,
+  pageUrl,
+}) {
   const [broken, setBroken] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [birthday, setBirthday] = useState(false);
   const [copied, setCopied] = useState(false);
   const [share, setShare] = useState(false);
   const [clock, setClock] = useState(null);
   const [showQR, setShowQR] = useState(false);
   const [manual, setManual] = useState(false);
+  const [hidden, setHidden] = useState(false);
 
-  /* -------------------------------------------------------
-     PROFILE ANALYTICS
-     ------------------------------------------------------- */
+  const shareRef = useRef(null);
+  const dialogRef = useRef(null);
 
-  useEffect(() => {
-    if (user?.username) {
-      track(user.username, "view");
-    }
-  }, [user?.username]);
-
-  useEffect(() => {
-    setBroken(false);
-    setPlaying(false);
-    setBirthday(false);
-    setShare(false);
-    setShowQR(false);
-    setCopied(false);
-    setManual(false);
-  }, [user?.username]);
+  const { ready, progress } = useProfileLoading(
+    user?.avatar
+  );
 
   /* -------------------------------------------------------
      PROFILE DATA
@@ -1111,8 +1990,6 @@ export default function ProfilePage({ user, pageUrl }) {
     user?.interests?.role
   );
 
-  const age = clock && calcAge(user?.dob);
-
   const [a, b, ink] =
     moods[user?.mood] || [
       "#e9effa",
@@ -1120,18 +1997,56 @@ export default function ProfilePage({ user, pageUrl }) {
       "#174987",
     ];
 
+  const age = clock && calcAge(user?.dob);
+
+  const socials = Object.entries(
+    user?.socialProfiles || {}
+  ).filter(
+    ([k, v]) =>
+      PLAT[k] &&
+      typeof v === "string" &&
+      v.trim()
+  );
+
   /* -------------------------------------------------------
-     TIME AND DEVICE DETECTION
+     ANALYTICS
      ------------------------------------------------------- */
 
   useEffect(() => {
-    const size = window.matchMedia("(max-width:767px)");
+    if (user?.username) {
+      track(user.username, "view");
+    }
+  }, [user?.username]);
+
+  /* -------------------------------------------------------
+     RESET ON PROFILE CHANGE
+     ------------------------------------------------------- */
+
+  useEffect(() => {
+    setBroken(false);
+    setBirthday(false);
+    setShare(false);
+    setShowQR(false);
+    setManual(false);
+    setCopied(false);
+  }, [user?.username]);
+
+  /* -------------------------------------------------------
+     DEVICE AND TIME
+     ------------------------------------------------------- */
+
+  useEffect(() => {
+    const size = window.matchMedia(
+      "(max-width:767px)"
+    );
 
     const update = () => {
       setClock({
         date: new Date(),
         small: size.matches,
       });
+
+      setHidden(document.hidden);
     };
 
     update();
@@ -1167,20 +2082,7 @@ export default function ProfilePage({ user, pageUrl }) {
         : "Good evening";
 
   /* -------------------------------------------------------
-     SOCIAL PROFILES
-     ------------------------------------------------------- */
-
-  const socials = Object.entries(
-    user?.socialProfiles || {}
-  ).filter(
-    ([k, v]) =>
-      PLAT[k] &&
-      typeof v === "string" &&
-      v.trim()
-  );
-
-  /* -------------------------------------------------------
-     COPY PROFILE LINK
+     COPY LINK
      ------------------------------------------------------- */
 
   const copy = async () => {
@@ -1221,8 +2123,6 @@ export default function ProfilePage({ user, pageUrl }) {
     const previousOverflow =
       document.body.style.overflow;
 
-    const previousFocus = document.activeElement;
-
     document.body.style.overflow = "hidden";
 
     const key = (e) => {
@@ -1231,18 +2131,17 @@ export default function ProfilePage({ user, pageUrl }) {
       }
 
       if (e.key === "Tab") {
-        const dialog = document.querySelector(
-          ".sheet"
-        );
-
-        const elements = dialog?.querySelectorAll(
-          'button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]'
-        );
+        const elements =
+          dialogRef.current?.querySelectorAll(
+            'button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]'
+          );
 
         if (!elements?.length) return;
 
         const first = elements[0];
-        const last = elements[elements.length - 1];
+
+        const last =
+          elements[elements.length - 1];
 
         if (
           e.shiftKey &&
@@ -1268,9 +2167,7 @@ export default function ProfilePage({ user, pageUrl }) {
 
       window.removeEventListener("keydown", key);
 
-      if (previousFocus instanceof HTMLElement) {
-        previousFocus.focus();
-      }
+      shareRef.current?.focus();
     };
   }, [share]);
 
@@ -1299,7 +2196,7 @@ export default function ProfilePage({ user, pageUrl }) {
       "Twitter",
       "fab fa-x-twitter",
       `https://twitter.com/intent/tweet?url=${u}`,
-      "#111111",
+      "#111",
     ],
     [
       "Facebook",
@@ -1334,7 +2231,7 @@ export default function ProfilePage({ user, pageUrl }) {
   ];
 
   /* -------------------------------------------------------
-     STRUCTURED SEO DATA
+     STRUCTURED DATA
      ------------------------------------------------------- */
 
   const jsonLd = user && {
@@ -1366,7 +2263,7 @@ export default function ProfilePage({ user, pageUrl }) {
   };
 
   /* =======================================================
-     PAGE RENDER
+     RENDER
      ======================================================= */
 
   return (
@@ -1406,7 +2303,7 @@ export default function ProfilePage({ user, pageUrl }) {
           href="/icon.png"
         />
 
-        {/* Premium typography */}
+        {/* Typography */}
 
         <link
           rel="preconnect"
@@ -1420,11 +2317,30 @@ export default function ProfilePage({ user, pageUrl }) {
         />
 
         <link
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
 
-        {/* Open Graph */}
+        {/* Faster Spotify connection */}
+
+        {user?.favSongTrackId && (
+          <link
+            rel="preconnect"
+            href="https://open.spotify.com"
+          />
+        )}
+
+        {/* Portrait preload */}
+
+        {user?.avatar && (
+          <link
+            rel="preload"
+            as="image"
+            href={user.avatar}
+          />
+        )}
+
+        {/* Social SEO */}
 
         <meta
           property="og:type"
@@ -1476,6 +2392,29 @@ export default function ProfilePage({ user, pageUrl }) {
         />
       </Head>
 
+      {/* No-JavaScript fallback */}
+
+      <noscript>
+        <style>{`
+          .loading-screen {
+            display: none !important;
+          }
+
+          .profile.pending {
+            opacity: 1 !important;
+          }
+        `}</style>
+      </noscript>
+
+      {/* Initial loader */}
+
+      {user && (
+        <LoadingScreen
+          ready={ready}
+          progress={progress}
+        />
+      )}
+
       {!user ? (
         <main className="not-found">
           <h1>Profile not found.</h1>
@@ -1490,15 +2429,22 @@ export default function ProfilePage({ user, pageUrl }) {
         </main>
       ) : (
         <main
-          className="profile"
+          className={[
+            "profile",
+            ready ? "ready" : "pending",
+            hidden ? "is-hidden" : "",
+          ].join(" ")}
           style={{
             "--a": a,
             "--b": b,
             "--ink": ink,
           }}
+          aria-busy={!ready}
+          aria-hidden={!ready}
+          inert={!ready ? "" : undefined}
         >
           {/* ===============================================
-              PROFILE IDENTITY
+              PORTRAIT AND IDENTITY
               =============================================== */}
 
           <div className="identity">
@@ -1515,18 +2461,17 @@ export default function ProfilePage({ user, pageUrl }) {
               {user.avatar && !broken ? (
                 <img
                   src={user.avatar}
-                  onError={() => setBroken(true)}
                   alt={name}
                   fetchPriority="high"
                   decoding="async"
+                  onError={() => setBroken(true)}
                 />
               ) : (
                 name.charAt(0).toUpperCase()
               )}
 
-              {/* Minimal share icon */}
-
               <button
+                ref={shareRef}
                 type="button"
                 className="share"
                 aria-label="Share profile"
@@ -1534,12 +2479,14 @@ export default function ProfilePage({ user, pageUrl }) {
                 aria-expanded={share}
                 onClick={() => {
                   setShare(true);
-                  track(user.username, "share");
+
+                  track(
+                    user.username,
+                    "share"
+                  );
                 }}
               >
                 <svg
-                  width="22"
-                  height="22"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -1557,7 +2504,7 @@ export default function ProfilePage({ user, pageUrl }) {
               </button>
             </div>
 
-            {/* Bold display name */}
+            {/* Animated bold name */}
 
             <h1
               className={
@@ -1567,20 +2514,28 @@ export default function ProfilePage({ user, pageUrl }) {
               }
               style={delay(1)}
             >
-              {name}
+              <span className="name-text">
+                {name}
+              </span>
             </h1>
 
-            {/* Dynamic greeting */}
+            {/* Greeting */}
 
             {user.greeting && clock && (
-              <p className="hello">
+              <p
+                className="hello up"
+                style={delay(2)}
+              >
                 {hello}
               </p>
             )}
 
-            {/* Profile metadata */}
+            {/* Metadata */}
 
-            <div className="pills">
+            <div
+              className="pills up"
+              style={delay(3)}
+            >
               {user.location && (
                 <span className="pill">
                   <i
@@ -1596,11 +2551,6 @@ export default function ProfilePage({ user, pageUrl }) {
                 <button
                   type="button"
                   className="pill"
-                  aria-label={
-                    birthday
-                      ? "Show age"
-                      : "Show birthday"
-                  }
                   onClick={() =>
                     setBirthday(
                       (previous) => !previous
@@ -1649,7 +2599,7 @@ export default function ProfilePage({ user, pageUrl }) {
           </div>
 
           {/* ===============================================
-              MAIN PROFILE CONTENT
+              PROFILE CONTENT
               =============================================== */}
 
           <div className="content">
@@ -1658,13 +2608,13 @@ export default function ProfilePage({ user, pageUrl }) {
             {bio && (
               <p
                 className="bio up"
-                style={delay(3)}
+                style={delay(4)}
               >
                 {bio}
               </p>
             )}
 
-            {/* Social profiles */}
+            {/* Social icons */}
 
             <div
               className="socials up"
@@ -1694,8 +2644,17 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
 
             {/* =============================================
+                NEW MAGIC FEATURE
+                Directly below social icons
+                ============================================= */}
+
+            <MagicCard
+              name={name}
+              username={user.username}
+            />
+
+            {/* =============================================
                 CUSTOM LINKS
-                No external arrow icons
                 ============================================= */}
 
             <div className="links">
@@ -1712,7 +2671,7 @@ export default function ProfilePage({ user, pageUrl }) {
                     key={l.id || i}
                     className="link up"
                     style={delay(
-                      4 + Math.min(i, 4)
+                      7 + Math.min(i, 4)
                     )}
                     href={safeUrl(l.url)}
                     target="_blank"
@@ -1731,8 +2690,8 @@ export default function ProfilePage({ user, pageUrl }) {
                         <img
                           src={l.icon}
                           alt=""
-                          loading="lazy"
                           decoding="async"
+                          loading="lazy"
                         />
                       ) : (
                         <i
@@ -1757,131 +2716,18 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
 
             {/* =============================================
-                SPOTIFY MUSIC PLAYER
-                No Open in Spotify button
+                SPOTIFY — PRELOADED
+                No click to reveal
                 ============================================= */}
 
-            {user.favSongTrackId && (
-              <div
-                className="song up"
-                style={delay(6)}
-              >
-                <button
-                  type="button"
-                  className="link"
-                  aria-expanded={playing}
-                  aria-controls={
-                    playing
-                      ? "spotify-player"
-                      : undefined
-                  }
-                  onClick={() => {
-                    if (!playing) {
-                      track(
-                        user.username,
-                        "spotify_play"
-                      );
-                    }
+            <SpotifyPlayer user={user} />
 
-                    setPlaying(
-                      (previous) => !previous
-                    );
-                  }}
-                >
-                  <span className="ic">
-                    {user.favSongImage ? (
-                      <img
-                        src={user.favSongImage}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                      />
-                    ) : (
-                      <i
-                        className="fab fa-spotify"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </span>
-
-                  <span className="grow">
-                    <em>ON REPEAT</em>
-
-                    {user.favSong ||
-                      "My favourite song"}
-
-                    {user.favArtist && (
-                      <small>
-                        {user.favArtist}
-                      </small>
-                    )}
-                  </span>
-
-                  <span
-                    className="play"
-                    aria-hidden="true"
-                  >
-                    {playing ? (
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="m6 15 6-6 6 6" />
-                      </svg>
-                    ) : (
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                      >
-                        <path d="M8 5.5v13l11-6.5z" />
-                      </svg>
-                    )}
-                  </span>
-                </button>
-
-                {playing && (
-                  <div
-                    className="music-player"
-                    id="spotify-player"
-                  >
-                    <iframe
-                      src={
-                        "https://open.spotify.com/embed/track/" +
-                        encodeURIComponent(
-                          user.favSongTrackId
-                        ) +
-                        "?utm_source=generator&autoplay=1"
-                      }
-                      width="100%"
-                      height="352"
-                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                      title={
-                        user.favSong ||
-                        "Favourite song"
-                      }
-                      loading="lazy"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* =============================================
-                FOOTER
-                ============================================= */}
+            {/* Footer */}
 
             <a
               href="/"
               className="foot up"
-              style={delay(8)}
+              style={delay(10)}
             >
               Create your own profile — it's free
             </a>
@@ -1897,6 +2743,7 @@ export default function ProfilePage({ user, pageUrl }) {
               onClick={closeShare}
             >
               <div
+                ref={dialogRef}
                 className="sheet"
                 role="dialog"
                 aria-modal="true"
@@ -1919,7 +2766,7 @@ export default function ProfilePage({ user, pageUrl }) {
                     autoFocus
                     className="x"
                     onClick={closeShare}
-                    aria-label="Close share dialog"
+                    aria-label="Close"
                   >
                     <svg
                       width="19"
@@ -1936,8 +2783,6 @@ export default function ProfilePage({ user, pageUrl }) {
                   </button>
                 </div>
 
-                {/* Manual copy fallback */}
-
                 {manual && (
                   <input
                     aria-label="Profile link"
@@ -1952,17 +2797,15 @@ export default function ProfilePage({ user, pageUrl }) {
                   />
                 )}
 
-                {/* Share destinations */}
-
                 <div className="grid">
                   <button
                     type="button"
+                    aria-expanded={showQR}
                     onClick={() =>
                       setShowQR(
                         (previous) => !previous
                       )
                     }
-                    aria-expanded={showQR}
                   >
                     <i
                       className="fas fa-qrcode"
@@ -2018,8 +2861,6 @@ export default function ProfilePage({ user, pageUrl }) {
                     )
                   )}
                 </div>
-
-                {/* QR code */}
 
                 {showQR && (
                   <div className="qr-area">
