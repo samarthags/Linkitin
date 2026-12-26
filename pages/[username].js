@@ -8,6 +8,13 @@ import { PLAT, socialUrl, roleInfo, moods, visibleLink } from "../lib/design";
 import QR from "../components/QR";
 const safeUrl = (u = "") => (/^(https?:|mailto:|tel:)/i.test(u) ? u : "#");
 
+function linkHost(value) {
+  try {
+    return new URL(value).hostname.replace(/^www\./, "") || "Contact";
+  } catch {
+    return "Open link";
+  }
+}
 function calcAge(dob) {
   if (!dob) return null;
   const t = new Date(),
@@ -124,6 +131,26 @@ main{max-width:600px;margin:32px auto;background:#fff;border-radius:32px;overflo
 .favs b{color:var(--ink)}
 .favs span{color:#48454e}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}.ld{display:none!important}}
+
+.profile{font-family:"DM Sans Variable",sans-serif;background:linear-gradient(180deg,#fff 45%,color-mix(in srgb,var(--a) 24%,white));padding-bottom:42px}
+.profile .photo{height:min(96vw,490px);min-height:240px}
+.profile .photo.noPhoto{height:232px;min-height:195px;letter-spacing:-.08em;font:800 90px "Plus Jakarta Sans Variable",sans-serif}
+.profile .photo:after{background:linear-gradient(transparent 50%,#ffffff91 77%,white 99%)}
+.profile h1{font:800 clamp(38px,10vw,54px)/1.13 "Plus Jakarta Sans Variable",sans-serif;letter-spacing:-.065em;margin-top:-50px}
+.profile .hello{font-size:15px;margin-bottom:16px}
+.profile .share{border-radius:50%;border:1px solid #ffffffba;box-shadow:0 4px 18px #17122214}
+.profile .bio{font-size:17px;line-height:1.6;color:#47444e;text-wrap:pretty;margin-top:21px}
+.profile .socials{gap:10px;margin-top:22px}
+.profile .soc{width:46px;height:46px;border-radius:50%;font-size:20px}
+.profile .link{padding:13px 15px;gap:14px;border:1px solid #211a2b12;box-shadow:0 4px 19px #37244c09}
+.profile .ic{border:none;background:linear-gradient(135deg,var(--a),var(--b));color:var(--ink);border-radius:15px;width:48px;height:48px;font-size:20px}
+.profile .link .grow{min-width:0;font-size:16px;line-height:1.35}
+.profile .link small{font-size:13px;color:#726b78;font-weight:450;margin-top:3px}
+.profile .links{gap:12px;margin-top:18px}
+.profile .findLink{display:flex;align-items:center;gap:10px;color:var(--ink);margin-top:25px}
+.findLink input{flex:1;min-width:0;font:inherit;padding:9px;background:transparent;border:0;border-bottom:1px solid #22132b25}
+.profile .foot{font-size:14px;color:var(--ink)}
+@media(min-width:700px){.profile{box-shadow:0 20px 60px #2b203610;border:1px solid #edeaf0;max-width:550px}}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 70}ms` });
@@ -142,7 +169,7 @@ export default function ProfilePage({ user, pageUrl }) {
   const title = user
     ? `${user.name} (@${user.username}) | Linkitin`
     : "Not Found | Linkitin";
-  const bio = user?.aboutme || user?.bio || "";
+  const bio = user?.aboutme || "";
   const desc = bio.slice(0, 150) || `${name} on Linkitin`;
 
   const [, role, badgeIcon] = roleInfo(user?.interests?.role);
@@ -166,26 +193,19 @@ export default function ProfilePage({ user, pageUrl }) {
   const hour = clock?.date.getHours();
   const hello =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const selected = Object.entries(user?.interests || {}).filter(
-    ([k, v]) => Array.isArray(v) && v.length,
-  );
-  const labels = {
-    food: "Food",
-    games: "Games",
-    movies: "Movies",
-    colours: "Colours",
-    places: "Places",
-    skills: "Skills",
-    hobbies: "Hobbies",
-    music: "Music",
-    passions: "Passions",
-    sports: "Sports",
-    vibes: "Vibes",
-  };
   const socials = Object.entries(user?.socialProfiles || {}).filter(
     ([k, v]) => PLAT[k] && v?.trim(),
   );
 
+  const [filter, setFilter] = useState("");
+  const links = (user?.links || []).filter(
+    (l) =>
+      visibleLink(l, clock?.date, clock?.small) &&
+      [l.title, linkHost(l.url)]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
+  );
   const [manual, setManual] = useState(false);
   const copy = async () => {
     try {
@@ -256,7 +276,7 @@ export default function ProfilePage({ user, pageUrl }) {
       name: user.name,
       image: user.avatar || undefined,
       alternateName: "@" + user.username,
-      knowsAbout: user.interests?.skills,
+
       description: bio,
       sameAs: socials
         .filter(
@@ -385,34 +405,51 @@ export default function ProfilePage({ user, pageUrl }) {
             ))}
           </div>
 
+          {user.links?.length > 3 && (
+            <label className="findLink">
+              <i className="fas fa-magnifying-glass" />
+              <input
+                type="search"
+                aria-label="Search links"
+                placeholder="Find a link"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </label>
+          )}
+          {filter && !links.length && <p role="status">No matching links.</p>}
           <div className="links">
-            {(user.links || [])
-              .filter((l) => visibleLink(l, clock?.date, clock?.small))
-              .map((l, i) => (
-                <a
-                  key={l.id || i}
-                  className="link up"
-                  style={delay(6 + i)}
-                  href={safeUrl(l.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => track(user.username, "link_click")}
-                >
-                  <span className="ic">
-                    {/^(https:|data:)/.test(l.icon || "") ? (
-                      <img src={l.icon} alt="" />
-                    ) : (
-                      <i
-                        className={
-                          /^fa[sb] /.test(l.icon || "") ? l.icon : "fas fa-link"
-                        }
-                      />
-                    )}
-                  </span>
-                  <span className="grow">{l.title}</span>
-                  <i className="fas fa-arrow-up-right-from-square" />
-                </a>
-              ))}
+            {links.map((l, i) => (
+              <a
+                key={l.id || i}
+                className="link up"
+                style={delay(6 + i)}
+                href={safeUrl(l.url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track(user.username, "link_click")}
+              >
+                <span className="ic">
+                  {/^(https:|data:)/.test(l.icon || "") ? (
+                    <img src={l.icon} alt="" />
+                  ) : (
+                    <i
+                      className={
+                        /^fa[sb] /.test(l.icon || "") ? l.icon : "fas fa-link"
+                      }
+                    />
+                  )}
+                </span>
+                <span className="grow">
+                  <b>{l.title}</b>
+                  <small>
+                    {linkHost(l.url)}
+                    {l.start && l.end ? " · " + l.start + " – " + l.end : ""}
+                  </small>
+                </span>
+                <i className="fas fa-arrow-up-right-from-square" />
+              </a>
+            ))}
           </div>
 
           {user.favSongTrackId && (
@@ -465,17 +502,6 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
           )}
 
-          {!!selected.length && (
-            <section className="favs">
-              <h2>Things I love</h2>
-              {selected.map(([k, v]) => (
-                <div key={k}>
-                  <b>{labels[k] || k}</b>
-                  <span>{v.join(" · ")}</span>
-                </div>
-              ))}
-            </section>
-          )}
           <a href="/" className="foot">
             Create your own profile — it's free
           </a>
@@ -552,7 +578,7 @@ export async function getServerSideProps({ params }) {
     username;
   const db = (await clientPromise).db(process.env.DB_NAME);
   const fields =
-    "username name location dob bio aboutme socialProfiles interests favSong favArtist favSongImage favSongTrackId links avatar greeting mood".split(
+    "username name location dob aboutme socialProfiles interests.role favSong favArtist favSongImage favSongTrackId links avatar greeting mood".split(
       " ",
     );
   const projection = {
@@ -563,5 +589,7 @@ export async function getServerSideProps({ params }) {
     .collection("users")
     .findOne(publicUser(username), { projection });
   if (!user) return { notFound: true };
+  user.interests = { role: user.interests?.role || "" };
+  delete user.bio;
   return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
 }
