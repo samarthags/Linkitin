@@ -1,28 +1,35 @@
-// pages/api/delete.js — NO-AUTH TEST VERSION (same as your original)
 import clientPromise from "../../lib/mongodb";
-
+import { owned, saveOwnerCookie } from "../../lib/ownership";
 export default async function handler(req, res) {
-  if (req.method !== "POST") return res.status(405).end();
-
-  const { username } = req.body;
-  if (!username) return res.status(400).json({ error: "Username required" });
-
+  if (
+    req.method !== "POST" ||
+    !req.headers["content-type"]?.startsWith("application/json")
+  )
+    return res.status(405).end();
+  const name = String(req.body?.username || "").toLowerCase();
+  if (!/^[a-z0-9_-]{3,24}$/.test(name)) return res.status(400).end();
   try {
     const client = await clientPromise;
-    const db     = client.db(process.env.DB_NAME);
-    const uname  = username.toLowerCase();
-
-    // Clean up any duo this user was in, so deleting a profile doesn't
-    // leave a dangling half-duo behind for the partner.
-    await db.collection("duos").deleteMany({
-      $or: [{ userA: uname }, { userB: uname }],
-    });
-
-    await db.collection("users").deleteOne({ username: uname });
-
-    return res.status(200).json({ success: true });
-  } catch (err) {
-    console.error("[/api/delete]", err);
-    return res.status(500).json({ error: "Database error" });
+    const db = client.db(process.env.DB_NAME);
+    const removed = await client.withSession((session) =>
+      session.withTransaction(async () => {
+        const user = await owned(db, req, name, { session });
+        if (!user) return false;
+        await db
+          .collection("duos")
+          .deleteMany({ $or: [{ userA: name }, { userB: name }] }, { session });
+        await db
+          .collection("profileOwners")
+          .deleteOne({ _id: user._id }, { session });
+        await db.collection("users").deleteOne({ _id: user._id }, { session });
+        return true;
+      }),
+    );
+    if (!removed)
+      return res.status(403).json({ error: "Owner access required." });
+    saveOwnerCookie(res, name, "");
+    res.json({ success: true });
+  } catch {
+    res.status(503).json({ error: "Could not delete profile." });
   }
 }
