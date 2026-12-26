@@ -18,8 +18,7 @@ import {
 } from "../lib/design";
 
 /* =========================================================
-   LINKITIN — PROFILE EXPERIENCE
-   Carbon Magic / Premium Responsive Edition
+   LINKITIN — MOTION EXPERIENCE
    ========================================================= */
 
 const BASE = (
@@ -28,16 +27,16 @@ const BASE = (
 ).replace(/\/$/, "");
 
 const delay = (n) => ({
-  "--delay": `${Math.min(n, 10) * 55}ms`,
+  "--delay": Math.min(n, 11) * 52 + "ms",
 });
 
-const safeUrl = (value = "") =>
-  /^(https?:|mailto:|tel:|sms:)/i.test(value)
-    ? value
+const safeUrl = (v = "") =>
+  /^(https?:|mailto:|tel:|sms:)/i.test(v)
+    ? v
     : "#";
 
 /* =========================================================
-   ANALYTICS
+   UTILITIES
    ========================================================= */
 
 function track(username, event) {
@@ -54,10 +53,6 @@ function track(username, event) {
   }).catch(() => {});
 }
 
-/* =========================================================
-   HELPERS
-   ========================================================= */
-
 function linkIcon(title = "") {
   if (/shop|store|buy/i.test(title))
     return "fas fa-bag-shopping";
@@ -71,9 +66,6 @@ function linkIcon(title = "") {
   if (/contact|book/i.test(title))
     return "fas fa-envelope";
 
-  if (/music|song/i.test(title))
-    return "fas fa-music";
-
   return "fas fa-link";
 }
 
@@ -83,9 +75,8 @@ function calcAge(dob) {
   const now = new Date();
   const birth = new Date(dob + "T00:00:00");
 
-  if (!Number.isFinite(birth.getTime())) {
+  if (!Number.isFinite(birth.getTime()))
     return null;
-  }
 
   let age =
     now.getFullYear() - birth.getFullYear();
@@ -104,7 +95,7 @@ function calcAge(dob) {
 }
 
 /* =========================================================
-   MINIMAL SVG ICONS
+   ICON SYSTEM
    ========================================================= */
 
 function Icon({ type }) {
@@ -147,8 +138,8 @@ function Icon({ type }) {
 
   return (
     <svg
-      width="21"
-      height="21"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -163,7 +154,7 @@ function Icon({ type }) {
 }
 
 /* =========================================================
-   PROFILE RESOURCE LOADING
+   RESOURCE-AWARE INITIAL LOADER
    ========================================================= */
 
 function useReady(avatar) {
@@ -173,51 +164,48 @@ function useReady(avatar) {
     let cancelled = false;
     let timeout;
     let minimum;
-    let loadHandler;
+    let onLoad;
 
-    const img = new Image();
+    const image = new Image();
 
     const portrait = new Promise((resolve) => {
-      if (!avatar) {
+      if (!avatar) return resolve();
+
+      image.onload = resolve;
+      image.onerror = resolve;
+      image.src = avatar;
+
+      if (image.complete) resolve();
+    });
+
+    const page = new Promise((resolve) => {
+      if (document.readyState === "complete") {
         resolve();
-        return;
+      } else {
+        onLoad = resolve;
+
+        window.addEventListener(
+          "load",
+          onLoad,
+          { once: true }
+        );
       }
-
-      img.onload = resolve;
-      img.onerror = resolve;
-      img.src = avatar;
-
-      if (img.complete) resolve();
     });
 
     const fonts =
       document.fonts?.ready ||
       Promise.resolve();
 
-    const page = new Promise((resolve) => {
-      if (document.readyState === "complete") {
-        resolve();
-      } else {
-        loadHandler = resolve;
-
-        window.addEventListener(
-          "load",
-          loadHandler,
-          { once: true }
-        );
-      }
-    });
-
     Promise.all([
       new Promise((resolve) => {
-        minimum = setTimeout(resolve, 450);
+        minimum = setTimeout(resolve, 400);
       }),
 
       Promise.race([
         Promise.allSettled([
           portrait,
-          fonts,
           page,
+          fonts,
         ]),
 
         new Promise((resolve) => {
@@ -238,13 +226,13 @@ function useReady(avatar) {
       clearTimeout(timeout);
       clearTimeout(minimum);
 
-      img.onload = null;
-      img.onerror = null;
+      image.onload = null;
+      image.onerror = null;
 
-      if (loadHandler) {
+      if (onLoad) {
         window.removeEventListener(
           "load",
-          loadHandler
+          onLoad
         );
       }
     };
@@ -253,47 +241,24 @@ function useReady(avatar) {
   return ready;
 }
 
-/* =========================================================
-   THREE DOT LOADER
-   ========================================================= */
-
 function Loader({ ready }) {
-  const [gone, setGone] = useState(false);
-
-  useEffect(() => {
-    if (!ready) return;
-
-    const id = setTimeout(() => {
-      setGone(true);
-    }, 500);
-
-    return () => clearTimeout(id);
-  }, [ready]);
-
-  if (gone) return null;
-
   return (
     <div
       className={
-        "lt-loader" + (ready ? " done" : "")
+        "lt-loader" +
+        (ready ? " done" : "")
       }
       role="status"
       aria-label="Loading profile"
       aria-hidden={ready}
     >
-      <div className="lt-loader-center">
-        <strong>
-          linkitin<span>.</span>
-        </strong>
-
-        <div
-          className="lt-dots"
-          aria-hidden="true"
-        >
-          <i />
-          <i />
-          <i />
-        </div>
+      <div
+        className="lt-dots"
+        aria-hidden="true"
+      >
+        <i />
+        <i />
+        <i />
       </div>
 
       <small>
@@ -304,10 +269,103 @@ function Loader({ ready }) {
 }
 
 /* =========================================================
-   MAGIC — PROCEDURAL CARBON SCULPTURE
+   KINETIC NAME TYPOGRAPHY
 
-   Lightweight 3D-style rendering using Canvas.
-   No Three.js or additional animation packages.
+   Every letter enters independently.
+   Outfit font, staggered speed and smooth reveal.
+   ========================================================= */
+
+function AnimatedName({ name }) {
+  let index = 0;
+
+  return (
+    <h1
+      aria-label={name}
+      className={
+        name.length > 22 ? "long" : ""
+      }
+    >
+      <span
+        className="lt-name-words"
+        aria-hidden="true"
+      >
+        {name
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((word, w) => (
+            <span
+              className="lt-name-word"
+              key={w}
+            >
+              {Array.from(word).map(
+                (char, n) => (
+                  <span
+                    key={n}
+                    className="lt-letter"
+                    style={{
+                      "--letter-delay":
+                        Math.min(
+                          index++ * 27,
+                          480
+                        ) + "ms",
+                    }}
+                  >
+                    {char}
+                  </span>
+                )
+              )}
+            </span>
+          ))}
+      </span>
+    </h1>
+  );
+}
+
+/* =========================================================
+   ADVANCED PROFILE BADGES
+   ========================================================= */
+
+function Badge({
+  icon,
+  children,
+  role,
+  onClick,
+  label,
+  n = 0,
+}) {
+  const Tag = onClick ? "button" : "span";
+
+  return (
+    <Tag
+      {...(
+        onClick
+          ? {
+              type: "button",
+              onClick,
+              "aria-label": label,
+            }
+          : {}
+      )}
+      className={
+        "lt-pill rise" +
+        (role ? " role" : "")
+      }
+      style={delay(n + 2)}
+    >
+      <span className="lt-badge-icon">
+        <i
+          className={icon}
+          aria-hidden="true"
+        />
+      </span>
+
+      <span>{children}</span>
+    </Tag>
+  );
+}
+
+/* =========================================================
+   MAGIC CARBON SCULPTURE
    ========================================================= */
 
 function Carbon({ opening }) {
@@ -326,16 +384,16 @@ function Carbon({ opening }) {
 
     if (!ctx) return;
 
-    const media = window.matchMedia(
+    const motion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     );
 
-    let width = 0;
-    let height = 0;
+    let w = 0;
+    let h = 0;
     let dpr = 1;
     let raf;
     let last = 0;
-    let time = 0;
+    let t = 0;
     let dirty = true;
     let visible = true;
 
@@ -343,8 +401,8 @@ function Carbon({ opening }) {
       const rect =
         canvas.getBoundingClientRect();
 
-      width = rect.width;
-      height = rect.height;
+      w = rect.width;
+      h = rect.height;
 
       dpr = Math.min(
         window.devicePixelRatio || 1,
@@ -353,12 +411,12 @@ function Carbon({ opening }) {
 
       canvas.width = Math.max(
         1,
-        Math.round(width * dpr)
+        Math.round(w * dpr)
       );
 
       canvas.height = Math.max(
         1,
-        Math.round(height * dpr)
+        Math.round(h * dpr)
       );
 
       dirty = true;
@@ -370,10 +428,6 @@ function Carbon({ opening }) {
       typeof ResizeObserver === "function"
         ? new ResizeObserver(resize)
         : null;
-
-    ro?.observe(canvas);
-
-    window.addEventListener("resize", resize);
 
     const io =
       typeof IntersectionObserver === "function"
@@ -388,26 +442,31 @@ function Carbon({ opening }) {
           )
         : null;
 
+    ro?.observe(canvas);
     io?.observe(canvas);
 
-    const motionChange = () => {
+    window.addEventListener(
+      "resize",
+      resize
+    );
+
+    const change = () => {
       dirty = true;
     };
 
-    media.addEventListener?.(
+    motion.addEventListener?.(
       "change",
-      motionChange
+      change
     );
 
     function draw(now) {
-      const reduced = media.matches;
-
-      const t = reduced
+      const time = motion.matches
         ? 0
-        : time * 0.00045;
+        : t * 0.00045;
 
       const p =
-        openedAt.current === null || reduced
+        openedAt.current === null ||
+        motion.matches
           ? 0
           : Math.min(
               1,
@@ -417,30 +476,22 @@ function Carbon({ opening }) {
               )
             );
 
-      const expand =
-        1 - Math.pow(1 - p, 3);
+      const e = 1 - (1 - p) ** 3;
 
-      const cx =
-        width * (0.8 - 0.3 * expand);
-
-      const cy = height * 0.49;
+      const cx = w * (0.8 - 0.3 * e);
+      const cy = h * 0.49;
 
       const scale =
-        height * (0.68 + 0.72 * expand);
+        h * (0.68 + 0.72 * e);
 
       const angle =
-        t * 0.8 + expand * 2.7;
+        time * 0.8 + e * 2.7;
 
       const tilt =
-        0.42 * Math.sin(t);
+        0.42 * Math.sin(time);
 
       ctx.setTransform(
-        dpr,
-        0,
-        0,
-        dpr,
-        0,
-        0
+        dpr, 0, 0, dpr, 0, 0
       );
 
       const glow = ctx.createRadialGradient(
@@ -449,24 +500,18 @@ function Carbon({ opening }) {
         0,
         cx,
         cy,
-        height * 1.6
+        h * 1.6
       );
 
-      glow.addColorStop(0, "#303035");
+      glow.addColorStop(0, "#36363b");
       glow.addColorStop(0.55, "#121214");
       glow.addColorStop(1, "#080808");
 
       ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
 
-      ctx.fillRect(
-        0,
-        0,
-        width,
-        height
-      );
-
-      const cols = width < 390 ? 26 : 34;
-      const rows = width < 390 ? 12 : 15;
+      const cols = w < 390 ? 26 : 34;
+      const rows = w < 390 ? 12 : 15;
 
       const points = [];
       const faces = [];
@@ -483,8 +528,8 @@ function Carbon({ opening }) {
 
           const r =
             1 +
-            0.23 * Math.cos(5 * u + 2 * t) +
-            0.13 * Math.sin(3 * v + t);
+            0.23 * Math.cos(5 * u + 2 * time) +
+            0.13 * Math.sin(3 * v + time);
 
           const q =
             r * (0.58 + 0.42 * Math.cos(v));
@@ -493,7 +538,7 @@ function Carbon({ opening }) {
 
           let y =
             0.92 * Math.sin(v) +
-            0.16 * Math.sin(3 * u + t);
+            0.16 * Math.sin(3 * u + time);
 
           let z = Math.sin(u) * q;
 
@@ -513,11 +558,7 @@ function Carbon({ opening }) {
               z * Math.cos(tilt),
           ];
 
-          points[i][j] = {
-            x,
-            y,
-            z,
-          };
+          points[i][j] = { x, y, z };
         }
       }
 
@@ -553,24 +594,19 @@ function Carbon({ opening }) {
           );
 
           faces.push({
-            vertices: [a, b, c, d],
-
+            p: [a, b, c, d],
             light,
-
-            depth:
-              (a.z + b.z + c.z + d.z) / 4,
+            z: (a.z + b.z + c.z + d.z) / 4,
           });
         }
       }
 
-      faces.sort(
-        (a, b) => a.depth - b.depth
-      );
+      faces.sort((a, b) => a.z - b.z);
 
       for (const face of faces) {
         ctx.beginPath();
 
-        face.vertices.forEach((q, i) => {
+        face.p.forEach((q, i) => {
           const perspective =
             3.5 / (3.5 - q.z);
 
@@ -580,32 +616,34 @@ function Carbon({ opening }) {
           const y =
             cy + q.y * scale * perspective;
 
-          if (i === 0) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
+          i
+            ? ctx.lineTo(x, y)
+            : ctx.moveTo(x, y);
         });
 
         ctx.closePath();
 
         const s = Math.round(
-          13 +
-          Math.pow(face.light, 2.5) * 120
+          13 + Math.pow(face.light, 2.5) * 120
         );
 
         ctx.fillStyle =
-          `rgb(${s},${s},${s + 3})`;
+          "rgb(" +
+          s +
+          "," +
+          s +
+          "," +
+          (s + 3) +
+          ")";
 
         ctx.fill();
 
         ctx.strokeStyle =
-          `rgba(220,220,235,${
-            0.02 + face.light * 0.08
-          })`;
+          "rgba(220,220,235," +
+          (0.025 + face.light * 0.08) +
+          ")";
 
         ctx.lineWidth = 0.45;
-
         ctx.stroke();
       }
     }
@@ -616,8 +654,8 @@ function Carbon({ opening }) {
       if (
         !visible ||
         document.hidden ||
-        !width ||
-        !height
+        !w ||
+        !h
       ) {
         last = now;
         return;
@@ -630,14 +668,14 @@ function Carbon({ opening }) {
         return;
       }
 
-      time += Math.min(now - last, 50);
+      t += Math.min(now - last, 50);
       last = now;
 
-      if (media.matches && !dirty) {
+      if (motion.matches && !dirty)
         return;
-      }
 
       draw(now);
+
       dirty = false;
     }
 
@@ -654,9 +692,9 @@ function Carbon({ opening }) {
         resize
       );
 
-      media.removeEventListener?.(
+      motion.removeEventListener?.(
         "change",
-        motionChange
+        change
       );
     };
   }, []);
@@ -672,6 +710,7 @@ function Carbon({ opening }) {
 
 /* =========================================================
    MAGIC CARD
+   Dynamic name → Wowww → Magicc
    ========================================================= */
 
 function MagicCard({ username, name }) {
@@ -687,6 +726,18 @@ function MagicCard({ username, name }) {
     "/" +
     encodeURIComponent(username) +
     "/magic";
+
+  const fit =
+    Math.min(
+      14,
+      Math.max(
+        5.5,
+        150 / Math.max(
+          10,
+          Array.from(name).length
+        )
+      )
+    ) + "cqw";
 
   useEffect(() => {
     return () => {
@@ -716,9 +767,7 @@ function MagicCard({ username, name }) {
 
     async function go() {
       try {
-        const success = await router.push(href);
-
-        if (!success) {
+        if (!await router.push(href)) {
           lock.current = false;
           setOpening(false);
         }
@@ -738,10 +787,7 @@ function MagicCard({ username, name }) {
 
     setOpening(true);
 
-    timer.current = setTimeout(
-      go,
-      780
-    );
+    timer.current = setTimeout(go, 780);
   }
 
   const prefetch = () => {
@@ -752,21 +798,18 @@ function MagicCard({ username, name }) {
     <a
       href={href}
       onClick={open}
-      onFocus={prefetch}
       onMouseEnter={prefetch}
+      onFocus={prefetch}
       className={
         "lt-magic rise" +
         (opening ? " opening" : "")
       }
       style={delay(5)}
-      aria-label={
-        "Explore Magic, artwork made for " +
-        name
-      }
+      aria-label={"Explore Magic for " + name}
     >
       <Carbon opening={opening} />
 
-      <div
+      <span
         className="lt-magic-shade"
         aria-hidden="true"
       />
@@ -775,26 +818,382 @@ function MagicCard({ username, name }) {
         className="lt-magic-words"
         aria-hidden="true"
       >
-        <span>Heyyyy.</span>
-        <span>Wooow.</span>
-        <span>Ohhhh.</span>
+        <span
+          className="lt-magic-name"
+          style={{
+            "--fit": fit,
+          }}
+        >
+          {name}
+        </span>
+
+        <span>Wowww.</span>
+
         <span>Magicc.</span>
       </div>
 
-      <div className="lt-magic-caption">
-        <span>MADE FOR {name}</span>
-        <span>MAGIC®</span>
-      </div>
+      <span className="lt-magic-caption">
+        MADE FOR {name}
+      </span>
 
       <div
         className="lt-magic-reveal"
         aria-hidden="true"
       >
-        <small>THE ART OF</small>
-
         <strong>{name}</strong>
       </div>
     </a>
+  );
+}
+
+/* =========================================================
+   OFFICIAL SPOTIFY EMBED API
+
+   Requests playback on ready.
+   Retains official controls and browser policies.
+   ========================================================= */
+
+let spotifyPromise;
+
+function loadSpotifyAPI() {
+  if (window.__linkitinSpotifyAPI) {
+    return Promise.resolve(
+      window.__linkitinSpotifyAPI
+    );
+  }
+
+  if (spotifyPromise)
+    return spotifyPromise;
+
+  spotifyPromise = new Promise(
+    (resolve, reject) => {
+      let finished = false;
+      let timeout;
+
+      const previous =
+        window.onSpotifyIframeApiReady;
+
+      let script =
+        document.getElementById(
+          "lt-spotify-api"
+        );
+
+      let owned = false;
+
+      if (!script) {
+        script =
+          document.createElement("script");
+
+        script.id = "lt-spotify-api";
+
+        script.src =
+          "https://open.spotify.com/embed/iframe-api/v1";
+
+        script.async = true;
+
+        owned = true;
+      }
+
+      function cleanup() {
+        clearTimeout(timeout);
+
+        script.removeEventListener(
+          "error",
+          fail
+        );
+
+        if (
+          window.onSpotifyIframeApiReady ===
+          receive
+        ) {
+          window.onSpotifyIframeApiReady =
+            previous;
+        }
+      }
+
+      function fail() {
+        if (finished) return;
+
+        finished = true;
+
+        cleanup();
+
+        if (owned) script.remove();
+
+        reject(
+          new Error(
+            "Spotify API unavailable"
+          )
+        );
+      }
+
+      function receive(api) {
+        if (finished) return;
+
+        finished = true;
+
+        window.__linkitinSpotifyAPI = api;
+
+        cleanup();
+
+        resolve(api);
+
+        if (typeof previous === "function") {
+          try {
+            previous(api);
+          } catch {}
+        }
+      }
+
+      window.onSpotifyIframeApiReady =
+        receive;
+
+      script.addEventListener(
+        "error",
+        fail,
+        { once: true }
+      );
+
+      timeout = setTimeout(fail, 5500);
+
+      if (owned) {
+        document.head.appendChild(script);
+      }
+    }
+  ).catch((error) => {
+    spotifyPromise = null;
+
+    throw error;
+  });
+
+  return spotifyPromise;
+}
+
+/* =========================================================
+   SPOTIFY PLAYER
+   ========================================================= */
+
+function SpotifyPlayer({ user }) {
+  const trackId = user.favSongTrackId;
+
+  const host = useRef(null);
+
+  const valid =
+    typeof trackId === "string" &&
+    /^[A-Za-z0-9]+$/.test(trackId);
+
+  useEffect(() => {
+    if (!valid || !host.current) return;
+
+    const root = host.current;
+
+    const mount =
+      document.createElement("div");
+
+    root.replaceChildren(mount);
+
+    let cancelled = false;
+    let fallback = false;
+    let controller = null;
+    let canPlay = false;
+    let started = false;
+    let retried = false;
+
+    const play = () => {
+      try {
+        const result = controller?.play();
+
+        result?.catch?.(() => {});
+      } catch {}
+    };
+
+    const markStarted = () => {
+      if (started) return;
+
+      started = true;
+
+      track(
+        user.username,
+        "spotify_play"
+      );
+    };
+
+    /*
+      If autoplay is blocked, make one additional
+      official play request on a genuine user gesture.
+      Do not repeatedly restart paused music.
+    */
+
+    function firstGesture(event) {
+      if (
+        event.isTrusted &&
+        canPlay &&
+        !started &&
+        !retried
+      ) {
+        retried = true;
+
+        play();
+      }
+    }
+
+    window.addEventListener(
+      "pointerdown",
+      firstGesture,
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "keydown",
+      firstGesture
+    );
+
+    function useFallback() {
+      if (
+        cancelled ||
+        fallback ||
+        controller
+      ) {
+        return;
+      }
+
+      fallback = true;
+
+      const iframe =
+        document.createElement("iframe");
+
+      iframe.src =
+        "https://open.spotify.com/embed/track/" +
+        trackId;
+
+      iframe.title =
+        user.favSong || "Favourite song";
+
+      iframe.loading = "eager";
+
+      iframe.allow =
+        "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+
+      iframe.allowFullscreen = true;
+
+      root.replaceChildren(iframe);
+    }
+
+    const timeout = setTimeout(
+      useFallback,
+      6500
+    );
+
+    loadSpotifyAPI()
+      .then((api) => {
+        if (cancelled || fallback) return;
+
+        api.createController(
+          mount,
+          {
+            uri: "spotify:track:" + trackId,
+
+            width: Math.max(
+              200,
+              Math.round(
+                root.clientWidth || 320
+              )
+            ),
+
+            height: 152,
+          },
+
+          (c) => {
+            if (cancelled || fallback) {
+              c.destroy?.();
+
+              return;
+            }
+
+            controller = c;
+
+            clearTimeout(timeout);
+
+            c.addListener("ready", () => {
+              if (cancelled) return;
+
+              canPlay = true;
+
+              play();
+            });
+
+            c.addListener(
+              "playback_started",
+              markStarted
+            );
+
+            c.addListener(
+              "playback_update",
+              (event) => {
+                if (
+                  !event.data?.isPaused &&
+                  !event.data?.isBuffering &&
+                  event.data?.position > 0
+                ) {
+                  markStarted();
+                }
+              }
+            );
+
+            const frame =
+              root.querySelector("iframe");
+
+            if (frame) {
+              frame.title =
+                user.favSong ||
+                "Favourite song";
+            }
+          }
+        );
+      })
+      .catch(useFallback);
+
+    return () => {
+      cancelled = true;
+
+      clearTimeout(timeout);
+
+      window.removeEventListener(
+        "pointerdown",
+        firstGesture
+      );
+
+      window.removeEventListener(
+        "keydown",
+        firstGesture
+      );
+
+      try {
+        controller?.destroy();
+      } catch {}
+
+      root.replaceChildren();
+    };
+  }, [
+    trackId,
+    valid,
+    user.username,
+    user.favSong,
+  ]);
+
+  if (!valid) return null;
+
+  return (
+    <section
+      className="lt-spotify rise"
+      style={delay(8)}
+      aria-label="Favourite music"
+    >
+      <div
+        ref={host}
+        className="lt-spotify-host"
+      />
+    </section>
   );
 }
 
@@ -825,41 +1224,37 @@ async function copyText(text) {
 
     field.focus();
     field.select();
+
     field.setSelectionRange(
       0,
       text.length
     );
 
-    let result = false;
+    let ok = false;
 
     try {
-      result =
-        document.execCommand("copy");
-    } catch {
-      result = false;
-    }
+      ok = document.execCommand("copy");
+    } catch {}
 
     field.remove();
 
     old?.focus?.();
 
-    return result;
+    return ok;
   }
 }
 
 /* =========================================================
-   QR DOWNLOAD
-   Supports Canvas, SVG and image QR components.
+   QR EXPORT
    ========================================================= */
 
-function downloadBlob(blob, filename) {
+function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob);
 
-  const a =
-    document.createElement("a");
+  const a = document.createElement("a");
 
   a.href = url;
-  a.download = filename;
+  a.download = name;
 
   document.body.appendChild(a);
 
@@ -884,15 +1279,20 @@ function loadImage(src) {
 }
 
 async function saveQR(root, username) {
-  const source =
-    root?.querySelector("canvas") ||
-    root?.querySelector("svg") ||
-    root?.querySelector("img");
+  const nodes = Array.from(
+    root?.querySelectorAll(
+      "canvas,svg,img"
+    ) || []
+  );
+
+  const source = nodes.sort(
+    (a, b) =>
+      b.clientWidth * b.clientHeight -
+      a.clientWidth * a.clientHeight
+  )[0];
 
   if (!source) {
-    throw new Error(
-      "QR artwork is not available yet."
-    );
+    throw new Error("QR unavailable");
   }
 
   let bitmap = source;
@@ -918,9 +1318,10 @@ async function saveQR(root, username) {
       if (!clone.getAttribute("viewBox")) {
         clone.setAttribute(
           "viewBox",
-          `0 0 ${rect.width || 256} ${
-            rect.height || 256
-          }`
+          "0 0 " +
+            (rect.width || 256) +
+            " " +
+            (rect.height || 256)
         );
       }
 
@@ -946,8 +1347,7 @@ async function saveQR(root, username) {
       svgUrl =
         URL.createObjectURL(svgBlob);
 
-      bitmap =
-        await loadImage(svgUrl);
+      bitmap = await loadImage(svgUrl);
     } else if (
       tag === "img" &&
       !source.complete
@@ -967,7 +1367,7 @@ async function saveQR(root, username) {
       bitmap.height;
 
     if (!w || !h) {
-      throw new Error("QR is not ready.");
+      throw new Error("QR not ready");
     }
 
     const canvas =
@@ -980,19 +1380,12 @@ async function saveQR(root, username) {
       canvas.getContext("2d");
 
     if (!ctx) {
-      throw new Error(
-        "Canvas is unavailable."
-      );
+      throw new Error("Canvas unavailable");
     }
 
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#fff";
 
-    ctx.fillRect(
-      0,
-      0,
-      1024,
-      1024
-    );
+    ctx.fillRect(0, 0, 1024, 1024);
 
     ctx.imageSmoothingEnabled = false;
 
@@ -1013,15 +1406,12 @@ async function saveQR(root, username) {
     const blob = await new Promise(
       (resolve, reject) => {
         canvas.toBlob(
-          (result) => {
-            if (result) {
-              resolve(result);
-            } else {
-              reject(
-                new Error("Export failed.")
-              );
-            }
-          },
+          (result) =>
+            result
+              ? resolve(result)
+              : reject(
+                  new Error("Export failed")
+                ),
           "image/png"
         );
       }
@@ -1029,18 +1419,16 @@ async function saveQR(root, username) {
 
     downloadBlob(
       blob,
-      username + "-linkitin-qr.png"
+      username + "-qr.png"
     );
-
-    return "PNG download started.";
   } catch (error) {
     if (svgBlob) {
       downloadBlob(
         svgBlob,
-        username + "-linkitin-qr.svg"
+        username + "-qr.svg"
       );
 
-      return "SVG download started.";
+      return;
     }
 
     throw error;
@@ -1052,7 +1440,7 @@ async function saveQR(root, username) {
 }
 
 /* =========================================================
-   SHARE APPLICATIONS
+   SOCIAL SHARING APPS
    ========================================================= */
 
 function shareItems(url, avatar) {
@@ -1089,7 +1477,7 @@ function shareItems(url, avatar) {
       "fab fa-x-twitter",
       "https://twitter.com/intent/tweet?url=" +
         u,
-      "#111111",
+      "#111",
     ],
     [
       "Facebook",
@@ -1129,7 +1517,7 @@ function shareItems(url, avatar) {
       "Email",
       "fas fa-envelope",
       "mailto:?body=" + u,
-      "#555555",
+      "#555",
     ],
     [
       "SMS",
@@ -1158,7 +1546,10 @@ function shareItems(url, avatar) {
 }
 
 /* =========================================================
-   SHARE DIALOG
+   ADVANCED SHARE MODAL
+
+   No unnecessary success text.
+   Animated buttons and QR reveal.
    ========================================================= */
 
 function ShareDialog({
@@ -1171,8 +1562,10 @@ function ShareDialog({
   const closeRef = useRef(null);
   const qrRef = useRef(null);
   const inputRef = useRef(null);
+
   const timer = useRef(null);
-  const closingRef = useRef(false);
+  const feedback = useRef(null);
+  const lock = useRef(false);
 
   const [closing, setClosing] =
     useState(false);
@@ -1183,26 +1576,32 @@ function ShareDialog({
   const [saving, setSaving] =
     useState(false);
 
+  const [saved, setSaved] =
+    useState(false);
+
   const [copied, setCopied] =
     useState(false);
 
   const [manual, setManual] =
     useState(false);
 
-  const [notice, setNotice] =
-    useState("");
-
   const [app, setApp] =
     useState(null);
+
+  const [error, setError] =
+    useState("");
+
+  const [announcement, setAnnouncement] =
+    useState("");
 
   const native =
     typeof navigator !== "undefined" &&
     typeof navigator.share === "function";
 
   function dismiss() {
-    if (closingRef.current) return;
+    if (lock.current) return;
 
-    closingRef.current = true;
+    lock.current = true;
 
     setClosing(true);
 
@@ -1289,6 +1688,7 @@ function ShareDialog({
 
     return () => {
       clearTimeout(timer.current);
+      clearTimeout(feedback.current);
 
       document.removeEventListener(
         "keydown",
@@ -1312,19 +1712,17 @@ function ShareDialog({
   }, [manual]);
 
   async function copy(destination = null) {
-    const ok =
-      await copyText(pageUrl);
+    const ok = await copyText(pageUrl);
 
     setCopied(ok);
     setManual(!ok);
     setApp(destination);
+    setError("");
 
-    setNotice(
+    setAnnouncement(
       ok
-        ? destination
-          ? `Link copied. Open ${destination} and paste it into your chat.`
-          : "Profile link copied."
-        : "Select the URL below and copy it manually."
+        ? "Link copied"
+        : "Select and copy the URL"
     );
   }
 
@@ -1347,17 +1745,29 @@ function ShareDialog({
     if (saving) return;
 
     setSaving(true);
+    setError("");
 
     try {
-      const message = await saveQR(
+      await saveQR(
         qrRef.current,
         user.username
       );
 
-      setNotice(message);
+      setSaved(true);
+
+      setAnnouncement(
+        "QR download started"
+      );
+
+      clearTimeout(feedback.current);
+
+      feedback.current = setTimeout(
+        () => setSaved(false),
+        1800
+      );
     } catch {
-      setNotice(
-        "Could not export this QR. Try again or save a screenshot."
+      setError(
+        "Couldn't save QR. Try again."
       );
     } finally {
       setSaving(false);
@@ -1384,19 +1794,17 @@ function ShareDialog({
       >
         <div className="lt-handle" />
 
-        {/* Header */}
-
         <header className="lt-share-head">
           <h2 id="lt-share-title">
             Share profile
           </h2>
 
           <button
-            ref={closeRef}
             type="button"
+            ref={closeRef}
             className="lt-close"
-            onClick={dismiss}
             aria-label="Close"
+            onClick={dismiss}
           >
             <Icon type="close" />
           </button>
@@ -1404,7 +1812,10 @@ function ShareDialog({
 
         {/* Profile preview */}
 
-        <div className="lt-share-person">
+        <div
+          className="lt-share-person modal-in"
+          style={delay(1)}
+        >
           <div className="lt-mini-photo">
             {user.name
               ?.charAt(0)
@@ -1429,11 +1840,15 @@ function ShareDialog({
           </div>
         </div>
 
-        {/* Copy link */}
+        {/* Copy button */}
 
         <button
           type="button"
-          className="lt-copy"
+          className={
+            "lt-copy modal-in" +
+            (copied ? " copied" : "")
+          }
+          style={delay(2)}
           onClick={() => copy()}
         >
           <Icon
@@ -1441,20 +1856,24 @@ function ShareDialog({
           />
 
           {copied
-            ? "Link copied"
+            ? "Copied"
             : "Copy profile link"}
         </button>
 
-        {/* Native sharing and QR */}
+        {/* QR and native share */}
 
-        <div className="lt-actions">
+        <div
+          className="lt-actions modal-in"
+          style={delay(3)}
+        >
           {native && (
             <button
               type="button"
               onClick={nativeShare}
             >
               <Icon type="share" />
-              More options
+
+              Share
             </button>
           )}
 
@@ -1476,7 +1895,7 @@ function ShareDialog({
           </button>
         </div>
 
-        {/* Downloadable QR */}
+        {/* QR artwork */}
 
         {showQR && (
           <div className="lt-qr">
@@ -1496,31 +1915,35 @@ function ShareDialog({
               disabled={saving}
               onClick={download}
             >
-              <Icon type="download" />
+              <Icon
+                type={
+                  saved
+                    ? "check"
+                    : "download"
+                }
+              />
 
-              {saving
-                ? "Saving…"
-                : "Save QR code"}
+              Save QR
             </button>
           </div>
         )}
 
-        {/* Clipboard fallback */}
+        {/* Manual copy fallback */}
 
         {manual && (
           <input
-            ref={inputRef}
             className="lt-manual"
-            readOnly
-            aria-label="Profile URL"
+            ref={inputRef}
             value={pageUrl}
+            aria-label="Profile URL"
+            readOnly
             onClick={(event) => {
               event.currentTarget.select();
             }}
           />
         )}
 
-        {/* Instagram and Discord */}
+        {/* Apps requiring copied links */}
 
         {app && (
           <a
@@ -1537,16 +1960,23 @@ function ShareDialog({
           </a>
         )}
 
-        {notice && (
+        {error && (
           <p
-            className="lt-status"
-            role="status"
+            className="lt-error"
+            role="alert"
           >
-            {notice}
+            {error}
           </p>
         )}
 
-        {/* Social sharing applications */}
+        {/* Accessible, visually hidden feedback */}
+
+        <span
+          className="lt-sr"
+          aria-live="polite"
+        >
+          {announcement}
+        </span>
 
         <h3>Share via</h3>
 
@@ -1555,12 +1985,10 @@ function ShareDialog({
             pageUrl,
             user.avatar
           ).map(
-            ([
-              label,
-              icon,
-              href,
-              color,
-            ]) => {
+            (
+              [label, icon, href, color],
+              index
+            ) => {
               const content = (
                 <>
                   <span
@@ -1580,6 +2008,8 @@ function ShareDialog({
               return href ? (
                 <a
                   key={label}
+                  className="modal-in"
+                  style={delay(index + 4)}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -1590,10 +2020,11 @@ function ShareDialog({
                 <button
                   key={label}
                   type="button"
+                  className="modal-in"
+                  style={delay(index + 4)}
                   onClick={() => copy(label)}
                   aria-label={
-                    "Copy profile link for " +
-                    label
+                    "Copy link for " + label
                   }
                 >
                   {content}
@@ -1605,6 +2036,31 @@ function ShareDialog({
       </section>
     </div>,
     document.body
+  );
+}
+
+/* =========================================================
+   SOCIAL BRAND COLORS
+   ========================================================= */
+
+function socialColor(key) {
+  const colors = {
+    instagram: "#d14385",
+    youtube: "#e43b3b",
+    spotify: "#168a46",
+    linkedin: "#0a66c2",
+    facebook: "#1877f2",
+    whatsapp: "#168a46",
+    telegram: "#1689bf",
+    discord: "#5865f2",
+    github: "#222",
+    twitter: "#181818",
+    x: "#181818",
+  };
+
+  return (
+    colors[key.toLowerCase()] ||
+    "#222"
   );
 }
 
@@ -1622,8 +2078,9 @@ function Profile({ user, pageUrl }) {
     user.bio ||
     "";
 
-  const ready =
-    useReady(user.avatar);
+  const ready = useReady(user.avatar);
+
+  const profileRef = useRef(null);
 
   const [broken, setBroken] =
     useState(false);
@@ -1636,8 +2093,6 @@ function Profile({ user, pageUrl }) {
 
   const [clock, setClock] =
     useState(null);
-
-  const profileRef = useRef(null);
 
   const [, b, ink] =
     moods[user.mood] || [
@@ -1670,12 +2125,6 @@ function Profile({ user, pageUrl }) {
   const description =
     bio.slice(0, 150) ||
     name + " on Linkitin";
-
-  const validTrack =
-    typeof user.favSongTrackId === "string" &&
-    /^[A-Za-z0-9]+$/.test(
-      user.favSongTrackId
-    );
 
   useEffect(() => {
     track(user.username, "view");
@@ -1729,8 +2178,7 @@ function Profile({ user, pageUrl }) {
     };
   }, []);
 
-  const hour =
-    clock?.date.getHours();
+  const hour = clock?.date.getHours();
 
   const hello =
     hour < 12
@@ -1753,8 +2201,7 @@ function Profile({ user, pageUrl }) {
       alternateName:
         "@" + user.username,
 
-      image:
-        user.avatar || undefined,
+      image: user.avatar || undefined,
 
       description: bio,
 
@@ -1829,8 +2276,6 @@ function Profile({ user, pageUrl }) {
           content="summary_large_image"
         />
 
-        {/* Premium clean fonts */}
-
         <link
           rel="preconnect"
           href="https://fonts.googleapis.com"
@@ -1844,7 +2289,7 @@ function Profile({ user, pageUrl }) {
 
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Syne:wght@700;800&family=Space+Grotesk:wght@500;700&display=swap"
         />
 
         <link
@@ -1852,7 +2297,7 @@ function Profile({ user, pageUrl }) {
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
         />
 
-        {validTrack && (
+        {user.favSongTrackId && (
           <link
             rel="preconnect"
             href="https://open.spotify.com"
@@ -1930,10 +2375,7 @@ function Profile({ user, pageUrl }) {
                 src={user.avatar}
                 alt={name}
                 fetchPriority="high"
-                loading="eager"
-                onError={() => {
-                  setBroken(true);
-                }}
+                onError={() => setBroken(true)}
               />
             ) : (
               <span className="lt-initial">
@@ -1962,66 +2404,46 @@ function Profile({ user, pageUrl }) {
             </button>
           </div>
 
-          {/* =============================================
-              DISPLAY NAME AND BADGES
-              ============================================= */}
-
-          <div
-            className="lt-name-area rise"
-            style={delay(1)}
-          >
-            <h1
-              className={
-                name.length > 22
-                  ? "long"
-                  : ""
-              }
-            >
-              {name}
-            </h1>
+          <div className="lt-name-area">
+            <AnimatedName name={name} />
 
             {user.greeting && clock && (
-              <p className="lt-hello">
+              <p
+                className="lt-hello rise"
+                style={delay(2)}
+              >
                 {hello}
               </p>
             )}
 
             <div className="lt-pills">
               {user.location && (
-                <span className="lt-pill">
-                  <i
-                    className="fas fa-location-dot"
-                    aria-hidden="true"
-                  />
-
+                <Badge
+                  icon="fas fa-location-dot"
+                  n={0}
+                >
                   {user.location}
-                </span>
+                </Badge>
               )}
 
               {age && (
-                <button
-                  type="button"
-                  className="lt-pill"
+                <Badge
+                  icon="fas fa-cake-candles"
+                  n={1}
+                  label={
+                    birthday
+                      ? "Show age"
+                      : "Show date of birth"
+                  }
                   onClick={() => {
                     setBirthday(
                       (value) => !value
                     );
                   }}
-                  aria-label={
-                    birthday
-                      ? "Show age"
-                      : "Show date of birth"
-                  }
                 >
-                  <i
-                    className="fas fa-cake-candles"
-                    aria-hidden="true"
-                  />
-
                   {birthday
                     ? new Date(
-                        user.dob +
-                        "T00:00:00"
+                        user.dob + "T00:00:00"
                       ).toLocaleDateString(
                         "en-US",
                         {
@@ -2031,23 +2453,23 @@ function Profile({ user, pageUrl }) {
                         }
                       )
                     : age + " years"}
-                </button>
+                </Badge>
               )}
 
               {role && (
-                <span className="lt-pill role">
-                  <i
-                    className={
-                      "fas fa-" + badgeIcon
-                    }
-                    aria-hidden="true"
-                  />
-
+                <Badge
+                  icon={"fas fa-" + badgeIcon}
+                  role
+                  n={2}
+                >
                   {role}
-                </span>
+                </Badge>
               )}
 
-              <div className="lt-score">
+              <div
+                className="lt-score rise"
+                style={delay(5)}
+              >
                 <ItinScoreBadge
                   username={user.username}
                 />
@@ -2057,31 +2479,34 @@ function Profile({ user, pageUrl }) {
         </section>
 
         {/* ===============================================
-            PROFILE CONTENT
+            MAIN CONTENT
             =============================================== */}
 
         <section className="lt-content">
           {bio && (
             <p
               className="lt-bio rise"
-              style={delay(2)}
+              style={delay(3)}
             >
               {bio}
             </p>
           )}
 
-          {/* Social profiles */}
+          {/* Social icons */}
 
           {socials.length > 0 && (
-            <div
-              className="lt-socials rise"
-              style={delay(3)}
-            >
+            <div className="lt-socials">
               {socials.map(
-                ([key, value]) => (
+                ([key, value], index) => (
                   <a
-                    className="lt-social"
                     key={key}
+                    className="lt-social rise"
+                    style={{
+                      ...delay(index + 4),
+
+                      "--brand":
+                        socialColor(key),
+                    }}
                     href={safeUrl(
                       socialUrl(key, value)
                     )}
@@ -2107,18 +2532,14 @@ function Profile({ user, pageUrl }) {
             </div>
           )}
 
-          {/* =============================================
-              MAGIC ARTWORK
-              ============================================= */}
+          {/* Magic experience */}
 
           <MagicCard
             username={user.username}
             name={name}
           />
 
-          {/* =============================================
-              CUSTOM LINKS
-              ============================================= */}
+          {/* Custom links */}
 
           <div className="lt-links">
             {(user.links || [])
@@ -2131,8 +2552,8 @@ function Profile({ user, pageUrl }) {
               )
               .map((link, index) => (
                 <a
-                  key={link.id || index}
                   className="lt-link rise"
+                  key={link.id || index}
                   style={delay(index + 6)}
                   href={safeUrl(link.url)}
                   target="_blank"
@@ -2168,50 +2589,26 @@ function Profile({ user, pageUrl }) {
                     )}
                   </span>
 
-                  <strong>{link.title}</strong>
+                  <strong>
+                    {link.title}
+                  </strong>
                 </a>
               ))}
           </div>
 
-          {/* =============================================
-              SPOTIFY
-              Always visible. No music animation.
-              ============================================= */}
+          {/* Automatically initialized Spotify */}
 
-          {validTrack && (
-            <section
-              className="lt-spotify rise"
-              style={delay(8)}
-              aria-label="Favourite music"
-            >
-              <iframe
-                src={
-                  "https://open.spotify.com/embed/track/" +
-                  user.favSongTrackId +
-                  "?utm_source=generator"
-                }
-                width="100%"
-                height="152"
-                loading="eager"
-                title={
-                  user.favSong ||
-                  "Favourite song"
-                }
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                allowFullScreen
-              />
-            </section>
-          )}
+          <SpotifyPlayer user={user} />
 
-          {/* Footer */}
+          {/* Small caps Linkitin footer */}
 
           <a
+            href="/"
             className="lt-foot rise"
             style={delay(10)}
-            href="/"
           >
             <strong>
-              linkitin<span>.</span>
+              Linkitin<span>.</span>
             </strong>
 
             <small>
@@ -2221,14 +2618,14 @@ function Profile({ user, pageUrl }) {
         </section>
       </main>
 
+      {/* Share portal */}
+
       {share && (
         <ShareDialog
           user={user}
           pageUrl={pageUrl}
           profileRef={profileRef}
-          onClose={() => {
-            setShare(false);
-          }}
+          onClose={() => setShare(false)}
         />
       )}
     </>
@@ -2253,7 +2650,7 @@ export default function ProfilePage({
 }
 
 /* =========================================================
-   SERVER-SIDE PROFILE DATA
+   EXISTING BACKEND
    ========================================================= */
 
 export async function getServerSideProps({
@@ -2324,7 +2721,7 @@ export async function getServerSideProps({
 }
 
 /* =========================================================
-   GLOBAL CSS — PREMIUM UI SYSTEM
+   CSS — LINKITIN ADVANCED MOTION DESIGN
    ========================================================= */
 
 const CSS = `
@@ -2345,13 +2742,16 @@ html {
 body {
   margin: 0;
 
-  background: #f1f2f3;
-  color: #17181a;
+  background: #f0f1f3;
+  color: #161719;
 
-  font: 500 15px/1.55 Manrope, system-ui, sans-serif;
+  font:
+    500 15px/1.55
+    Manrope,
+    system-ui,
+    sans-serif;
 
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 button,
@@ -2381,8 +2781,20 @@ input:focus-visible {
   outline-offset: 4px;
 }
 
+.lt-sr {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+
+  overflow: hidden;
+
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* =========================================================
-   PROFILE
+   PROFILE CONTAINER
    ========================================================= */
 
 .lt-profile {
@@ -2390,26 +2802,28 @@ input:focus-visible {
 
   --tone: color-mix(
     in srgb,
-    var(--b) 24%,
+    var(--b) 25%,
     white
   );
 
   width: 100%;
+
   max-width: 540px;
   min-height: 100svh;
 
   margin: auto;
 
-  background: white;
+  background: #fff;
 
   text-align: center;
-  overflow-wrap: anywhere;
 
   visibility: hidden;
   opacity: 0;
 
+  overflow-wrap: anywhere;
+
   transition:
-    opacity .5s var(--ease);
+    opacity .55s var(--ease);
 }
 
 .lt-profile.ready {
@@ -2423,26 +2837,26 @@ input:focus-visible {
 }
 
 .lt-profile button {
-  border: 0;
   color: inherit;
 }
 
-.lt-profile :is(a, button),
-.lt-sheet :is(a, button) {
+.lt-profile :is(a,button),
+.lt-sheet :is(a,button) {
   transition:
     transform .35s var(--ease),
-    background .25s,
-    border-color .25s,
-    box-shadow .35s;
+    background .3s,
+    border-color .3s,
+    box-shadow .35s,
+    color .3s;
 }
 
-.lt-profile :is(a, button):active,
-.lt-sheet :is(a, button):active {
-  transform: scale(.97);
+.lt-profile :is(a,button):active,
+.lt-sheet :is(a,button):active {
+  transform: scale(.96);
 }
 
 /* =========================================================
-   MINIMAL LOADER
+   MINIMAL THREE DOT LOADING SCREEN
    ========================================================= */
 
 .lt-loader {
@@ -2454,7 +2868,7 @@ input:focus-visible {
   display: grid;
   place-items: center;
 
-  background: white;
+  background: #fff;
 
   transition:
     opacity .45s var(--ease),
@@ -2467,21 +2881,8 @@ input:focus-visible {
   pointer-events: none;
 }
 
-.lt-loader-center {
-  text-align: center;
-
-  animation:
-    loaderEntrance .6s var(--ease) both;
-}
-
-.lt-loader-center strong {
-  font: 800 48px/1 Manrope, sans-serif;
-  letter-spacing: -.10em;
-}
-
-.lt-loader-center strong span,
-.lt-foot strong span {
-  color: #a0a0a0;
+.lt-loader.done * {
+  animation-play-state: paused;
 }
 
 .lt-loader > small {
@@ -2492,31 +2893,34 @@ input:focus-visible {
     env(safe-area-inset-bottom)
   );
 
-  color: #96979a;
   font-size: 10px;
+
+  color: #98999c;
+
+  letter-spacing: .03em;
 }
 
 .lt-loader > small b {
-  color: #555;
+  color: #505155;
 }
 
 .lt-dots {
   display: flex;
-  justify-content: center;
+  align-items: center;
 
-  gap: 6px;
-  margin-top: 21px;
+  gap: 7px;
 }
 
 .lt-dots i {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 
   border-radius: 50%;
-  background: #171717;
+
+  background: #191919;
 
   animation:
-    dot 1.2s ease-in-out infinite;
+    dot 1.15s ease-in-out infinite;
 }
 
 .lt-dots i:nth-child(2) {
@@ -2528,26 +2932,20 @@ input:focus-visible {
 }
 
 @keyframes dot {
-  0%, 80%, 100% {
-    opacity: .3;
-    transform: translateY(0);
+  0%,80%,100% {
+    opacity: .25;
+
+    transform:
+      translateY(0)
+      scale(.85);
   }
 
   40% {
     opacity: 1;
-    transform: translateY(-5px);
-  }
-}
 
-@keyframes loaderEntrance {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform:
+      translateY(-7px)
+      scale(1);
   }
 }
 
@@ -2575,6 +2973,7 @@ input:focus-visible {
   place-items: center;
 
   background: var(--tone);
+
   color: var(--ink);
 }
 
@@ -2591,7 +2990,7 @@ input:focus-visible {
 
 .ready .lt-photo img {
   animation:
-    portrait 1.15s var(--ease) both;
+    portrait 1.25s var(--ease) both;
 }
 
 .lt-photo:after {
@@ -2604,10 +3003,10 @@ input:focus-visible {
 
   background: linear-gradient(
     180deg,
-    transparent 50%,
-    #ffffff14 65%,
-    #ffffff80 80%,
-    #ffffff 100%
+    transparent 42%,
+    #ffffff12 62%,
+    #ffffff90 84%,
+    #fff 100%
   );
 }
 
@@ -2616,16 +3015,16 @@ input:focus-visible {
 }
 
 .lt-initial {
-  font-size: 90px;
-  font-weight: 800;
+  font: 800 88px/1 Outfit,sans-serif;
+
   z-index: 1;
 }
 
 /* =========================================================
-   SHARE BUTTON
+   GLASS SHARE BUTTON
    ========================================================= */
 
-.lt-profile .lt-share {
+.lt-share {
   position: absolute;
 
   z-index: 4;
@@ -2643,129 +3042,241 @@ input:focus-visible {
   width: 46px;
   height: 46px;
 
-  border-radius: 50%;
+  border: 1px solid #ffffffc0;
+
+  border-radius: 17px;
 
   background: #ffffffe0;
-  color: #191919;
+
+  color: #171717;
 
   box-shadow:
-    0 4px 20px #00000012;
+    0 5px 20px #0002;
 
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
+.ready .lt-share {
+  animation:
+    pop .7s var(--ease) .22s backwards;
+}
+
 /* =========================================================
-   CLEAN DISPLAY NAME
-   No Black Ops typography.
+   ANIMATED DISPLAY NAME
    ========================================================= */
 
 .lt-name-area {
   position: relative;
   z-index: 2;
 
-  margin: -14px 0 0;
+  margin: -10px 0 0;
 
-  padding: 8px 19px 0;
+  padding: 10px 19px 0;
 }
 
 .lt-profile h1 {
   font-family:
-    Manrope,
+    Outfit,
     system-ui,
     sans-serif;
 
   font-size: clamp(
-    30px,
-    9vw,
-    48px
+    33px,
+    10vw,
+    49px
   );
 
-  font-weight: 800;
+  font-weight: 700;
   font-style: normal;
 
   line-height: 1.08;
-  letter-spacing: -.052em;
 
-  color: #131416;
+  letter-spacing: -.055em;
 
-  text-wrap: balance;
-  overflow-wrap: anywhere;
+  color: #121315;
 }
 
 .lt-profile h1.long {
   font-size: clamp(
-    25px,
-    7.6vw,
-    37px
+    26px,
+    7.8vw,
+    38px
   );
 }
 
-.lt-profile .lt-hello {
-  font-size: 13px;
-  font-weight: 500;
-
-  color: #777980;
-
-  margin-top: 7px;
-}
-
-/* =========================================================
-   LOCATION, AGE, ROLE, ITINSCORE
-   ========================================================= */
-
-.lt-pills {
+.lt-name-words {
   display: flex;
+
   justify-content: center;
   align-items: center;
   flex-wrap: wrap;
 
-  gap: 6px;
+  gap: 0 .24em;
 
-  margin-top: 13px;
-  min-height: 30px;
+  padding: 2px 0 5px;
+}
+
+.lt-name-word {
+  display: inline-flex;
+
+  max-width: 100%;
+  min-width: 0;
+
+  justify-content: center;
+
+  flex-wrap: wrap;
+}
+
+.lt-letter {
+  display: inline-block;
+
+  transform-origin: 50% 100%;
+}
+
+.ready .lt-letter {
+  animation:
+    letter
+    .78s
+    var(--ease)
+    calc(.12s + var(--letter-delay))
+    backwards;
+}
+
+@keyframes letter {
+  0% {
+    opacity: 0;
+
+    transform:
+      translateY(28px)
+      scale(.75,1.24);
+
+    filter: blur(5px);
+  }
+
+  65% {
+    opacity: 1;
+
+    transform:
+      translateY(-2px)
+      scale(1.02,.98);
+
+    filter: blur(0);
+  }
+
+  100% {
+    opacity: 1;
+
+    transform: none;
+
+    filter: none;
+  }
+}
+
+.lt-profile .lt-hello {
+  font-size: 13px;
+
+  color: #777980;
+
+  margin-top: 5px;
+}
+
+/* =========================================================
+   ADVANCED CAPSULE BADGES
+   ========================================================= */
+
+.lt-pills {
+  display: flex;
+
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 7px;
+
+  margin-top: 12px;
+
+  min-height: 34px;
 }
 
 .lt-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
 
   gap: 6px;
 
-  min-height: 32px;
+  max-width: 100%;
 
-  padding: 7px 11px;
+  padding: 4px 10px 4px 4px;
 
-  border-radius: 30px;
+  min-height: 35px;
 
-  background: #f3f4f5;
-  color: #46494d;
+  border: 1px solid transparent;
+
+  border-radius: 999px;
+
+  background:
+    linear-gradient(
+      #fff,
+      #f7f8fa
+    ) padding-box,
+
+    linear-gradient(
+      145deg,
+      #eceef1,
+      #dfe2e7
+    ) border-box;
+
+  box-shadow:
+    0 2px 6px #15213706;
 
   font-size: 11px;
   font-weight: 700;
 
   line-height: 1.3;
 
-  max-width: 100%;
+  color: #44474e;
 }
 
-.lt-profile button.lt-pill {
-  min-height: 36px;
-}
+.lt-badge-icon {
+  display: grid;
+  place-items: center;
 
-.lt-pill i {
-  font-size: 11px;
-  color: #71757c;
+  width: 24px;
+  height: 24px;
+
+  flex: none;
+
+  border-radius: 50%;
+
+  background: #e9ecf1;
+  color: #575f70;
+
+  font-size: 10px;
+
+  transition:
+    transform .35s var(--ease);
 }
 
 .lt-pill.role {
-  background: var(--tone);
+  background:
+    linear-gradient(
+      var(--tone),
+      var(--tone)
+    ) padding-box,
+
+    linear-gradient(
+      135deg,
+      var(--b),
+      #fff
+    ) border-box;
+
   color: var(--ink);
 }
 
-.lt-pill.role i {
-  color: inherit;
+.lt-pill.role .lt-badge-icon {
+  background: #ffffffa0;
+  color: var(--ink);
 }
 
 .lt-score {
@@ -2776,13 +3287,13 @@ input:focus-visible {
   max-width: 100%;
   min-width: 0;
 
-  font-size: 12px;
+  border-radius: 999px;
 
-  border-radius: 30px;
+  font-size: 12px;
 }
 
 /* =========================================================
-   MAIN CONTENT
+   CONTENT
    ========================================================= */
 
 .lt-content {
@@ -2800,26 +3311,28 @@ input:focus-visible {
 .lt-profile .lt-bio {
   max-width: 42ch;
 
-  margin: 20px auto 0;
+  margin: 19px auto 0;
 
-  color: #575b62;
+  color: #555960;
 
   font-size: 15px;
-  font-weight: 500;
+
   line-height: 1.7;
 
   white-space: pre-line;
+
   text-wrap: pretty;
 }
 
 /* =========================================================
-   SOCIAL ICONS
+   ANIMATED SOCIAL TILES
    ========================================================= */
 
 .lt-socials {
   display: flex;
-  justify-content: center;
+
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
 
   gap: 9px;
@@ -2828,31 +3341,78 @@ input:focus-visible {
 }
 
 .lt-social {
+  position: relative;
+
+  isolation: isolate;
+
+  overflow: hidden;
+
   display: grid;
   place-items: center;
 
-  width: 46px;
-  height: 46px;
+  width: 47px;
+  height: 47px;
+
   flex: none;
 
-  background: #f5f6f7;
+  background: linear-gradient(
+    145deg,
+    #fff,
+    #f0f1f4
+  );
 
-  border: 1px solid #edeef0;
-  border-radius: 16px;
+  border: 1px solid #e8eaee;
+
+  border-radius: 17px;
+
+  box-shadow:
+    0 3px 10px #17203606;
 
   font-size: 19px;
 
-  color: #232427;
+  color: #242529;
+}
+
+.lt-social i {
+  z-index: 1;
+
+  transition:
+    transform .4s var(--ease),
+    color .3s;
+}
+
+.lt-social::after,
+.lt-link::after,
+.lt-copy::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  pointer-events: none;
+
+  background: linear-gradient(
+    110deg,
+    transparent 15%,
+    #ffffffa0 48%,
+    transparent 80%
+  );
+
+  transform: translateX(-120%);
+
+  transition:
+    transform .8s var(--ease);
 }
 
 /* =========================================================
-   MAGIC — SMALL CARBON SCULPTURE CARD
+   MAGIC CARD
    ========================================================= */
 
 .lt-magic {
   display: block;
 
   position: relative;
+
   isolation: isolate;
 
   overflow: hidden;
@@ -2865,16 +3425,19 @@ input:focus-visible {
     140px
   );
 
-  border-radius: 18px;
+  margin-top: 20px;
 
-  margin-top: 21px;
+  border-radius: 19px;
 
   background: #080808;
-  color: #fafafa;
+  color: #fff;
 
   text-align: left;
 
-  border: 1px solid #282828;
+  border: 1px solid #333;
+
+  box-shadow:
+    0 7px 22px #00000012;
 }
 
 .lt-carbon,
@@ -2892,8 +3455,8 @@ input:focus-visible {
   background: linear-gradient(
     90deg,
     #080808 0%,
-    #080808ce 27%,
-    #08080820 65%,
+    #080808d0 25%,
+    #08080835 62%,
     transparent 90%
   );
 
@@ -2903,14 +3466,14 @@ input:focus-visible {
 .lt-magic-words {
   position: absolute;
 
-  inset: 1px 14px 28px;
+  inset: 0 14px 24px;
 
   display: flex;
   align-items: center;
 
   font-family:
     Syne,
-    Manrope,
+    Outfit,
     sans-serif;
 
   font-size: clamp(
@@ -2920,39 +3483,49 @@ input:focus-visible {
   );
 
   font-weight: 800;
-  font-style: normal;
 
   line-height: 1.03;
-  letter-spacing: -.075em;
+
+  letter-spacing: -.08em;
 
   transition:
     opacity .25s,
     transform .5s var(--ease);
 }
 
-.lt-magic-words span {
+.lt-magic-words > span {
   position: absolute;
 
+  max-width: 100%;
+
+  overflow: hidden;
+
   white-space: nowrap;
+
+  text-overflow: ellipsis;
 
   opacity: 0;
 
   animation:
-    magicWord 16s var(--ease) infinite;
-
-  animation-delay: -.8s;
+    magicWord 10.8s var(--ease) infinite;
 }
 
-.lt-magic-words span:nth-child(2) {
-  animation-delay: -12.8s;
+.lt-magic-words > span:nth-child(1) {
+  animation-delay: -.65s;
+
+  font-size: clamp(
+    20px,
+    var(--fit),
+    62px
+  );
 }
 
-.lt-magic-words span:nth-child(3) {
-  animation-delay: -8.8s;
+.lt-magic-words > span:nth-child(2) {
+  animation-delay: -7.85s;
 }
 
-.lt-magic-words span:nth-child(4) {
-  animation-delay: -4.8s;
+.lt-magic-words > span:nth-child(3) {
+  animation-delay: -4.25s;
 }
 
 @keyframes magicWord {
@@ -2960,30 +3533,28 @@ input:focus-visible {
     opacity: 0;
 
     transform:
-      translateY(20px)
-      scale(.88,1.2);
+      translateY(22px)
+      scale(.88,1.22);
 
-    filter: blur(5px);
+    filter: blur(6px);
   }
 
-  5%,20% {
+  6%,27% {
     opacity: 1;
 
-    transform:
-      translateY(0)
-      scale(1);
+    transform: none;
 
     filter: blur(0);
   }
 
-  25%,100% {
+  33.333%,100% {
     opacity: 0;
 
     transform:
       translateY(-20px)
-      scale(1.04,.82);
+      scale(1.04,.84);
 
-    filter: blur(5px);
+    filter: blur(6px);
   }
 }
 
@@ -2994,34 +3565,24 @@ input:focus-visible {
   left: 15px;
   right: 15px;
 
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-
-  gap: 9px;
-
   font:
-    600 8px/1.35
+    600 8px/1.3
     "Space Grotesk",
     sans-serif;
 
-  letter-spacing: 1.15px;
+  letter-spacing: 1.4px;
 
   text-transform: uppercase;
 
-  color: #e0e0e0;
+  color: #dcdce0;
 
   transition: opacity .3s;
-}
 
-.lt-magic-caption span:first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.lt-magic-caption span:last-child {
-  flex: none;
   white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
 }
 
 /* =========================================================
@@ -3032,12 +3593,8 @@ input:focus-visible {
   position: absolute;
   inset: 0;
 
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  gap: 4px;
+  display: grid;
+  place-items: center;
 
   opacity: 0;
 
@@ -3045,7 +3602,7 @@ input:focus-visible {
 
   background: radial-gradient(
     ellipse,
-    #080808d9,
+    #080808dd,
     transparent
   );
 
@@ -3054,32 +3611,23 @@ input:focus-visible {
   padding: 12px;
 }
 
-.lt-magic-reveal small {
-  font-size: 8px;
-  letter-spacing: 2px;
-  color: #bbb;
-}
-
 .lt-magic-reveal strong {
-  font-family:
-    Manrope,
-    sans-serif;
+  font-family: Outfit,sans-serif;
 
   font-size: clamp(
-    20px,
-    7cqw,
-    35px
+    23px,
+    9cqw,
+    44px
   );
 
-  font-weight: 800;
-  font-style: normal;
+  font-weight: 700;
 
-  line-height: 1.12;
+  line-height: 1.05;
+
   letter-spacing: -.04em;
 
-  text-transform: uppercase;
-
   max-width: 95%;
+
   overflow-wrap: anywhere;
 }
 
@@ -3105,21 +3653,25 @@ input:focus-visible {
 }
 
 @keyframes magicReveal {
-  0%,15% {
+  0%,14% {
     opacity: 0;
-    transform: scale(.86);
+
+    transform: scale(.8);
+
     filter: blur(7px);
   }
 
   60%,100% {
     opacity: 1;
+
     transform: scale(1);
+
     filter: blur(0);
   }
 }
 
 /* =========================================================
-   CUSTOM LINKS
+   CUSTOM LINK CONTAINERS
    ========================================================= */
 
 .lt-links {
@@ -3138,12 +3690,18 @@ input:focus-visible {
 }
 
 .lt-link {
+  position: relative;
+
+  isolation: isolate;
+
+  overflow: hidden;
+
   display: flex;
   align-items: center;
 
-  min-height: 65px;
-
   gap: 12px;
+
+  min-height: 65px;
 
   padding:
     10px
@@ -3154,11 +3712,13 @@ input:focus-visible {
   text-align: left;
 
   border: 1px solid #eeeef0;
+
   border-radius: 18px;
 
   background: #f6f6f7;
 
   font-size: 14px;
+
   letter-spacing: -.02em;
 }
 
@@ -3170,12 +3730,17 @@ input:focus-visible {
 
 .lt-link strong {
   min-width: 0;
+
   flex: 1;
 
   font-weight: 700;
+
+  z-index: 1;
 }
 
 .lt-link-icon {
+  z-index: 1;
+
   display: grid;
   place-items: center;
 
@@ -3186,11 +3751,14 @@ input:focus-visible {
 
   border-radius: 13px;
 
-  background: white;
+  background: #fff;
 
   overflow: hidden;
 
   font-size: 17px;
+
+  transition:
+    transform .4s var(--ease);
 }
 
 .lt-link-icon img {
@@ -3205,26 +3773,40 @@ input:focus-visible {
    ========================================================= */
 
 .lt-spotify {
+  position: relative;
+
   margin-top: 15px;
 
   overflow: hidden;
 
-  border-radius: 15px;
+  border-radius: 16px;
 
-  background: #efefef;
+  background: #e9e9ea;
+
+  min-height: 152px;
+
+  box-shadow:
+    0 3px 14px #00000007;
+}
+
+.lt-spotify-host {
+  min-height: 152px;
+
+  width: 100%;
 }
 
 .lt-spotify iframe {
   display: block;
 
-  width: 100%;
-  height: 152px;
+  width: 100% !important;
+
+  height: 152px !important;
 
   border: 0;
 }
 
 /* =========================================================
-   FOOTER
+   SMALL CAPS FOOTER
    ========================================================= */
 
 .lt-foot {
@@ -3234,33 +3816,40 @@ input:focus-visible {
 
   gap: 5px;
 
-  padding-top: 11px;
+  padding-top: 12px;
 
-  margin-top: 23px;
+  margin-top: 22px;
 }
 
 .lt-foot strong {
-  font-family: Manrope, sans-serif;
-  font-size: 24px;
-  font-weight: 800;
+  font:
+    700 21px/1.2
+    "Space Grotesk",
+    sans-serif;
 
-  letter-spacing: -.085em;
-  line-height: 1.1;
+  font-variant-caps: all-small-caps;
+
+  letter-spacing: .14em;
+}
+
+.lt-foot strong span {
+  color: #93949b;
 }
 
 .lt-foot small {
   font-size: 11px;
+
   color: #7a7d81;
 }
 
 /* =========================================================
-   SMOOTH ENTRANCE ANIMATIONS
+   STAGGERED CONTAINER ANIMATIONS
    ========================================================= */
 
 .ready .rise {
   animation:
     rise
-    .65s
+    .72s
     var(--ease)
     var(--delay,0ms)
     backwards;
@@ -3269,23 +3858,47 @@ input:focus-visible {
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
+
+    translate: 0 18px;
+
+    scale: .98;
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+
+    translate: 0 0;
+
+    scale: 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+
+    transform:
+      translateY(10px)
+      scale(.88);
+  }
+
+  to {
+    opacity: 1;
+
+    transform: none;
   }
 }
 
 @keyframes portrait {
   from {
-    opacity: .65;
-    transform: scale(1.035);
+    opacity: .6;
+
+    transform: scale(1.05);
   }
 
   to {
     opacity: 1;
+
     transform: scale(1);
   }
 }
@@ -3305,12 +3918,13 @@ input:focus-visible {
   justify-content: center;
   align-items: flex-end;
 
-  background: #12151c63;
+  background: #14171d6b;
 
-  backdrop-filter: blur(13px);
-  -webkit-backdrop-filter: blur(13px);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
 
-  animation: fade .22s both;
+  animation:
+    fade .24s both;
 }
 
 .lt-sheet {
@@ -3319,41 +3933,41 @@ input:focus-visible {
   max-height: 92svh;
 
   overflow-y: auto;
+
   overscroll-behavior: contain;
 
   padding:
     12px
     20px
     max(
-      24px,
+      23px,
       env(safe-area-inset-bottom)
     );
 
-  background: white;
-  color: #17181a;
+  border-radius:
+    28px 28px 0 0;
 
-  border-radius: 27px 27px 0 0;
+  background: #fff;
+
+  color: #17181a;
 
   box-shadow:
     0 -10px 60px #0002;
 
   animation:
-    sheet .4s var(--ease) both;
+    sheet .48s var(--ease) both;
 }
 
 .lt-handle {
-  width: 33px;
+  width: 34px;
   height: 4px;
 
   background: #dadbde;
+
   border-radius: 10px;
 
   margin: 0 auto 16px;
 }
-
-/* =========================================================
-   SHARE HEADER
-   ========================================================= */
 
 .lt-share-head {
   display: flex;
@@ -3365,32 +3979,40 @@ input:focus-visible {
 }
 
 .lt-share-head h2 {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -.055em;
-  line-height: 1.2;
-
   margin: 0;
+
+  font:
+    700 26px/1.1
+    Outfit,
+    sans-serif;
+
+  letter-spacing: -.05em;
 }
 
-.lt-close {
-  display: grid;
-  place-items: center;
+/* =========================================================
+   CLOSE BUTTON
+   ========================================================= */
 
+.lt-close {
   width: 44px;
   height: 44px;
 
   flex: none;
 
-  border-radius: 50%;
+  display: grid;
+  place-items: center;
+
   border: 0;
 
-  background: #f1f2f4;
-  color: #191919;
+  border-radius: 15px;
+
+  background: #f2f3f4;
+
+  color: #171719;
 }
 
 /* =========================================================
-   SHARE PROFILE PREVIEW
+   SHARE PROFILE CARD
    ========================================================= */
 
 .lt-share-person {
@@ -3401,11 +4023,17 @@ input:focus-visible {
 
   padding: 12px;
 
-  background: #f5f6f7;
+  margin-top: 17px;
 
-  border-radius: 16px;
+  background: linear-gradient(
+    140deg,
+    #f9fafb,
+    #f2f3f5
+  );
 
-  margin-top: 16px;
+  border: 1px solid #ebedf0;
+
+  border-radius: 17px;
 }
 
 .lt-mini-photo {
@@ -3414,19 +4042,21 @@ input:focus-visible {
   display: grid;
   place-items: center;
 
-  width: 48px;
-  height: 48px;
+  width: 49px;
+  height: 49px;
 
   flex: none;
 
-  border-radius: 14px;
+  border-radius: 15px;
 
   overflow: hidden;
 
   background: #dddfe3;
 
-  font-weight: 800;
-  font-size: 21px;
+  font:
+    700 22px
+    Outfit,
+    sans-serif;
 }
 
 .lt-mini-photo img {
@@ -3446,63 +4076,95 @@ input:focus-visible {
 .lt-share-person strong,
 .lt-share-person small {
   display: block;
+
   overflow-wrap: anywhere;
 }
 
 .lt-share-person small {
-  color: #74777e;
   font-size: 11px;
+
+  color: #737780;
 }
 
 /* =========================================================
-   SHARE ACTION BUTTONS
+   COPY AND QR BUTTONS
    ========================================================= */
 
 .lt-copy,
 .lt-save {
+  position: relative;
+
+  isolation: isolate;
+
+  overflow: hidden;
+
   display: flex;
+
   align-items: center;
   justify-content: center;
 
   gap: 9px;
 
   width: 100%;
-  min-height: 48px;
+  min-height: 49px;
+
+  margin-top: 10px;
 
   border: 0;
-  border-radius: 14px;
+
+  border-radius: 15px;
 
   background: #141414;
-  color: #ffffff;
+  color: #fff;
 
   font-size: 13px;
   font-weight: 700;
+}
 
-  margin-top: 10px;
+.lt-copy::after {
+  background: linear-gradient(
+    110deg,
+    transparent 15%,
+    #ffffff20 48%,
+    transparent 80%
+  );
+}
+
+.lt-copy.copied {
+  background: #244e37;
+}
+
+.lt-copy.copied svg {
+  animation:
+    pop .4s var(--ease);
 }
 
 .lt-actions {
   display: flex;
 
   gap: 8px;
+
   margin-top: 8px;
 }
 
 .lt-actions button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
   flex: 1;
 
   min-height: 45px;
 
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
   gap: 8px;
 
   border: 1px solid #eceef0;
-  border-radius: 13px;
 
   background: #f6f7f8;
+
+  border-radius: 14px;
+
   color: #2d3035;
 
   font-size: 12px;
@@ -3515,16 +4177,16 @@ input:focus-visible {
 }
 
 /* =========================================================
-   SHARE APPLICATION GRID
+   SHARE VIA GRID
    ========================================================= */
 
 .lt-sheet h3 {
-  margin: 19px 0 12px;
+  margin: 20px 0 12px;
 
   font-size: 12px;
   font-weight: 800;
 
-  color: #60636a;
+  color: #5e6168;
 }
 
 .lt-share-grid {
@@ -3533,13 +4195,15 @@ input:focus-visible {
   grid-template-columns:
     repeat(4,minmax(0,1fr));
 
-  gap: 14px 6px;
+  gap: 15px 6px;
 }
 
 .lt-share-grid > a,
 .lt-share-grid > button {
   display: flex;
+
   flex-direction: column;
+
   align-items: center;
 
   gap: 6px;
@@ -3549,11 +4213,13 @@ input:focus-visible {
   padding: 0;
 
   border: 0;
+
   background: none;
 
   color: #54565b;
 
   font-size: 10px;
+
   font-weight: 700;
 }
 
@@ -3561,37 +4227,43 @@ input:focus-visible {
   display: grid;
   place-items: center;
 
-  width: 44px;
-  height: 44px;
+  width: 45px;
+  height: 45px;
 
-  border-radius: 15px;
+  border-radius: 16px;
 
-  background: #f3f4f5;
+  background: linear-gradient(
+    145deg,
+    #fafafa,
+    #eff0f2
+  );
+
+  border: 1px solid #edeef0;
 
   font-size: 19px;
 
   transition:
-    background .25s,
-    transform .3s var(--ease);
+    transform .35s var(--ease),
+    background .25s;
 }
 
 /* =========================================================
-   QR CODE DOWNLOAD AREA
+   QR AREA
    ========================================================= */
 
 .lt-qr {
   margin-top: 12px;
 
+  padding: 14px;
+
   border: 1px solid #e8eaee;
 
-  border-radius: 17px;
-
-  padding: 14px;
+  border-radius: 18px;
 
   text-align: center;
 
   animation:
-    rise .35s var(--ease) both;
+    rise .4s var(--ease) both;
 }
 
 .lt-qr-art {
@@ -3605,6 +4277,7 @@ input:focus-visible {
 
 .lt-qr-art :is(svg,canvas,img) {
   max-width: 100%;
+
   height: auto;
 }
 
@@ -3614,34 +4287,34 @@ input:focus-visible {
 
 .lt-save:disabled {
   opacity: .55;
+
   cursor: wait;
 }
 
 /* =========================================================
-   SHARE FALLBACK AND APP ACTIONS
+   SHARE FALLBACKS
    ========================================================= */
 
 .lt-manual {
   width: 100%;
 
   margin-top: 10px;
+
   padding: 11px;
 
   border: 1px solid #ddd;
-  border-radius: 10px;
+
+  border-radius: 12px;
 
   font-size: 12px;
 }
 
-.lt-status {
+.lt-error {
   font-size: 12px;
-  color: #565a61;
 
-  line-height: 1.5;
+  color: #b03338;
 
   margin: 10px 0 0;
-
-  overflow-wrap: anywhere;
 }
 
 .lt-open-app {
@@ -3649,21 +4322,31 @@ input:focus-visible {
 
   text-align: center;
 
-  background: #edf0f5;
+  background: #eef0f4;
 
-  border-radius: 13px;
+  border-radius: 14px;
 
   padding: 10px;
 
-  font-size: 12px;
   font-weight: 700;
 
   margin-top: 9px;
+
+  font-size: 12px;
 }
 
 /* =========================================================
-   SHARE OPENING AND CLOSING
+   MODAL CHOREOGRAPHY
    ========================================================= */
+
+.modal-in {
+  animation:
+    rise
+    .5s
+    var(--ease)
+    var(--delay,0ms)
+    backwards;
+}
 
 .lt-overlay.closing {
   animation:
@@ -3694,96 +4377,126 @@ input:focus-visible {
 @keyframes sheet {
   from {
     opacity: 0;
-    transform: translateY(40px);
+
+    transform:
+      translateY(45px)
+      scale(.985);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+
+    transform: none;
   }
 }
 
 @keyframes sheetOut {
   to {
     opacity: 0;
+
     transform: translateY(30px);
   }
 }
 
 /* =========================================================
-   DESKTOP HOVER EFFECTS
+   ADVANCED HOVER MICROINTERACTIONS
    ========================================================= */
 
 @media (hover:hover) {
-  .lt-social:hover {
-    background: var(--tone);
 
-    transform: translateY(-3px);
+  .lt-social:hover {
+    transform:
+      translateY(-3px)
+      scale(1.04);
 
     box-shadow:
-      0 6px 15px #00000009;
+      0 9px 18px #0000000e;
+
+    border-color: #d8dbe0;
+  }
+
+  .lt-social:hover i {
+    color: var(--brand);
+
+    transform:
+      scale(1.13)
+      rotate(-5deg);
+  }
+
+  .lt-social:hover::after,
+  .lt-link:hover::after,
+  .lt-copy:hover::after {
+    transform:
+      translateX(120%);
   }
 
   button.lt-pill:hover {
-    background: var(--tone);
-
-    transform: translateY(-2px);
-  }
-
-  .lt-link:hover {
     transform: translateY(-2px);
 
     box-shadow:
-      0 8px 22px #00000010;
+      0 5px 12px #0000000b;
   }
 
+  button.lt-pill:hover .lt-badge-icon {
+    transform: rotate(-12deg);
+  }
+
+  .lt-link:hover,
   .lt-magic:hover {
     transform: translateY(-3px);
 
-    border-color: #565656;
-
     box-shadow:
-      0 12px 28px #00000024;
+      0 10px 24px #00000015;
+  }
+
+  .lt-link:hover .lt-link-icon {
+    transform:
+      scale(1.06)
+      rotate(-4deg);
   }
 
   .lt-share:hover {
-    background: white;
+    transform: translateY(-3px);
 
-    transform: translateY(-2px);
+    background: #fff;
   }
 
   .lt-copy:hover,
   .lt-save:hover {
-    background: #333333;
+    background: #303030;
+  }
+
+  .lt-close:hover {
+    transform: rotate(8deg);
   }
 
   .lt-share-grid > a:hover .lt-app-icon,
   .lt-share-grid > button:hover .lt-app-icon {
-    background: #e8ebee;
+    transform:
+      translateY(-3px)
+      scale(1.04);
 
-    transform: translateY(-3px);
+    background: #e9ebef;
   }
 
   .lt-foot:hover {
-    opacity: .7;
+    transform: translateY(-2px);
   }
 }
 
 /* =========================================================
-   SMALL MOBILE DEVICES
+   SMALL MOBILE
    ========================================================= */
 
 @media (max-width:370px) {
-  .lt-content {
-    padding-inline: 14px;
-  }
 
+  .lt-content,
   .lt-name-area {
     padding-inline: 14px;
   }
 
   .lt-profile h1 {
-    font-size: 32px;
+    font-size: 33px;
   }
 
   .lt-profile h1.long {
@@ -3802,31 +4515,28 @@ input:focus-visible {
   }
 
   .lt-pill {
-    padding: 7px 9px;
-
     font-size: 10px;
+
+    padding-right: 8px;
   }
 
   .lt-magic-caption {
     font-size: 7.5px;
 
-    letter-spacing: .8px;
+    letter-spacing: .9px;
   }
 
   .lt-sheet {
     padding-inline: 16px;
   }
-
-  .lt-share-grid {
-    gap: 13px 5px;
-  }
 }
 
 /* =========================================================
-   TABLET
+   TABLET RESPONSIVENESS
    ========================================================= */
 
 @media (min-width:581px) {
+
   .lt-profile {
     width: min(92vw,540px);
 
@@ -3849,7 +4559,7 @@ input:focus-visible {
   }
 
   .lt-sheet {
-    border-radius: 24px;
+    border-radius: 25px;
 
     padding-top: 23px;
   }
@@ -3860,10 +4570,11 @@ input:focus-visible {
 }
 
 /* =========================================================
-   FULL DESKTOP LAYOUT
+   PREMIUM DESKTOP LAYOUT
    ========================================================= */
 
 @media (min-width:960px) {
+
   .lt-profile {
     display: grid;
 
@@ -3905,14 +4616,14 @@ input:focus-visible {
 
   .lt-profile h1 {
     font-size: clamp(
-      34px,
+      36px,
       4vw,
-      47px
+      49px
     );
   }
 
   .lt-profile h1.long {
-    font-size: 33px;
+    font-size: 34px;
   }
 
   .lt-content {
@@ -3927,10 +4638,11 @@ input:focus-visible {
 }
 
 /* =========================================================
-   REDUCED MOTION ACCESSIBILITY
+   PERFORMANCE AND ACCESSIBILITY
    ========================================================= */
 
 @media (prefers-reduced-motion:reduce) {
+
   html {
     scroll-behavior: auto;
   }
@@ -3939,22 +4651,20 @@ input:focus-visible {
   .lt-profile *::before,
   .lt-profile *::after,
   .lt-loader *,
+  .lt-overlay,
   .lt-sheet,
-  .lt-overlay {
+  .lt-sheet * {
     animation: none !important;
+
     transition: none !important;
   }
 
-  .lt-magic-words span {
+  .lt-magic-words > span {
     opacity: 0;
   }
 
-  .lt-magic-words span:last-child {
+  .lt-magic-words > span:last-child {
     opacity: 1;
-  }
-
-  .lt-dots i {
-    opacity: .8;
   }
 }
 
