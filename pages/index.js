@@ -1,4 +1,6 @@
 import Head from "next/head";
+import QR from "../components/QR";
+import { moods } from "../lib/design";
 import { useEffect, useRef, useState } from "react";
 
 const SITE = "https://linkitin.site";
@@ -7,12 +9,7 @@ const PORTFOLIO = "https://samarthags.in";
 const DESCRIPTION =
   "Create a free Linkitin profile. Share your social accounts, favourite music, personal badge, portfolio, products and everything you love through one memorable link.";
 
-const USERNAMES = [
-  "ux",
-  "epic",
-  "nanoooo",
-  "urname",
-];
+const USERNAMES = ["ux", "epic", "nanoooo", "urname"];
 
 const RESERVED = [
   "api",
@@ -37,70 +34,83 @@ const AVATARS = [
 
 const PROFILES = [
   {
-    name: "Aarav",
+    name: "Muse",
+    username: "muse",
+    initial: "M",
+    color: "#894573",
+    background: "#ffdfef",
+    role: "Video editor",
+    bio: "I cut music videos and teach the little tricks behind each edit.",
+    items: [
+      ["fab fa-instagram", "#ce4269", "Follow"],
+      ["fab fa-youtube", "#d91d32", "Subscribe"],
+      ["fas fa-film", "#7543bc", "Paid edits"],
+      ["fab fa-spotify", "#16845b", "Listen"],
+      ["fas fa-bag-shopping", "#9b5821", "Buy presets"],
+      ["fab fa-telegram", "#228bc2", "Join"],
+      ["fas fa-play", "#42366d", "View now"],
+    ],
+  },
+  {
+    name: "Epic",
     username: "epic",
-    initial: "A",
-    role: "Digital Creator",
-    color: "#8658ae",
-    background: "#eee5f8",
-    bio: "I create videos, share my adventures and turn everyday moments into stories.",
+    initial: "E",
+    color: "#394d93",
+    background: "#dee7ff",
+    role: "Designer",
+    bio: "I make colourful prints, share my sketches and take commissions.",
     items: [
-      ["fab fa-instagram", "#d94678"],
-      ["fab fa-youtube", "#df3939"],
-      ["fas fa-camera", "#567aaa"],
-      ["fab fa-spotify", "#191919"],
-      ["fas fa-film", "#8658ae"],
-      ["fab fa-snapchat", "#222222"],
-      ["fas fa-heart", "#d55785"],
-      ["fab fa-telegram", "#229ed9"],
-      ["fas fa-location-dot", "#ae7048"],
-      ["fas fa-video", "#8758b4"],
-    ],
-  },
-  {
-    name: "Nova",
-    username: "nanoooo",
-    initial: "N",
-    role: "Designer & Developer",
-    color: "#4579ac",
-    background: "#e2edfa",
-    bio: "I design digital experiences, build websites and bring creative ideas to life.",
-    items: [
-      ["fab fa-github", "#171717"],
-      ["fab fa-react", "#3987b5"],
-      ["fas fa-code", "#8255ad"],
-      ["fab fa-figma", "#d36c65"],
-      ["fas fa-laptop-code", "#536da4"],
-      ["fab fa-linkedin", "#1769aa"],
-      ["fas fa-pen-nib", "#bc6089"],
-      ["fas fa-database", "#547e71"],
-      ["fas fa-globe", "#7957a7"],
-      ["fas fa-envelope", "#d45353"],
-    ],
-  },
-  {
-    name: "Zara",
-    username: "urname",
-    initial: "Z",
-    role: "Artist & Entrepreneur",
-    color: "#b35a79",
-    background: "#f9e3ed",
-    bio: "I make art, share my favourite music and run a little online store.",
-    items: [
-      ["fas fa-palette", "#c36d46"],
-      ["fab fa-instagram", "#d94678"],
-      ["fas fa-bag-shopping", "#ae7049"],
-      ["fab fa-pinterest", "#cf3347"],
-      ["fab fa-spotify", "#171717"],
-      ["fas fa-music", "#9260b3"],
-      ["fab fa-whatsapp", "#268c59"],
-      ["fas fa-store", "#b46b4a"],
-      ["fas fa-star", "#c49835"],
-      ["fas fa-heart", "#c8517c"],
+      ["fab fa-behance", "#1256d1", "View now"],
+      ["fab fa-instagram", "#be3874", "Follow"],
+      ["fas fa-bag-shopping", "#81572e", "Buy now"],
+      ["fab fa-youtube", "#db1424", "Subscribe"],
+      ["fas fa-pen-nib", "#34396c", "Book me"],
+      ["fab fa-whatsapp", "#1b7345", "Chat"],
+      ["fas fa-images", "#8043a8", "Prints"],
     ],
   },
 ];
-
+function Portrait({ epic }) {
+  return (
+    <svg viewBox="0 0 96 96" width="100%" height="100%" aria-hidden="true">
+      <circle cx="48" cy="48" r="48" fill={epic ? "#dceaff" : "#ffdfec"} />
+      <path
+        d="M10 101Q12 65 48 65T86 101"
+        fill={epic ? "#414586" : "#953c68"}
+      />
+      <path d="M19 61V40a29 29 0 0 1 58 0v24Z" fill="#302336" />
+      <rect
+        x="27"
+        y="23"
+        width="42"
+        height="49"
+        rx="21"
+        fill={epic ? "#bc7558" : "#ffc896"}
+      />
+      <path
+        d={
+          epic
+            ? "M22 41Q15 12 47 11T75 37L53 25Q48 36 22 41"
+            : "M22 46Q12 9 50 10Q79 12 72 52L56 27Q46 43 22 46"
+        }
+        fill="#302336"
+      />
+      <path
+        d="M39 47v3m18-3v3M43 59q5 4 10 0"
+        fill="none"
+        stroke="#302336"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      {epic && (
+        <g stroke="#302336" strokeWidth="2" fill="none">
+          <circle cx="39" cy="48" r="8" />
+          <circle cx="57" cy="48" r="8" />
+        </g>
+      )}
+    </svg>
+  );
+}
 const SOCIALS = [
   ["instagram", "Instagram", "#d94678"],
   ["youtube", "YouTube", "#e53935"],
@@ -182,13 +192,12 @@ const BADGE_GROUPS = [
   ],
 ];
 
-const BADGES = BADGE_GROUPS.flatMap(
-  ([icon, color, names]) =>
-    names.split(",").map((name) => ({
-      name,
-      icon,
-      color,
-    }))
+const BADGES = BADGE_GROUPS.flatMap(([icon, color, names]) =>
+  names.split(",").map((name) => ({
+    name,
+    icon,
+    color,
+  })),
 );
 
 const BIOS = [
@@ -276,26 +285,10 @@ const ENGINES = [
 ];
 
 const HIGHLIGHTS = [
-  [
-    "fa-rectangle-ad",
-    "No ads",
-    "Your page stays focused on you.",
-  ],
-  [
-    "fa-ban",
-    "No junk",
-    "Only the content you choose.",
-  ],
-  [
-    "fa-user-check",
-    "No login",
-    "Start without a sign-up form.",
-  ],
-  [
-    "fa-bolt",
-    "Easy setup",
-    "Create your page in a few steps.",
-  ],
+  ["fa-rectangle-ad", "No ads", "Your page stays focused on you."],
+  ["fa-ban", "No junk", "Only the content you choose."],
+  ["fa-user-check", "No login", "Start without a sign-up form."],
+  ["fa-bolt", "Easy setup", "Create your page in a few steps."],
 ];
 
 const STRUCTURED_DATA = {
@@ -306,16 +299,18 @@ const STRUCTURED_DATA = {
       "@type": "Person",
       "@id": PORTFOLIO + "/#person",
       name: "Samartha GS",
-      alternateName: [
-        "Samartha G S",
-        "Samartha Gs",
-        "samarthags",
-      ],
+      alternateName: ["Samartha G S", "Samartha Gs", "samarthags"],
       url: PORTFOLIO + "/",
       image: PORTFOLIO + "/me.png",
       jobTitle: "Full Stack Web Developer",
       description:
         "Samartha GS is a full stack web developer and student from Sagara, Karnataka, currently based in Bengaluru, India.",
+      mainEntityOfPage: PORTFOLIO + "/",
+      hasOccupation: {
+        "@type": "Occupation",
+        name: "Full Stack Web Developer",
+        skills: "Next.js, React, Node.js, MongoDB, REST APIs",
+      },
       homeLocation: {
         "@type": "City",
         name: "Bengaluru",
@@ -339,11 +334,7 @@ const STRUCTURED_DATA = {
         "UX Design",
         "E-commerce Development",
       ],
-      knowsLanguage: [
-        "English",
-        "Kannada",
-        "Hindi",
-      ],
+      knowsLanguage: ["English", "Kannada", "Hindi"],
       sameAs: [
         "https://github.com/samarthags",
         "https://www.linkedin.com/in/samarthags",
@@ -390,8 +381,7 @@ const STRUCTURED_DATA = {
       url: SITE + "/",
       description: DESCRIPTION,
       operatingSystem: "Any",
-      applicationCategory:
-        "SocialNetworkingApplication",
+      applicationCategory: "SocialNetworkingApplication",
       isAccessibleForFree: true,
       creator: {
         "@id": PORTFOLIO + "/#person",
@@ -405,6 +395,10 @@ const STRUCTURED_DATA = {
         "Personal profile pages",
         "Social media links",
         "Personal badges",
+        "Scheduled links",
+        "Mood themes",
+        "Branded QR codes",
+        "Visitor greetings",
         "AI assisted biographies",
         "Spotify favourite songs",
         "Custom links",
@@ -441,13 +435,12 @@ function useVisible(threshold = 0.2) {
     const observer = new IntersectionObserver(
       ([entry]) => {
         setVisible(
-          entry.isIntersecting &&
-          entry.intersectionRatio >= threshold
+          entry.isIntersecting && entry.intersectionRatio >= threshold,
         );
       },
       {
         threshold: [0, threshold],
-      }
+      },
     );
 
     observer.observe(node);
@@ -480,13 +473,9 @@ function useUsername() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const params = new URLSearchParams(
-      window.location.search
-    );
+    const params = new URLSearchParams(window.location.search);
 
-    const initial = cleanUsername(
-      params.get("username")
-    );
+    const initial = cleanUsername(params.get("username"));
 
     if (initial) {
       setName(initial);
@@ -494,10 +483,7 @@ function useUsername() {
   }, []);
 
   useEffect(() => {
-    if (
-      name.length < 3 ||
-      RESERVED.includes(name)
-    ) {
+    if (name.length < 3 || RESERVED.includes(name)) {
       setResult(null);
       return;
     }
@@ -515,12 +501,11 @@ function useUsername() {
 
       try {
         const response = await fetch(
-          "/api/check-username?username=" +
-            encodeURIComponent(name),
+          "/api/check-username?username=" + encodeURIComponent(name),
           {
             cache: "no-store",
             signal: controller.signal,
-          }
+          },
         );
 
         if (!response.ok) throw new Error();
@@ -534,9 +519,7 @@ function useUsername() {
         if (current) {
           setResult({
             name,
-            state: data.available
-              ? "available"
-              : "taken",
+            state: data.available ? "available" : "taken",
           });
         }
       } catch {
@@ -564,12 +547,12 @@ function useUsername() {
   const status = !name
     ? "empty"
     : name.length < 3
-    ? "short"
-    : RESERVED.includes(name)
-    ? "reserved"
-    : result?.name === name
-    ? result.state
-    : "checking";
+      ? "short"
+      : RESERVED.includes(name)
+        ? "reserved"
+        : result?.name === name
+          ? result.state
+          : "checking";
 
   return {
     name,
@@ -627,9 +610,7 @@ function Claim({ user, id, profile }) {
 
     setBusy(true);
 
-    window.location.assign(
-      "/create?username=" + encodeURIComponent(name)
-    );
+    window.location.assign("/create?username=" + encodeURIComponent(name));
   }
 
   if (profile) {
@@ -637,26 +618,16 @@ function Claim({ user, id, profile }) {
       <div className="ownerActions">
         <a href="/create">Manage my page</a>
 
-        <a href={"/" + profile}>
-          View @{profile}
-        </a>
+        <a href={"/" + profile}>View @{profile}</a>
       </div>
     );
   }
 
   return (
     <div className="claimArea">
-      <form
-        className={"claimForm " + status}
-        onSubmit={submit}
-      >
-        <label
-          className="usernameInput"
-          htmlFor={id}
-        >
-          <span className="domain">
-            linkitin.site/
-          </span>
+      <form className={"claimForm " + status} onSubmit={submit}>
+        <label className="usernameInput" htmlFor={id}>
+          <span className="domain">linkitin.site/</span>
 
           <input
             ref={field}
@@ -670,22 +641,14 @@ function Claim({ user, id, profile }) {
             autoCapitalize="none"
             spellCheck={false}
             maxLength={24}
-            onChange={(event) =>
-              change(event.target.value)
-            }
+            onChange={(event) => change(event.target.value)}
           />
 
-          {status === "available" && (
-            <i className="fas fa-circle-check" />
-          )}
+          {status === "available" && <i className="fas fa-circle-check" />}
 
-          {status === "taken" && (
-            <i className="fas fa-circle-xmark" />
-          )}
+          {status === "taken" && <i className="fas fa-circle-xmark" />}
 
-          {status === "checking" && (
-            <span className="spinner" />
-          )}
+          {status === "checking" && <span className="spinner" />}
         </label>
 
         <button
@@ -712,34 +675,25 @@ function Claim({ user, id, profile }) {
         {status === "empty" && (
           <>
             <i className="fas fa-check" />
-
             Completely free
-
             <span>·</span>
-
             No login required
           </>
         )}
 
-        {status === "short" &&
-          "Use at least 3 characters."}
+        {status === "short" && "Use at least 3 characters."}
 
-        {status === "checking" &&
-          "Checking availability…" }
+        {status === "checking" && "Checking availability…"}
 
-        {status === "available" &&
-          "@" + name + " is available!"}
+        {status === "available" && "@" + name + " is available!"}
 
-        {status === "taken" &&
-          "That username is already taken."}
+        {status === "taken" && "That username is already taken."}
 
-        {status === "reserved" &&
-          "This username is reserved."}
+        {status === "reserved" && "This username is reserved."}
 
         {status === "error" && (
           <>
             Couldn't check availability.
-
             <button type="button" onClick={retry}>
               Retry
             </button>
@@ -750,9 +704,7 @@ function Claim({ user, id, profile }) {
       {status === "taken" && (
         <div className="suggestions">
           {["_me", "01", "_in"].map((suffix) => {
-            const suggestion =
-              name.slice(0, 24 - suffix.length) +
-              suffix;
+            const suggestion = name.slice(0, 24 - suffix.length) + suffix;
 
             if (suggestion === name) return null;
 
@@ -791,28 +743,19 @@ function ProfileCount({ paused }) {
 
       request = new AbortController();
 
-      const timeout = setTimeout(
-        () => request?.abort(),
-        8000
-      );
+      const timeout = setTimeout(() => request?.abort(), 8000);
 
       try {
-        const response = await fetch(
-          "/api/profile-count",
-          {
-            cache: "no-store",
-            signal: request.signal,
-          }
-        );
+        const response = await fetch("/api/profile-count", {
+          cache: "no-store",
+          signal: request.signal,
+        });
 
         if (!response.ok) throw new Error();
 
         const data = await response.json();
 
-        if (
-          !Number.isSafeInteger(data.count) ||
-          data.count < 0
-        ) {
+        if (!Number.isSafeInteger(data.count) || data.count < 0) {
           throw new Error();
         }
 
@@ -837,10 +780,7 @@ function ProfileCount({ paused }) {
     window.addEventListener("focus", refresh);
     window.addEventListener("pageshow", refresh);
 
-    document.addEventListener(
-      "visibilitychange",
-      refresh
-    );
+    document.addEventListener("visibilitychange", refresh);
 
     return () => {
       active = false;
@@ -852,10 +792,7 @@ function ProfileCount({ paused }) {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("pageshow", refresh);
 
-      document.removeEventListener(
-        "visibilitychange",
-        refresh
-      );
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
 
@@ -863,9 +800,7 @@ function ProfileCount({ paused }) {
     if (count === null) return;
 
     const from =
-      previous.current === null
-        ? Math.max(0, count - 80)
-        : previous.current;
+      previous.current === null ? Math.max(0, count - 80) : previous.current;
 
     previous.current = count;
 
@@ -879,16 +814,11 @@ function ProfileCount({ paused }) {
     let frame;
 
     function tick(now) {
-      const progress = Math.min(
-        1,
-        (now - start) / 1300
-      );
+      const progress = Math.min(1, (now - start) / 1300);
 
       const ease = 1 - (1 - progress) ** 4;
 
-      setDisplay(
-        Math.round(from + (count - from) * ease)
-      );
+      setDisplay(Math.round(from + (count - from) * ease));
 
       if (progress < 1) {
         frame = requestAnimationFrame(tick);
@@ -920,24 +850,18 @@ function ProfileCount({ paused }) {
       {count !== null ? (
         <>
           <div className="countLine">
-            <strong>
-              {(display ?? count).toLocaleString("en-US")}
-            </strong>
+            <strong>{(display ?? count).toLocaleString("en-US")}</strong>
 
             <span>profiles created</span>
           </div>
 
           <small>
-            {offline
-              ? "Last available total"
-              : "And still counting."}
+            {offline ? "Last available total" : "And still counting."}
           </small>
         </>
       ) : (
         <small>
-          {offline
-            ? "Join the Linkitin community."
-            : "Loading profile count…"}
+          {offline ? "Join the Linkitin community." : "Loading profile count…"}
         </small>
       )}
     </div>
@@ -955,10 +879,7 @@ function smooth(value) {
 }
 
 function windowOpacity(time, start, end, fade) {
-  return Math.min(
-    smooth((time - start) / fade),
-    smooth((end - time) / fade)
-  );
+  return Math.min(smooth((time - start) / fade), smooth((end - time) / fade));
 }
 
 function MovingStory({ profile, finish }) {
@@ -1006,20 +927,14 @@ function MovingStory({ profile, finish }) {
     }
 
     const observer =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(resize)
-        : null;
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
 
     observer?.observe(container);
 
     window.addEventListener("resize", resize);
 
-    const samples = Array.from(
-      { length: 401 },
-      (_, index) =>
-        path.getPointAtLength(
-          (index / 400) * total
-        )
+    const samples = Array.from({ length: 401 }, (_, index) =>
+      path.getPointAtLength((index / 400) * total),
     );
 
     function pointAt(progress) {
@@ -1052,12 +967,7 @@ function MovingStory({ profile, finish }) {
       const scaleY = height / 400;
 
       if (intro.current) {
-        const opacity = windowOpacity(
-          t,
-          0,
-          3.4,
-          0.55
-        );
+        const opacity = windowOpacity(t, 0, 3.4, 0.55);
 
         const leave = smooth((t - 2.7) / 0.7);
 
@@ -1072,27 +982,19 @@ function MovingStory({ profile, finish }) {
       }
 
       if (trail.current) {
-        const opacity = windowOpacity(
-          t,
-          2.8,
-          9.2,
-          0.7
-        );
+        const opacity = windowOpacity(t, 2.8, 9.2, 0.7);
 
-        trail.current.style.opacity =
-          opacity * 0.42;
+        trail.current.style.opacity = opacity * 0.42;
 
-        trail.current.style.strokeDashoffset =
-          String(-t * 23);
+        trail.current.style.strokeDashoffset = String(-t * 23);
       }
 
       icons.current.forEach((node, index) => {
         if (!node) return;
 
-        const delay = index * 0.245;
+        const delay = index * 0.37;
 
-        const progress =
-          (t - 2.8 - delay) / 4.65;
+        const progress = (t - 2.8 - delay) / 4.65;
 
         if (progress <= 0 || progress >= 1) {
           node.style.opacity = "0";
@@ -1106,19 +1008,13 @@ function MovingStory({ profile, finish }) {
 
         const enter = smooth(progress / 0.09);
 
-        const merge = smooth(
-          (progress - 0.83) / 0.17
-        );
+        const merge = smooth((progress - 0.83) / 0.17);
 
-        const opacity =
-          enter * (1 - merge);
+        const opacity = enter * (1 - merge);
 
-        const size =
-          (0.72 + enter * 0.28) *
-          (1 - merge * 0.78);
+        const size = (0.72 + enter * 0.28) * (1 - merge * 0.78);
 
-        const rotation =
-          Math.sin(progress * Math.PI * 4) * 7;
+        const rotation = Math.sin(progress * Math.PI * 4) * 7;
 
         node.style.opacity = String(opacity);
 
@@ -1135,12 +1031,7 @@ function MovingStory({ profile, finish }) {
       });
 
       if (core.current) {
-        const opacity = windowOpacity(
-          t,
-          6.9,
-          10.25,
-          0.5
-        );
+        const opacity = windowOpacity(t, 6.9, 10.25, 0.5);
 
         const grow = smooth((t - 7) / 2.4);
 
@@ -1150,53 +1041,31 @@ function MovingStory({ profile, finish }) {
           "translate(-50%,-50%) scale(" +
           (0.45 + grow * 0.65) +
           ") rotate(" +
-          ((1 - grow) * -35) +
+          (1 - grow) * -35 +
           "deg)";
       }
 
       if (notification.current) {
-        const opacity = windowOpacity(
-          t,
-          3.2,
-          8.7,
-          0.55
-        );
+        const opacity = windowOpacity(t, 3.2, 8.7, 0.55);
 
-        notification.current.style.opacity =
-          opacity;
+        notification.current.style.opacity = opacity;
       }
 
       if (address.current) {
-        const opacity = windowOpacity(
-          t,
-          9.75,
-          12.3,
-          0.42
-        );
+        const opacity = windowOpacity(t, 9.75, 12.3, 0.42);
 
         address.current.style.opacity = opacity;
 
         address.current.style.transform =
-          "translate(-50%,-50%) scale(" +
-          (0.83 + opacity * 0.17) +
-          ")";
+          "translate(-50%,-50%) scale(" + (0.83 + opacity * 0.17) + ")";
       }
 
       if (plane.current) {
-        const progress = clamp(
-          (t - 11.85) / 1.75
-        );
+        const progress = clamp((t - 11.85) / 1.75);
 
-        const p = flightPath.getPointAtLength(
-          progress * flightLength
-        );
+        const p = flightPath.getPointAtLength(progress * flightLength);
 
-        const opacity = windowOpacity(
-          t,
-          11.85,
-          13.65,
-          0.27
-        );
+        const opacity = windowOpacity(t, 11.85, 13.65, 0.27);
 
         plane.current.style.opacity = opacity;
 
@@ -1213,20 +1082,12 @@ function MovingStory({ profile, finish }) {
       }
 
       if (destination.current) {
-        const opacity = windowOpacity(
-          t,
-          12.65,
-          14.2,
-          0.35
-        );
+        const opacity = windowOpacity(t, 12.65, 14.2, 0.35);
 
-        destination.current.style.opacity =
-          opacity;
+        destination.current.style.opacity = opacity;
 
         destination.current.style.transform =
-          "translate(-50%,-50%) translateY(" +
-          (1 - opacity) * 12 +
-          "px)";
+          "translate(-50%,-50%) translateY(" + (1 - opacity) * 12 + "px)";
       }
 
       if (elapsed >= duration) {
@@ -1253,11 +1114,7 @@ function MovingStory({ profile, finish }) {
   }, [profile, finish]);
 
   return (
-    <div
-      className="movingStory"
-      ref={stage}
-      aria-hidden="true"
-    >
+    <div className="movingStory" ref={stage} aria-hidden="true">
       <svg
         className="storyPaths"
         viewBox="0 0 400 400"
@@ -1315,7 +1172,7 @@ function MovingStory({ profile, finish }) {
             background: profile.background,
           }}
         >
-          {profile.initial}
+          <Portrait epic={profile.username === "epic"} />
         </div>
 
         <h3>{profile.name}</h3>
@@ -1333,7 +1190,7 @@ function MovingStory({ profile, finish }) {
         <p>{profile.bio}</p>
       </div>
 
-      {profile.items.map(([icon, color], i) => (
+      {profile.items.map(([icon, color, label], i) => (
         <div
           key={icon + i}
           ref={(element) => {
@@ -1343,64 +1200,36 @@ function MovingStory({ profile, finish }) {
           style={{ color }}
         >
           <i className={icon} />
+          <small>{label}</small>
         </div>
       ))}
 
-      <div
-        className="storyNote"
-        ref={notification}
-      >
+      <div className="storyNote" ref={notification}>
         {profile.role}
       </div>
 
-      <div
-        className="storyCore"
-        ref={core}
-        style={{ color: profile.color }}
-      >
+      <div className="storyCore" ref={core} style={{ color: profile.color }}>
         <i className="fas fa-link" />
       </div>
 
-      <div
-        className="storyAddress"
-        ref={address}
-      >
+      <div className="storyAddress" ref={address}>
         <span>linkitin.site/</span>
 
         <strong>{profile.username}</strong>
 
-        <div
-          className="storyUnderline"
-          style={{ background: profile.color }}
-        />
+        <div className="storyUnderline" style={{ background: profile.color }} />
       </div>
 
-      <div
-        className="storyPlane"
-        ref={plane}
-        style={{ color: profile.color }}
-      >
+      <div className="storyPlane" ref={plane} style={{ color: profile.color }}>
         <i className="fas fa-paper-plane" />
       </div>
 
-      <div
-        className="storyDestination"
-        ref={destination}
-      >
-        <i
-          className="fab fa-instagram"
-          style={{ color: "#d94678" }}
-        />
+      <div className="storyDestination" ref={destination}>
+        <i className="fab fa-instagram" style={{ color: "#d94678" }} />
 
-        <i
-          className="fab fa-whatsapp"
-          style={{ color: "#25955c" }}
-        />
+        <i className="fab fa-whatsapp" style={{ color: "#25955c" }} />
 
-        <i
-          className="fab fa-telegram"
-          style={{ color: "#229ed9" }}
-        />
+        <i className="fab fa-telegram" style={{ color: "#229ed9" }} />
 
         <i className="fab fa-snapchat" />
 
@@ -1430,16 +1259,10 @@ function MeetLinkitin({ paused }) {
 
     visibility();
 
-    document.addEventListener(
-      "visibilitychange",
-      visibility
-    );
+    document.addEventListener("visibilitychange", visibility);
 
     return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        visibility
-      );
+      document.removeEventListener("visibilitychange", visibility);
     };
   }, []);
 
@@ -1452,16 +1275,13 @@ function MeetLinkitin({ paused }) {
       <h2>What is Linkitin?</h2>
 
       <p className="meetText">
-        Linkitin brings everything about you together
-        in one personal link. Your photos, personality,
-        skills, socials, favourite music and the things
-        you create all have a place here.
+        Linkitin is a personal page you can share with one short link. Start
+        with your name, a few words and a photo.
       </p>
 
       <p className="meetText">
-        Introduce yourself, grow your audience,
-        promote your work and make it easier for
-        people to connect with you.
+        Friends can follow your socials, play your favourite song or book an
+        edit. See how Muse and Epic put their pages together.
       </p>
 
       <div className="story" ref={ref}>
@@ -1480,7 +1300,7 @@ function MeetLinkitin({ paused }) {
                 color: profile.color,
               }}
             >
-              {profile.initial}
+              <Portrait epic={profile.username === "epic"} />
             </div>
 
             <h3>{profile.name}</h3>
@@ -1488,20 +1308,12 @@ function MeetLinkitin({ paused }) {
             <p>{profile.role}</p>
 
             <div className="staticSocials">
-              {profile.items.slice(0, 5).map(
-                ([icon, color], i) => (
-                  <i
-                    key={i}
-                    className={icon}
-                    style={{ color }}
-                  />
-                )
-              )}
+              {profile.items.slice(0, 5).map(([icon, color], i) => (
+                <i key={i} className={icon} style={{ color }} />
+              ))}
             </div>
 
-            <strong>
-              linkitin.site/{profile.username}
-            </strong>
+            <strong>linkitin.site/{profile.username}</strong>
           </div>
         )}
       </div>
@@ -1522,14 +1334,7 @@ function MeetLinkitin({ paused }) {
   );
 }
 
-function Feature({
-  id,
-  label,
-  title,
-  description,
-  children,
-  paused,
-}) {
+function Feature({ id, label, title, description, children, paused }) {
   const [ref, visible] = useVisible(0.15);
 
   const [entered, setEntered] = useState(false);
@@ -1542,18 +1347,14 @@ function Feature({
     <section
       id={id}
       ref={ref}
-      className={
-        "feature " + (entered ? "entered" : "")
-      }
+      className={"feature " + (entered ? "entered" : "")}
     >
       <div className="featureCopy">
         <p className="kicker">{label}</p>
 
         <h2>{title}</h2>
 
-        <p className="featureText">
-          {description}
-        </p>
+        <p className="featureText">{description}</p>
       </div>
 
       <div className="featureVisual">
@@ -1601,10 +1402,7 @@ function AiAnimation({ active }) {
           setWriting(false);
 
           next = setTimeout(() => {
-            setIndex(
-              (previous) =>
-                (previous + 1) % BIOS.length
-            );
+            setIndex((previous) => (previous + 1) % BIOS.length);
           }, 2800);
         }
       }, 30);
@@ -1648,9 +1446,7 @@ function BadgeAnimation({ active }) {
 
     const timer = setInterval(() => {
       setIndex((previous) => {
-        const next = Math.floor(
-          Math.random() * (BADGES.length - 1)
-        );
+        const next = Math.floor(Math.random() * (BADGES.length - 1));
 
         return next >= previous ? next + 1 : next;
       });
@@ -1679,7 +1475,7 @@ function BadgeAnimation({ active }) {
       </div>
 
       <div className="badgeTotal">
-        <strong>100+</strong> badge ideas
+        <strong>1,000+</strong> badges
       </div>
 
       <small>Find the one that feels like you.</small>
@@ -1690,36 +1486,27 @@ function BadgeAnimation({ active }) {
 function SocialAnimation({ active }) {
   return (
     <div className="socialWindow">
-      {[SOCIALS.slice(0, 10), SOCIALS.slice(10)].map(
-        (row, index) => (
-          <div
-            key={index}
-            className="socialTrack"
-            style={{
-              animationPlayState: active
-                ? "running"
-                : "paused",
-            }}
-          >
-            {[...row, ...row].map(
-              ([icon, name, color], i) => (
-                <div
-                  className="socialItem"
-                  key={name + i}
-                  aria-hidden={i >= row.length}
-                >
-                  <i
-                    className={"fab fa-" + icon}
-                    style={{ color }}
-                  />
+      {[SOCIALS.slice(0, 10), SOCIALS.slice(10)].map((row, index) => (
+        <div
+          key={index}
+          className="socialTrack"
+          style={{
+            animationPlayState: active ? "running" : "paused",
+          }}
+        >
+          {[...row, ...row].map(([icon, name, color], i) => (
+            <div
+              className="socialItem"
+              key={name + i}
+              aria-hidden={i >= row.length}
+            >
+              <i className={"fab fa-" + icon} style={{ color }} />
 
-                  <span>{name}</span>
-                </div>
-              )
-            )}
-          </div>
-        )
-      )}
+              <span>{name}</span>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -1731,17 +1518,13 @@ function CreatorAnimation({ active }) {
     if (!active) return;
 
     const timer = setTimeout(() => {
-      setIndex(
-        (previous) =>
-          (previous + 1) % PROMOTIONS.length
-      );
+      setIndex((previous) => (previous + 1) % PROMOTIONS.length);
     }, 3500);
 
     return () => clearTimeout(timer);
   }, [active, index]);
 
-  const [icon, name, description, color, bg] =
-    PROMOTIONS[index];
+  const [icon, name, description, color, bg] = PROMOTIONS[index];
 
   return (
     <div className="creatorDemo">
@@ -1762,25 +1545,20 @@ function CreatorAnimation({ active }) {
       </div>
 
       <div className="promotionControls">
-        {PROMOTIONS.map(
-          ([symbol, title, , ink, background], i) => (
-            <button
-              key={title}
-              aria-label={title}
-              aria-pressed={index === i}
-              onClick={() => setIndex(i)}
-              style={{
-                background:
-                  index === i
-                    ? background
-                    : "transparent",
-                color: index === i ? ink : "#999",
-              }}
-            >
-              <i className={symbol} />
-            </button>
-          )
-        )}
+        {PROMOTIONS.map(([symbol, title, , ink, background], i) => (
+          <button
+            key={title}
+            aria-label={title}
+            aria-pressed={index === i}
+            onClick={() => setIndex(i)}
+            style={{
+              background: index === i ? background : "transparent",
+              color: index === i ? ink : "#999",
+            }}
+          >
+            <i className={symbol} />
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -1803,7 +1581,6 @@ function SpotifyExample() {
         rel="noopener noreferrer"
       >
         Open in Spotify
-
         <i className="fas fa-arrow-up-right-from-square" />
       </a>
     </div>
@@ -1811,31 +1588,64 @@ function SpotifyExample() {
 }
 
 function AddressAnimation({ active }) {
-  const index = useRotation(
-    USERNAMES.length,
-    2600,
-    active
-  );
+  const index = useRotation(USERNAMES.length, 2600, active);
 
   return (
     <div className="addressDemo">
       <span>linkitin.site</span>
 
-      <strong key={USERNAMES[index]}>
-        /{USERNAMES[index]}
-      </strong>
+      <strong key={USERNAMES[index]}>/{USERNAMES[index]}</strong>
 
       <a href="#claim">Choose your address</a>
     </div>
   );
 }
 
+function MoodDemo() {
+  const [tone, setTone] = useState("Dreamy");
+  const [a, b, ink] = moods[tone];
+  return (
+    <div className="moodDemo">
+      <div
+        key={tone}
+        style={{
+          background:
+            "radial-gradient(ellipse closest-side," +
+            a +
+            "," +
+            b +
+            "88 66%,transparent)",
+          color: ink,
+        }}
+      >
+        <strong>{tone}</strong>
+        <span>Pick a mood to try it</span>
+      </div>
+      <nav aria-label="Try a mood">
+        {Object.entries(moods).map(([n, c]) => (
+          <button
+            key={n}
+            aria-label={n}
+            title={n}
+            aria-pressed={tone === n}
+            onClick={() => setTone(n)}
+            style={{
+              background: "linear-gradient(120deg," + c[0] + "," + c[1] + ")",
+              color: c[2],
+            }}
+          >
+            {tone === n && <i className="fas fa-check" />}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
 function SharingExample({ profile }) {
+  const [qr, setQR] = useState(false);
   const [message, setMessage] = useState("");
 
-  const url = profile
-    ? SITE + "/" + profile
-    : SITE;
+  const url = profile ? SITE + "/" + profile : SITE;
 
   async function copy() {
     try {
@@ -1871,53 +1681,43 @@ function SharingExample({ profile }) {
 
       <div className="shareIcons">
         <button
-          aria-label="Copy link"
-          onClick={copy}
+          aria-expanded={qr}
+          aria-label="Design QR"
+          onClick={() => setQR(!qr)}
         >
+          <i className="fas fa-qrcode" />
+        </button>
+        <button aria-label="Copy link" onClick={copy}>
           <i className="far fa-copy" />
         </button>
 
         <a
-          href={
-            "https://wa.me/?text=" +
-            encodeURIComponent(url)
-          }
+          href={"https://wa.me/?text=" + encodeURIComponent(url)}
           target="_blank"
           rel="noreferrer"
           aria-label="WhatsApp"
         >
-          <i
-            className="fab fa-whatsapp"
-            style={{ color: "#25955c" }}
-          />
+          <i className="fab fa-whatsapp" style={{ color: "#25955c" }} />
         </a>
 
         <a
-          href={
-            "https://t.me/share/url?url=" +
-            encodeURIComponent(url)
-          }
+          href={"https://t.me/share/url?url=" + encodeURIComponent(url)}
           target="_blank"
           rel="noreferrer"
           aria-label="Telegram"
         >
-          <i
-            className="fab fa-telegram"
-            style={{ color: "#229ed9" }}
-          />
+          <i className="fab fa-telegram" style={{ color: "#229ed9" }} />
         </a>
 
-        <button
-          aria-label="Share"
-          onClick={share}
-        >
+        <button aria-label="Share" onClick={share}>
           <i className="fas fa-share-nodes" />
         </button>
       </div>
 
       <small role="status">
-        {message || "Copy your link or share it directly."}
+        {message || "Copy your link, design a QR or share it directly."}
       </small>
+      {qr && <QR url={url} />}
     </div>
   );
 }
@@ -1926,10 +1726,14 @@ function AnalyticsAnimation({ active, paused }) {
   const [index, setIndex] = useState(0);
 
   const metrics = [
-    ["Profile views", "2,846", [22,35,29,48,55,43,67,78,65,85,76,98]],
-    ["Link clicks", "428", [18,28,37,29,45,54,48,66,75,69,82,91]],
-    ["Song plays", "186", [13,25,38,46,33,65,52,73,85,68,95,88]],
-    ["Shares", "92", [14,23,31,44,56,35,67,76,65,84,77,96]],
+    [
+      "Profile views",
+      "2,846",
+      [22, 35, 29, 48, 55, 43, 67, 78, 65, 85, 76, 98],
+    ],
+    ["Link clicks", "428", [18, 28, 37, 29, 45, 54, 48, 66, 75, 69, 82, 91]],
+    ["Song plays", "186", [13, 25, 38, 46, 33, 65, 52, 73, 85, 68, 95, 88]],
+    ["Shares", "92", [14, 23, 31, 44, 56, 35, 67, 76, 65, 84, 77, 96]],
   ];
 
   const [title, number, bars] = metrics[index];
@@ -1948,10 +1752,7 @@ function AnalyticsAnimation({ active, paused }) {
             key={i}
             style={{
               height: height + "%",
-              transform:
-                active || paused
-                  ? "scaleY(1)"
-                  : "scaleY(.08)",
+              transform: active || paused ? "scaleY(1)" : "scaleY(.08)",
               transitionDelay: i * 50 + "ms",
             }}
           />
@@ -1959,37 +1760,28 @@ function AnalyticsAnimation({ active, paused }) {
       </div>
 
       <div className="chartControls">
-        {["Views", "Clicks", "Plays", "Shares"].map(
-          (name, i) => (
-            <button
-              key={name}
-              aria-pressed={index === i}
-              onClick={() => setIndex(i)}
-            >
-              {name}
-            </button>
-          )
-        )}
+        {["Views", "Clicks", "Plays", "Shares"].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={index === i}
+            onClick={() => setIndex(i)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
 function DiscoveryAnimation({ active, username }) {
-  const index = useRotation(
-    ENGINES.length,
-    4500,
-    active
-  );
+  const index = useRotation(ENGINES.length, 4500, active);
 
   const [engine, color] = ENGINES[index];
 
   const [query, setQuery] = useState("");
 
-  const name =
-    username.length >= 3
-      ? username
-      : "yourname";
+  const name = username.length >= 3 ? username : "yourname";
 
   const fullQuery = "Who is " + name + "?";
 
@@ -2045,12 +1837,7 @@ function DiscoveryAnimation({ active, username }) {
         </span>
       </div>
 
-      <div
-        className={
-          "searchResult " +
-          (complete ? "show" : "")
-        }
-      >
+      <div className={"searchResult " + (complete ? "show" : "")}>
         <div className="resultSource">
           <span>L</span>
 
@@ -2064,15 +1851,12 @@ function DiscoveryAnimation({ active, username }) {
         <h4>{name} — Linkitin</h4>
 
         <p>
-          Discover {name}'s personal profile,
-          social links, favourite music, work
-          and interests in one place.
+          Discover {name}'s personal profile, social links, favourite music,
+          work and interests in one place.
         </p>
       </div>
 
-      <small className="resultNote">
-        Example of how a profile may appear
-      </small>
+      <small className="resultNote">Example of how a profile may appear</small>
     </div>
   );
 }
@@ -2081,11 +1865,7 @@ function Highlights() {
   const [ref, visible] = useVisible(0.12);
 
   return (
-    <section
-      ref={ref}
-      className="highlights"
-      id="privacy"
-    >
+    <section ref={ref} className="highlights" id="privacy">
       <p className="kicker">Simple by design</p>
 
       <h2>
@@ -2095,38 +1875,30 @@ function Highlights() {
       </h2>
 
       <p className="highlightDescription">
-        Your own page, your own choices.
-        Share what matters and keep personal
+        Your own page, your own choices. Share what matters and keep personal
         details private when you prefer.
       </p>
 
       <div className="highlightGrid">
-        {HIGHLIGHTS.map(
-          ([icon, title, text], index) => (
-            <div
-              key={title}
-              className={
-                "highlightItem " +
-                (visible ? "entered" : "")
-              }
-              style={{
-                animationDelay:
-                  index * 120 + "ms",
-              }}
-            >
-              <i className={"fas " + icon} />
+        {HIGHLIGHTS.map(([icon, title, text], index) => (
+          <div
+            key={title}
+            className={"highlightItem " + (visible ? "entered" : "")}
+            style={{
+              animationDelay: index * 120 + "ms",
+            }}
+          >
+            <i className={"fas " + icon} />
 
-              <h3>{title}</h3>
+            <h3>{title}</h3>
 
-              <p>{text}</p>
-            </div>
-          )
-        )}
+            <p>{text}</p>
+          </div>
+        ))}
       </div>
 
       <small>
-        Keep your browser cookies and site data
-        to retain editing access.
+        Save a private recovery key from your dashboard to edit on a new device.
       </small>
     </section>
   );
@@ -2170,19 +1942,12 @@ function Footer() {
       <div className="footerCredit">
         <p>
           Designed &amp; developed by{" "}
-
-          <a
-            href={PORTFOLIO}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a href={PORTFOLIO} target="_blank" rel="noopener noreferrer">
             Samartha GS
           </a>
         </p>
 
-        <small>
-          © {new Date().getFullYear()} Linkitin
-        </small>
+        <small>© {new Date().getFullYear()} Linkitin</small>
       </div>
     </footer>
   );
@@ -2196,9 +1961,7 @@ export default function Home() {
   const [profile, setProfile] = useState("");
 
   useEffect(() => {
-    const preference = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    );
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     function syncMotion() {
       setPaused(preference.matches);
@@ -2206,9 +1969,7 @@ export default function Home() {
 
     function restore() {
       try {
-        const saved = JSON.parse(
-          localStorage.getItem("mws_v6")
-        );
+        const saved = JSON.parse(localStorage.getItem("mws_v6"));
 
         setProfile(cleanUsername(saved?.username));
       } catch {
@@ -2219,19 +1980,13 @@ export default function Home() {
     restore();
     syncMotion();
 
-    preference.addEventListener?.(
-      "change",
-      syncMotion
-    );
+    preference.addEventListener?.("change", syncMotion);
 
     window.addEventListener("storage", restore);
     window.addEventListener("pageshow", restore);
 
     return () => {
-      preference.removeEventListener?.(
-        "change",
-        syncMotion
-      );
+      preference.removeEventListener?.("change", syncMotion);
 
       window.removeEventListener("storage", restore);
       window.removeEventListener("pageshow", restore);
@@ -2241,174 +1996,93 @@ export default function Home() {
   function scrollToHow(event) {
     event.preventDefault();
 
-    document
-      .getElementById("how")
-      ?.scrollIntoView({
-        behavior: paused ? "auto" : "smooth",
-        block: "start",
-      });
+    document.getElementById("how")?.scrollIntoView({
+      behavior: paused ? "auto" : "smooth",
+      block: "start",
+    });
   }
 
   return (
     <>
       <Head>
-        <title>
-          Linkitin — Free Link in Bio & Personal Profile
-        </title>
+        <title>Linkitin — Free Link in Bio & Personal Profile</title>
 
-        <meta
-          name="description"
-          content={DESCRIPTION}
-        />
+        <meta name="description" content={DESCRIPTION} />
 
         <meta name="author" content="Samartha GS" />
 
         <meta name="creator" content="Samartha GS" />
 
-        <meta
-          name="application-name"
-          content="Linkitin"
-        />
+        <meta name="application-name" content="Linkitin" />
 
         <meta
           name="viewport"
           content="width=device-width,initial-scale=1,viewport-fit=cover"
         />
 
-        <meta
-          name="theme-color"
-          content="#f5edf4"
-        />
+        <meta name="theme-color" content="#f5edf4" />
 
         <meta
           name="robots"
           content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
         />
 
-        <link
-          rel="canonical"
-          href={SITE + "/"}
-        />
+        <link rel="canonical" href={SITE + "/"} />
 
-        <link
-          rel="author"
-          href={PORTFOLIO}
-        />
+        <link rel="author" href={PORTFOLIO} />
 
         <link rel="icon" href="/icon.png" />
 
-        <link
-          rel="apple-touch-icon"
-          href="/icon.png"
-        />
+        <link rel="apple-touch-icon" href="/icon.png" />
 
         <link rel="manifest" href="/manifest.json" />
 
-        <meta
-          property="og:site_name"
-          content="Linkitin"
-        />
+        <meta property="og:site_name" content="Linkitin" />
 
         <meta
           property="og:title"
           content="Linkitin — Everything you are, in one link"
         />
 
-        <meta
-          property="og:description"
-          content={DESCRIPTION}
-        />
+        <meta property="og:description" content={DESCRIPTION} />
 
         <meta property="og:type" content="website" />
 
-        <meta
-          property="og:url"
-          content={SITE + "/"}
-        />
+        <meta property="og:url" content={SITE + "/"} />
 
         <meta property="og:locale" content="en_IN" />
 
-        <meta
-          property="og:image"
-          content={SITE + "/og-image.png"}
-        />
+        <meta property="og:image" content={SITE + "/og-image.png"} />
 
         <meta
           property="og:image:alt"
           content="Linkitin personal profile and link sharing platform"
         />
 
-        <meta
-          name="twitter:card"
-          content="summary_large_image"
-        />
+        <meta name="twitter:card" content="summary_large_image" />
 
-        <meta
-          name="twitter:creator"
-          content="@samarthags"
-        />
+        <meta name="twitter:creator" content="@samarthags" />
 
         <meta
           name="twitter:title"
           content="Linkitin — Everything you are, in one link"
         />
 
-        <meta
-          name="twitter:description"
-          content={DESCRIPTION}
-        />
+        <meta name="twitter:description" content={DESCRIPTION} />
 
-        <meta
-          name="twitter:image"
-          content={SITE + "/og-image.png"}
-        />
-
-        <link
-          rel="preconnect"
-          href="https://fonts.googleapis.com"
-        />
-
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-
-        <link
-          rel="preconnect"
-          href="https://cdnjs.cloudflare.com"
-        />
-
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-        />
-
-        <link
-          rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-        />
+        <meta name="twitter:image" content={SITE + "/og-image.png"} />
 
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
-              STRUCTURED_DATA
-            ).replace(/</g, "\\u003c"),
+            __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c"),
           }}
         />
 
-        <style
-          dangerouslySetInnerHTML={{ __html: CSS }}
-        />
+        <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
 
-      <main
-        id="top"
-        className={
-          "linkitin " + (paused ? "paused" : "")
-        }
-      >
+      <main id="top" className={"linkitin " + (paused ? "paused" : "")}>
         <section className="hero">
           <div className="heroBackground">
             <div className="cloudA" />
@@ -2419,20 +2093,17 @@ export default function Home() {
 
           <div className="heroMain">
             <h1 aria-label="Linkitin">
-              {"Linkitin".split("").map(
-                (letter, index) => (
-                  <span
-                    key={index}
-                    aria-hidden="true"
-                    style={{
-                      animationDelay:
-                        index * 105 + "ms",
-                    }}
-                  >
-                    {letter}
-                  </span>
-                )
-              )}
+              {"Linkitin".split("").map((letter, index) => (
+                <span
+                  key={index}
+                  aria-hidden="true"
+                  style={{
+                    animationDelay: index * 105 + "ms",
+                  }}
+                >
+                  {letter}
+                </span>
+              ))}
             </h1>
 
             <p className="tagline">
@@ -2441,23 +2112,14 @@ export default function Home() {
               you do and everything you love.
             </p>
 
-            <Claim
-              user={user}
-              id="heroUsername"
-              profile={profile}
-            />
+            <Claim user={user} id="heroUsername" profile={profile} />
           </div>
 
           <div className="heroBottom">
             <ProfileCount paused={paused} />
 
-            <a
-              href="#how"
-              className="howLink"
-              onClick={scrollToHow}
-            >
+            <a href="#how" className="howLink" onClick={scrollToHow}>
               See how it works
-
               <i className="fas fa-chevron-down" />
             </a>
           </div>
@@ -2472,16 +2134,13 @@ export default function Home() {
             title={
               <>
                 A few words.
-                <br />
-                A better introduction.
+                <br />A better introduction.
               </>
             }
             description="Tell us a little about yourself. AI can turn your interests, skills and ideas into a personal introduction. Edit it until it sounds like you."
             paused={paused}
           >
-            {(active) => (
-              <AiAnimation active={active} />
-            )}
+            {(active) => <AiAnimation active={active} />}
           </Feature>
 
           <Feature
@@ -2497,9 +2156,7 @@ export default function Home() {
             description="Developer, editor, traveller or something completely different. Give people a little clue about who you are."
             paused={paused}
           >
-            {(active) => (
-              <BadgeAnimation active={active} />
-            )}
+            {(active) => <BadgeAnimation active={active} />}
           </Feature>
 
           <Feature
@@ -2515,9 +2172,7 @@ export default function Home() {
             description="Bring Instagram, Snapchat, WhatsApp, Telegram, YouTube and your favourite platforms together in one place."
             paused={paused}
           >
-            {(active) => (
-              <SocialAnimation active={active} />
-            )}
+            {(active) => <SocialAnimation active={active} />}
           </Feature>
 
           <Feature
@@ -2530,14 +2185,27 @@ export default function Home() {
                 into customers.
               </>
             }
-            description="Sell products, promote your videos, accept paid editing requests, take concert bookings or find your next collaboration."
+            description="Take bookings, sell prints or promote a new video. Show your shop during opening hours or an app link on phones."
             paused={paused}
           >
-            {(active) => (
-              <CreatorAnimation active={active} />
-            )}
+            {(active) => <CreatorAnimation active={active} />}
           </Feature>
 
+          <Feature
+            id="moods"
+            label="Profile moods"
+            title={
+              <>
+                A colour for
+                <br />
+                every mood.
+              </>
+            }
+            description="Choose a soft tint for your page. Add a greeting that changes from morning to evening in each visitor’s time zone."
+            paused={paused}
+          >
+            <MoodDemo />
+          </Feature>
           <Feature
             id="music"
             label="Favourite song"
@@ -2567,9 +2235,7 @@ export default function Home() {
             description="Choose a short username that feels like yours. Say it out loud, add it to your Instagram bio or print it on a business card."
             paused={paused}
           >
-            {(active) => (
-              <AddressAnimation active={active} />
-            )}
+            {(active) => <AddressAnimation active={active} />}
           </Feature>
 
           <Feature
@@ -2601,12 +2267,7 @@ export default function Home() {
             description="Understand what people enjoy about your page. Follow your views, link clicks, song plays, shares and Itin score."
             paused={paused}
           >
-            {(active) => (
-              <AnalyticsAnimation
-                active={active}
-                paused={paused}
-              />
-            )}
+            {(active) => <AnalyticsAnimation active={active} paused={paused} />}
           </Feature>
 
           <Feature
@@ -2633,13 +2294,8 @@ export default function Home() {
 
         <Highlights />
 
-        <section
-          className="finalSection"
-          id="claim"
-        >
-          <p className="kicker">
-            Grow yourself. Grow together.
-          </p>
+        <section className="finalSection" id="claim">
+          <p className="kicker">Grow yourself. Grow together.</p>
 
           <h2>
             Your link.
@@ -2651,32 +2307,18 @@ export default function Home() {
             Give everything you do one place to live.
           </p>
 
-          <Claim
-            user={user}
-            id="bottomUsername"
-            profile={profile}
-          />
+          <Claim user={user} id="bottomUsername" profile={profile} />
         </section>
 
         <Footer />
 
         <button
           className="motionButton"
-          aria-label={
-            paused
-              ? "Resume animations"
-              : "Pause animations"
-          }
+          aria-label={paused ? "Resume animations" : "Pause animations"}
           aria-pressed={paused}
           onClick={() => setPaused((value) => !value)}
         >
-          <i
-            className={
-              paused
-                ? "fas fa-play"
-                : "fas fa-pause"
-            }
-          />
+          <i className={paused ? "fas fa-play" : "fas fa-pause"} />
         </button>
       </main>
     </>
@@ -2697,14 +2339,14 @@ body{
   margin:0;
   background:#fff;
   color:#151515;
-  font-family:'DM Sans',sans-serif;
+  font-family:'DM Sans Variable',sans-serif;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
 }
 
 .linkitin{
   --purple:#8658ae;
-  --heading:'Plus Jakarta Sans',sans-serif;
+  --heading:'Plus Jakarta Sans Variable',sans-serif;
   --muted:#696669;
   --line:#eae8eb;
   width:100%;
@@ -4771,4 +4413,24 @@ body{
     scroll-behavior:auto;
   }
 }
+
+.storyIntro h3,.storyIntro p,.storyIntro .storyAvatar,.storyIntro .storyBadge{animation:meetEnter .48s cubic-bezier(.2,.7,.25,1) both}
+.storyIntro p{animation-delay:.44s}
+.storyIntro .storyAvatar{animation-delay:.92s}
+.storyIntro .storyBadge{animation-delay:1.2s}
+.storyAvatar{overflow:hidden}
+@keyframes meetEnter{from{transform:translateY(11px) scale(.92);opacity:0}to{opacity:1;transform:none}}
+.movingStory .travellingIcon{height:auto;width:auto;gap:4px;text-shadow:0 1px 3px white;font-size:clamp(20px,5vw,26px)}
+.travellingIcon small{font-size:clamp(10px,2.5vw,12px);font-weight:700;white-space:nowrap;letter-spacing:-.02em}
+.storyNote{font-weight:600}
+@media(prefers-reduced-motion:reduce){.storyIntro *{animation:none!important}}
+
+.moodDemo{width:100%;text-align:center}
+.moodDemo>div{height:240px;display:flex;flex-direction:column;justify-content:center;gap:10px;animation:meetEnter .42s both}
+.moodDemo strong{font:800 clamp(42px,6vw,66px)/1.2 var(--heading);letter-spacing:-.07em}
+.moodDemo span{font-size:14px}
+.moodDemo nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.moodDemo nav button{width:clamp(30px,9vw,42px);height:auto;aspect-ratio:1;border:none;border-radius:50%;cursor:pointer}
+.moodDemo nav button[aria-pressed=true]{outline:1px solid;outline-offset:3px}
+.sharingDemo .shareIcons{flex-wrap:wrap}
 `;
