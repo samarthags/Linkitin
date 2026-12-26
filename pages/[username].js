@@ -77,7 +77,7 @@ export default function Profile({ user: u, url }) {
   const dialog = useRef(null);
   const name = u.name || u.username;
   const bio = u.aboutme || "";
-  const role = roleInfo(u.interests?.role)[1];
+  const [, role, roleIcon] = roleInfo(u.interests?.role);
   const track = (event) =>
     fetch("/api/track", {
       method: "POST",
@@ -115,7 +115,7 @@ export default function Profile({ user: u, url }) {
     .filter(
       ([k, v]) => Object.hasOwn(PLAT, k) && typeof v === "string" && v.trim(),
     )
-    .map(([k, v]) => [PLAT[k][3], socialUrl(k, v)])
+    .map(([k, v]) => [PLAT[k][3], socialUrl(k, v), PLAT[k][0]])
     .filter(([, v]) => /^(https?:\/\/|mailto:|tel:)/i.test(v));
   const links = (u.links || []).filter(
     (l) =>
@@ -127,7 +127,6 @@ export default function Profile({ user: u, url }) {
   const [copied, setCopied] = useState(false);
   const email = socials.find(([label]) => label === "Email")?.[1];
   const contacts = socials.filter(([k]) => ["Email", "WhatsApp"].includes(k));
-  const networks = socials.filter(([k]) => !["Email", "WhatsApp"].includes(k));
   const cv = links.find((l) => /\b(cv|resume)\b|résumé/i.test(l.title));
   const primary = links.find((l) => l !== cv) || cv;
   const cards = links.filter((l) => l !== primary);
@@ -136,29 +135,12 @@ export default function Profile({ user: u, url }) {
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  const headline =
-    bio.trim().match(/^.{1,84}?[.!?](?=\s|$)/)?.[0] ||
-    (bio.length <= 85 && bio.trim()) ||
-    name;
-  const rest = bio.startsWith(headline)
-    ? bio.slice(headline.length).trim()
-    : bio.trim();
-  const subheading =
-    rest ||
-    (role
-      ? name + " · " + role
-      : cards.length
-        ? "More from " + name
-        : "Connect with " + name);
-  const details = [
+  const songAvailable = /^[a-zA-Z0-9]+$/.test(u.favSongTrackId || "");
+  const greeting =
     u.greeting &&
-      clock &&
-      "Good " + (hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"),
-    rest && role,
-    u.location,
-    age,
-    score?.score > 0 && score.score + " Itin",
-  ].filter(Boolean);
+    clock &&
+    "Good " + (hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening");
+  const photo = !!u.avatar && !failed;
   const external = (href) => ({
     href,
     target: "_blank",
@@ -239,139 +221,191 @@ export default function Profile({ user: u, url }) {
       <main className="folio">
         <div className="paper">
           <header className="intro">
-            <nav className="topline" aria-label="Profile shortcuts">
-              <div>
-                {email && <a href={email}>{email.slice(7)}</a>}
-                <button onClick={() => copy(email ? email.slice(7) : url)}>
-                  {copied ? "Copied" : "Copy"}
-                </button>
-                {cv ? (
-                  <a className="cv" {...external(cv.url)}>
-                    CV
-                  </a>
-                ) : (
-                  <button onClick={open}>Share</button>
+            <div className={photo ? "cover" : "cover initial"}>
+              {photo ? (
+                <>
+                  <img
+                    className="ambient"
+                    src={u.avatar}
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <img
+                    className="original"
+                    src={u.avatar}
+                    alt={name}
+                    onError={() => fail(true)}
+                    fetchPriority="high"
+                  />
+                </>
+              ) : (
+                <b>{Array.from(name.trim())[0]}</b>
+              )}
+            </div>
+            <nav className="shortcuts" aria-label="Profile shortcuts">
+              <button onClick={() => copy(email ? email.slice(7) : url)}>
+                <i className="far fa-copy" aria-hidden="true" />
+                {copied ? "Copied" : email ? "Copy email" : "Copy link"}
+              </button>
+              {cv && (
+                <a {...external(cv.url)}>
+                  CV <Icon id="arrow" />
+                </a>
+              )}
+              <button
+                className="shareTop"
+                onClick={open}
+                aria-label="Share profile"
+              >
+                <Icon id="share" />
+              </button>
+            </nav>
+            <div className="identity">
+              <h1>{name}</h1>
+              <div className="badges">
+                {role && (
+                  <span className="role">
+                    <i className={"fas fa-" + roleIcon} aria-hidden="true" />
+                    {role}
+                  </span>
+                )}
+                {u.location && (
+                  <span>
+                    <i className="fas fa-location-dot" aria-hidden="true" />
+                    {u.location}
+                  </span>
+                )}
+                {age && (
+                  <span>
+                    <i className="fas fa-cake-candles" aria-hidden="true" />
+                    {age}
+                  </span>
+                )}
+                {Number.isFinite(score?.score) && (
+                  <span
+                    title={"Itin score · " + score.tier}
+                    aria-label={score.score + " Itin points"}
+                  >
+                    <i className="fas fa-bolt" aria-hidden="true" />
+                    {score.score.toLocaleString("en-US")}
+                  </span>
                 )}
               </div>
-              <div>
-                {networks.slice(0, 3).map(([label, href]) => (
-                  <a key={label} {...external(href)}>
-                    {label}
-                  </a>
-                ))}
-              </div>
-            </nav>
-            <div className="portrait">
-              {u.avatar && !failed ? (
-                <img alt={name} src={u.avatar} onError={() => fail(true)} />
+              {bio && <p className="introBio">{bio}</p>}
+              {primary ? (
+                <a className="action" {...external(primary.url)}>
+                  {primary.title || host(primary.url)} <Icon id="arrow" />
+                </a>
               ) : (
-                <b>{name.charAt(0)}</b>
+                <a className="action" href="#contact">
+                  Get in touch <Icon id="arrow" />
+                </a>
               )}
-              <span>
-                {name} <em>👋🏻</em>
-              </span>
             </div>
-            <h1>{headline}</h1>
-            {primary ? (
-              <a className="action" {...external(primary.url)}>
-                {primary.title || host(primary.url)} <Icon id="arrow" />
-              </a>
-            ) : (
-              <a className="action" href="#contact">
-                Get in touch <Icon id="arrow" />
-              </a>
-            )}
           </header>
-          {!!networks.length && (
-            <nav className="brands" aria-label="Social profiles">
-              {networks.map(([label, href]) => (
-                <a key={label} {...external(href)}>
-                  {label}
+          {!!socials.length && (
+            <nav className="socialBar" aria-label="Social profiles">
+              {socials.map(([label, href, icon]) => (
+                <a
+                  key={label}
+                  aria-label={label}
+                  title={label}
+                  {...external(href)}
+                >
+                  <i className={icon} aria-hidden="true" />
                 </a>
               ))}
             </nav>
           )}
         </div>
-        <section className="work">
-          <h2>{subheading}</h2>
-          <div className="rule">
-            <span>
-              {cards.length
-                ? cards.some((l) =>
-                    /design|development|consult|edit|service|booking|ux|ui/i.test(
-                      l.title,
-                    ),
-                  )
-                  ? "Services"
-                  : "Links"
-                : "About"}
-            </span>
-          </div>
-          {cards.length > 4 && (
-            <input
-              type="search"
-              placeholder="Find a link"
-              aria-label="Find a link"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          )}
-          {cards.length > 0 && !shown.length && (
-            <p role="status">No matching links.</p>
-          )}
-          <div className="tiles">
-            {shown.map((l, i) => (
-              <a key={l.id || i} {...external(l.url)}>
-                {/^https:\/\//i.test(l.icon) ? (
-                  <img src={l.icon} alt="" />
-                ) : (
-                  <Icon id={symbol(l)} />
+        {(cards.length > 0 || songAvailable) && (
+          <section className="work">
+            {cards.length > 0 && (
+              <>
+                <div className="rule">
+                  <span>
+                    {cards.length
+                      ? cards.some((l) =>
+                          /design|development|consult|edit|service|booking|ux|ui/i.test(
+                            l.title,
+                          ),
+                        )
+                        ? "Services"
+                        : "Links"
+                      : "About"}
+                  </span>
+                </div>
+                {cards.length > 4 && (
+                  <input
+                    type="search"
+                    placeholder="Find a link"
+                    aria-label="Find a link"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
                 )}
-                <b>{l.title || host(l.url)}</b>
-                <small>
-                  {host(l.url)}
-                  {l.start && l.end ? " · " + l.start + " – " + l.end : ""}
-                </small>
-              </a>
-            ))}
-          </div>
-          {!!details.length && (
-            <p className="details">{details.join("   /   ")}</p>
-          )}
-          {/^[a-zA-Z0-9]+$/.test(u.favSongTrackId || "") && (
-            <>
-              <button
-                className="song"
-                aria-expanded={player}
-                onClick={() => {
-                  if (!player) track("spotify_play");
-                  toggle(!player);
-                }}
-              >
-                {u.favSongImage ? (
-                  <img src={u.favSongImage} alt="" />
-                ) : (
-                  <Icon id="note" />
+                {cards.length > 0 && !shown.length && (
+                  <p role="status">No matching links.</p>
                 )}
-                <span>
-                  {u.favSong || "Favourite song"}
-                  <small>{u.favArtist || "Spotify"}</small>
-                </span>
-                <Icon id={player ? "close" : "play"} />
-              </button>
-              {player && (
-                <iframe
-                  title="Spotify player"
-                  src={
-                    "https://open.spotify.com/embed/track/" + u.favSongTrackId
-                  }
-                  allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-                />
-              )}
-            </>
-          )}
-        </section>
+                <div
+                  className="tiles"
+                  style={{ "--count": Math.min(4, shown.length) || 1 }}
+                >
+                  {shown.map((l, i) => (
+                    <a key={l.id || i} {...external(l.url)}>
+                      {/^https:\/\//i.test(l.icon) ? (
+                        <img src={l.icon} alt="" />
+                      ) : (
+                        <Icon id={symbol(l)} />
+                      )}
+                      <b>{l.title || host(l.url)}</b>
+                      <small>
+                        {host(l.url)}
+                        {l.start && l.end
+                          ? " · " + l.start + " – " + l.end
+                          : ""}
+                      </small>
+                    </a>
+                  ))}
+                </div>
+              </>
+            )}
+            {songAvailable && (
+              <>
+                <button
+                  className="song"
+                  aria-expanded={player}
+                  onClick={() => {
+                    if (!player) track("spotify_play");
+                    toggle(!player);
+                  }}
+                >
+                  {u.favSongImage ? (
+                    <img src={u.favSongImage} alt="" />
+                  ) : (
+                    <Icon id="note" />
+                  )}
+                  <span>
+                    {u.favSong || "Favourite song"}
+                    <small>{u.favArtist || "Spotify"}</small>
+                  </span>
+                  <Icon id={player ? "close" : "play"} />
+                </button>
+                {player && (
+                  <iframe
+                    title="Spotify player"
+                    src={
+                      "https://open.spotify.com/embed/track/" + u.favSongTrackId
+                    }
+                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+                  />
+                )}
+              </>
+            )}
+          </section>
+        )}
         <footer id="contact">
+          {greeting && <p className="greeting">{greeting}</p>}
           <div className="hands">
             <svg
               width="76"
@@ -393,12 +427,10 @@ export default function Profile({ user: u, url }) {
             </svg>
           </div>
           <h2>
-            {contacts.length
-              ? "Tell me about your next project."
-              : "Share this profile."}
+            {contacts.length ? "Let’s get in touch." : "Share this profile."}
           </h2>
           <div className="reach">
-            {contacts.map(([label, href]) => (
+            {contacts.map(([label, href, icon]) => (
               <a key={label} className="action" {...external(href)}>
                 {label === "Email" ? (
                   <>
@@ -486,34 +518,47 @@ body{margin:0;background:#d7d6d3}
 .folio :focus-visible{outline:2px solid #585550;outline-offset:4px}
 .paper,.intro{border-radius:0 0 var(--curve) var(--curve)}
 .paper,.folio footer{background:#fff}
-.intro{text-align:center;background:#f1f0ee;padding:clamp(40px,3.7vw,54px) 6% clamp(84px,7.8vw,115px)}
-.topline,.topline>div,.reach,.end,.end button{display:flex;align-items:center}
-.topline,.end{justify-content:space-between;gap:20px;font-size:clamp(12px,1vw,14px)}
-.topline>div{gap:12px;min-width:0}
-.topline>div:first-child>a:first-child{max-width:23vw}
-.topline>div+div a+a:before{content:"/";margin-right:12px;color:#7b7975}
-.topline button,.topline .cv{min-width:96px;background:white;padding:12px 20px;border-radius:40px;font-weight:600}
-.portrait{width:clamp(106px,8.6vw,124px);aspect-ratio:1;position:relative;margin:clamp(68px,5.7vw,82px) auto 0;animation:rise .55s both}
-.portrait img,.portrait>b{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;border:4px solid white;object-fit:cover;filter:grayscale(1);background:#dfdedb;font-size:48px}
-.portrait span,.rule span{display:inline-block;position:absolute;background:white;border-radius:40px;transform:rotate(-10deg);font-size:clamp(10px,.86vw,13px);font-weight:600;padding:11px 16px;line-height:1.3}
-.portrait span{top:22%;left:81%;width:max-content;max-width:min(32vw,210px);animation:tag .5s .28s both}
-.portrait em{font-style:normal}
+.intro{text-align:center;background:#f2f1ef;position:relative;padding-bottom:48px}
+.cover{height:48vh;height:clamp(295px,49svh,550px);position:relative;overflow:hidden;mask-image:linear-gradient(#000 52%,rgba(0,0,0,.84) 67%,transparent 100%);-webkit-mask-image:linear-gradient(#000 52%,rgba(0,0,0,.84) 67%,transparent 100%)}
+.cover img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center 32%}
+.cover .ambient{display:none}
+.cover.initial{height:220px;display:grid;place-items:center;background:#e7e6e2}
+.initial b{color:#333;font:600 84px/1 'Plus Jakarta Sans Variable',sans-serif}
+.shortcuts,.shortcuts button,.shortcuts a,.reach,.end,.end button,.socialBar,.badges,.badges span{display:flex;align-items:center}
+.shortcuts{position:absolute;left:4%;right:4%;top:26px;gap:8px}
+.shortcuts button,.shortcuts a{gap:8px;padding:0 18px;min-height:44px;font-size:13px;letter-spacing:-.02em;font-weight:600;background:white;color:#1f1f1e;border-radius:50px;box-shadow:0 2px 12px #0000000b}
+.shortcuts svg{width:15px;height:15px}
+.shortcuts .shareTop{margin-left:auto;justify-content:center;width:44px;padding:0}
+.shareTop svg{width:20px;height:20px;stroke-width:1.7px}
+.identity{position:relative;margin:-50px auto 0;padding-inline:5%;max-width:860px;animation:rise .55s ease-out}
+.identity h1{font-size:clamp(38px,8.7vw,62px);font-weight:650;line-height:1.16;letter-spacing:-.055em;margin:0 0 17px}
+.badges{justify-content:center;gap:9px;flex-wrap:wrap;margin:0 auto}
+.badges span{font-size:13px;gap:6px;font-weight:550;padding:6px 13px;border-radius:24px;border:1px solid #d5d4d1;color:#343433;max-width:100%;line-height:1.35}
+.badges .role{background:white;border-color:white;color:#151515;font-weight:650}
+.badges i{font-size:.92em}
+.badges:not(:empty){margin-bottom:21px}
+.introBio{max-width:48ch;margin:22px auto 28px;font-size:clamp(17px,1.5vw,21px);letter-spacing:-.018em;line-height:1.55;color:#474643;text-wrap:pretty;white-space:pre-line}
+.socialBar{justify-content:center;flex-wrap:wrap;gap:8px 24px;max-width:990px;margin:auto;padding:40px 24px}
+.socialBar a{display:grid;place-items:center;width:46px;height:46px;font-size:26px;line-height:1;color:#191918;border-radius:50%}
+.socialBar a:hover,.socialBar a:focus-visible{opacity:1;background:#f2f1ef;transform:translateY(-3px)}
+.socialBar a:active{transform:scale(.94)}
+.rule span{display:inline-block;position:absolute;background:white;border-radius:40px;transform:rotate(-10deg);font-size:13px;font-weight:600;line-height:1.3}
+.end{justify-content:space-between;gap:20px;font-size:14px}
+@media(min-width:680px){
+.cover .ambient{display:block;filter:blur(32px) saturate(.45);transform:scale(1.2);opacity:.65}
+.cover .original{max-width:790px;margin:auto;mask-image:linear-gradient(90deg,transparent,black 22%,black 78%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,black 22%,black 78%,transparent)}
+}
 .folio h1,.folio h2{font-family:"Plus Jakarta Sans Variable",sans-serif;text-align:center;letter-spacing:-.036em;text-wrap:balance;font-weight:570;line-height:1.24}
-.folio h1{font-size:clamp(38px,3.6vw,54px);max-width:10.6em;margin:clamp(28px,2.5vw,38px) auto;animation:rise .55s .08s both}
 .folio .action{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;min-width:171px;padding:13px 28px;border-radius:50px;background:#222;color:#fff;font-size:13px;font-weight:550;max-width:100%}
 .action svg,.end svg{width:16px;height:16px;flex:none}
-.folio .action:hover{transform:translateY(-3px);opacity:1;background:#393836}
-.brands{display:flex;align-items:center;justify-content:space-evenly;gap:30px;overflow-x:auto;padding:clamp(74px,8vw,112px) 6%;scrollbar-width:none;scroll-snap-type:x proximity}
-.brands a{font-size:clamp(19px,1.8vw,27px);white-space:nowrap;letter-spacing:-.055em;font-weight:750;scroll-snap-align:center}
-.brands a:nth-child(3n+2){font-weight:500;letter-spacing:-.035em}
-.brands a:nth-child(3n){font-family:Georgia,serif;font-style:italic}
-.work{width:min(68%,980px);margin:auto;padding:clamp(86px,7.3vw,106px) 0}
+.folio .action:hover{transform:translateY(-3px);opacity:1}
+.work{width:min(80%,980px);margin:auto;padding:20px 0 86px}
 .work h2{font-size:clamp(28px,2.35vw,35px);max-width:18em;margin:auto;line-height:1.45}
 .rule{position:relative;display:grid;place-items:center;border-top:1px solid #deddda;margin:clamp(65px,5vw,78px) 0}
 .rule span{padding:12px 36px}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:44px 6%}
+.tiles{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:44px 6%}
 .tiles a{min-width:0;font-size:16px;animation:rise .5s both}
-.tiles a:hover{opacity:.65} .tiles a:hover svg{translate:0 -3px}.tiles svg{transition:translate .25s}
+.tiles a:only-child{text-align:center}.tiles a:only-child svg,.tiles a:only-child img{margin-inline:auto}.tiles a:hover{opacity:.65} .tiles a:hover svg{translate:0 -3px}.tiles svg{transition:translate .25s}
 .tiles svg,.tiles img{display:block;width:32px;height:32px;object-fit:cover;margin-bottom:22px}
 .tiles b{font-weight:600;letter-spacing:-.03em}
 .folio small{display:block;color:#565553;font-size:13px;line-height:1.48;margin-top:12px}
@@ -525,7 +570,7 @@ body{margin:0;background:#d7d6d3}
 .folio iframe{width:min(100%,440px);height:152px;display:block;margin:22px auto 0;border:0}
 .folio footer{text-align:center;border-radius:var(--curve) var(--curve) 0 0;padding:clamp(55px,6vw,90px) 6% 26px}
 .hands{width:118px;height:118px;display:grid;place-items:center;border-radius:50%;background:#f5f4f2;margin:0 auto 30px}
-.folio footer h2{font-size:clamp(32px,4vw,56px);max-width:10em;margin:0 auto 32px}
+.greeting{font-size:15px;color:#686765;margin:0 0 20px}.folio footer h2{font-size:clamp(32px,4vw,56px);max-width:10em;margin:0 auto 32px}
 .reach{justify-content:center;gap:12px;flex-wrap:wrap}
 .reach .action+.action{background:white;border:1px solid #ddd;color:#222}
 .end{border-top:1px solid #e5e4e1;margin-top:72px;padding-top:25px}
@@ -541,18 +586,21 @@ body{margin:0;background:#d7d6d3}
 @keyframes tag{from{opacity:0;transform:rotate(0) scale(.84)}to{opacity:1;transform:rotate(-10deg)}}
 @media(min-width:1441px){.folio{margin:5vh auto;border:2px solid white;border-radius:90px;overflow:hidden}}
 @media(max-width:767px){
-.folio{--curve:clamp(58px,19vw,84px)}
-.topline{display:none}
-.intro{padding:clamp(45px,13vw,60px) 7% clamp(68px,21vw,92px)}
-.portrait{width:clamp(96px,30vw,122px);margin:0 auto}
-.portrait span{max-width:29vw;font-size:10px;padding:10px 12px}
-.folio h1{font-size:clamp(27px,8vw,38px);margin:26px auto 39px;max-width:10.6em;line-height:1.29}
-.brands{padding:clamp(76px,24vw,103px) 7%;gap:0}
-.brands a{flex:0 0 50%;text-align:center;font-size:clamp(18px,5vw,24px)}
-.brands a:only-child{flex-basis:100%}
-.work{width:90%;padding:clamp(64px,18vw,84px) 0}
+.folio{--curve:clamp(40px,13vw,70px)}
+.intro{padding-bottom:36px}
+.folio .action{min-height:51px;min-width:150px}
+.socialBar{padding:21px 14px 25px;gap:3px 5px}
+.socialBar a{font-size:23px}
+.socialBar:has(a:nth-child(7)):not(:has(a:nth-child(11))){max-width:285px;column-gap:14px}
+.socialBar:has(a:nth-child(9)):not(:has(a:nth-child(11))){max-width:325px}
+.identity .introBio{font-size:16px;line-height:1.57;margin:18px auto 22px}
+.badges{gap:6px}
+.badges span{font-size:12px;padding:6px 10px}
+.shortcuts{top:max(14px,env(safe-area-inset-top));left:15px;right:15px}
+.tiles{justify-content:center}
+.work{width:88%;padding:1px 0 54px}
 .work h2{font-size:clamp(22px,6vw,29px);max-width:24ch}
-.rule{margin:60px 0 74px}
+.rule{margin:50px 0 48px}
 .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:35px 8%}
 .tiles a:only-child{grid-column:1/-1;text-align:center}
 .tiles a:only-child svg,.tiles a:only-child img{margin-inline:auto}
