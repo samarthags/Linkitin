@@ -50,28 +50,18 @@ import {
 import QR from "../components/QR";
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
-  colours:
-    "Lavender,Indigo,Blue,Peach,Black,White,Red,Yellow,Orange,Pink,Green,Teal",
-  food: "Dosa,Biryani,Idli,Pizza,Pasta,Sushi,Momos,Tacos,Ice cream,Chocolate,Ramen",
-  movies:
-    "Interstellar,3 Idiots,Inception,KGF,Kantara,RRR,The Dark Knight,Spirited Away",
-  places: "Sagara,Bengaluru,Goa,Coorg,Manali,Tokyo,London,Paris,New York,Seoul",
-  games:
-    "Minecraft,BGMI,Valorant,Free Fire,FIFA,Fortnite,Chess,GTA,Roblox,Clash of Clans",
-  hobbies:
-    "Reading,Gaming,Cooking,Traveling,Photography,Painting,Dancing,Singing,Hiking,Gardening,Journaling,Anime",
-  sports:
-    "Cricket,Football,Basketball,Volleyball,Badminton,Tennis,Kabaddi,Chess,Swimming,Cycling,Esports,Formula 1",
-  music:
-    "Pop,Rock,Hip Hop,R&B,Electronic,Jazz,Classical,Indie,K-Pop,Lo-fi,Bollywood,Carnatic",
-  vibes:
-    "Chill,Creative,Ambitious,Funny,Adventurous,Night owl,Early bird,Tech-savvy,Dreamer,Optimist",
-  passions:
-    "Family,Nature,Animals,Fitness,Food,Fashion,Technology,Science,Space,Mental Health",
-  skills:
-    "JavaScript,Python,Java,React,Next.js,Node.js,MongoDB,UI/UX Design,Figma,Video Editing,Marketing",
+  skills: "Design, coding",
+  hobbies: "Drawing, reading",
+  sports: "Cricket",
+  colours: "Midnight blue",
+  food: "Dosa",
+  music: "Indie pop",
+  movies: "Interstellar",
+  games: "Chess",
+  places: "Coorg",
+  vibes: "Quiet, curious",
+  passions: "Conservation",
 };
-
 const TEMPLATES = [
   ["My portfolio", "fas fa-briefcase"],
   ["Shop now", "fas fa-bag-shopping"],
@@ -141,7 +131,15 @@ function normalise(data) {
     ...EMPTY,
     ...data,
     username: clean(data?.username),
-    links: Array.isArray(data?.links) ? data.links : [],
+    links: Array.isArray(data?.links)
+      ? data.links
+          .filter(Boolean)
+          .map((v, i) => ({
+            ...v,
+            id: v.id || "saved-" + i,
+            icon: typeof v.icon === "string" ? v.icon : "fas fa-link",
+          }))
+      : [],
     socialProfiles: { ...data?.socialProfiles },
     interests: {
       ...EMPTY.interests,
@@ -186,7 +184,7 @@ async function post(url, body) {
 }
 
 function safeUrl(value) {
-  const input = value.trim();
+  const input = value.trim().replace(/^\/\//, "https://");
 
   if (!input) throw new Error("Enter a web address.");
 
@@ -198,7 +196,7 @@ function safeUrl(value) {
 
   if (
     !["http:", "https:"].includes(url.protocol) ||
-    !url.hostname ||
+    !url.hostname.includes(".") ||
     url.username ||
     url.password
   ) {
@@ -445,62 +443,141 @@ function Spotify({ form, patch }) {
    INTEREST PICKER
 ========================================= */
 
-function Interests({ name, options, selected, toggle }) {
-  const [custom, setCustom] = useState("");
-
-  const values = [...new Set([...options.split(","), ...selected])];
-
-  function add() {
-    const value = custom.trim();
-
-    if (value && !selected.includes(value)) {
-      toggle(value);
-    }
-
-    setCustom("");
-  }
-
+function Modal({ title, close, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      dialog.close();
+      document.body.style.overflow = before;
+    };
+  }, []);
   return (
-    <details className="interest">
-      <summary>
-        {name.charAt(0).toUpperCase() + name.slice(1)}
-
-        <span>{selected.length} selected</span>
-      </summary>
-
-      <div className="chips">
-        {values.map((value) => (
-          <button
-            type="button"
-            key={value}
-            className={"chip " + (selected.includes(value) ? "selected" : "")}
-            onClick={() => toggle(value)}
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-
-      <div className="inline">
-        <input
-          placeholder={"Add your own " + name}
-          value={custom}
-          maxLength={35}
-          onChange={(e) => setCustom(e.target.value)}
-        />
-
-        <button type="button" className="secondary" onClick={add}>
-          Add
+    <dialog
+      className="accessBox"
+      ref={ref}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div className="between">
+        <i className="fas fa-key" />
+        <button aria-label="Close" onClick={close}>
+          <i className="fas fa-xmark" />
         </button>
       </div>
-    </details>
+      <h2>{title}</h2>
+      {children}
+    </dialog>
   );
 }
-
-/* =========================================
-   CREATE PAGE
-========================================= */
-
+function KeyDialog({ value, close }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  const ref = useRef(null);
+  async function copyKey() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+    } catch {
+      ref.current.focus();
+      ref.current.select();
+      setManual(true);
+    }
+  }
+  return (
+    <Modal title="Save your recovery key" close={close}>
+      <p>
+        This private key lets you edit your page on another device. Save it in a
+        password manager. Anyone with it can take over your profile.
+      </p>
+      <textarea
+        ref={ref}
+        rows={3}
+        aria-label="Private key"
+        readOnly
+        value={value}
+        onFocus={(e) => e.target.select()}
+      />
+      <p role="status">
+        {manual
+          ? "Copy the selected key and save it somewhere private."
+          : copied
+            ? "Copied. Save it before closing."
+            : "This code hides after two minutes."}
+      </p>
+      <button className={copied ? "secondary" : "primary"} onClick={copyKey}>
+        <i className="far fa-copy" />
+        {copied ? "Copy again" : "Copy key"}
+      </button>
+      {(copied || manual) && (
+        <button className="primary" onClick={close}>
+          Done
+        </button>
+      )}
+    </Modal>
+  );
+}
+function Birthday({ value, change, invalid }) {
+  const [parts, setParts] = useState(() =>
+    value ? value.split("-").reverse() : ["", "", ""],
+  );
+  const [bad, setBad] = useState(false);
+  function put(next) {
+    setParts(next);
+    const [d, m, y] = next;
+    const date = new Date(+y, +m - 1, +d);
+    const ok =
+      next.every(Boolean) &&
+      y.length === 4 &&
+      +y >= 1900 &&
+      date <= new Date() &&
+      date.getMonth() === +m - 1 &&
+      date.getDate() === +d;
+    const problem = !ok && next.some(Boolean);
+    invalid(problem);
+    setBad(problem);
+    change(ok ? [y, m.padStart(2, "0"), d.padStart(2, "0")].join("-") : "");
+  }
+  return (
+    <fieldset className="birth">
+      <legend>
+        Birthday <span>Optional</span>
+      </legend>
+      <div>
+        {["Day", "Month", "Year"].map((k, i) => (
+          <label key={k}>
+            {k}
+            <input
+              inputMode="numeric"
+              placeholder={["DD", "MM", "YYYY"][i]}
+              maxLength={i === 2 ? 4 : 2}
+              value={parts[i]}
+              onChange={(e) =>
+                put(
+                  parts.map((v, j) =>
+                    i === j ? e.target.value.replace(/[^0-9]/g, "") : v,
+                  ),
+                )
+              }
+            />
+          </label>
+        ))}
+        <button aria-label="Clear birthday" onClick={() => put(["", "", ""])}>
+          <i className="fas fa-xmark" />
+        </button>
+      </div>
+      {bad && parts[2].length === 4 && (
+        <small role="alert">Check the date and year.</small>
+      )}
+    </fieldset>
+  );
+}
 export default function Create() {
   const [form, setForm] = useState(EMPTY);
   const [saved, setSaved] = useState(null);
@@ -516,10 +593,13 @@ export default function Create() {
   const [search, setSearch] = useState("");
   const [socialSearch, setSocialSearch] = useState("");
 
-  const [limit, setLimit] = useState(18);
+  const [limit, setLimit] = useState(8);
   const [platform, setPlatform] = useState("");
   const [restoreName, setRestoreName] = useState("");
   const [code, setCode] = useState("");
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [dateError, setDateError] = useState(false);
+  const [linkError, setLinkError] = useState("");
   const [issued, setIssued] = useState("");
   const [accessMessage, setAccessMessage] = useState("");
   async function access(action) {
@@ -542,6 +622,7 @@ export default function Create() {
       setSaved(data);
       setStats(null);
       setView("home");
+      setRestoreOpen(false);
       setCode("");
       setLink(NEW_LINK);
       setStep(0);
@@ -614,16 +695,6 @@ export default function Create() {
         ...values,
       },
     }));
-  }
-
-  function toggleInterest(key, value) {
-    const list = form.interests[key] || [];
-
-    patchInterest({
-      [key]: list.includes(value)
-        ? list.filter((item) => item !== value)
-        : [...list, value],
-    });
   }
 
   function go(index) {
@@ -816,7 +887,16 @@ export default function Create() {
         name: form.name,
         role,
         about: form.bio,
-        interests: form.interests,
+        interests: Object.fromEntries(
+          categories.map((k) => [
+            k,
+            form.interests[k]
+              .join(",")
+              .split(",")
+              .map((a) => a.trim())
+              .filter(Boolean),
+          ]),
+        ),
       });
 
       if (!data.bio || typeof data.bio !== "string") {
@@ -836,24 +916,28 @@ export default function Create() {
   /* CUSTOM LINKS */
 
   function saveLink() {
-    setError("");
+    setLinkError("");
 
     if (
       (link.start || link.end) &&
       (!link.start || !link.end || link.start === link.end)
     ) {
-      setError("Choose two different times or clear both.");
+      setLinkError("Choose two different times or clear both.");
       return;
     }
-    if (!link.title.trim() || !link.url.trim()) {
-      setError("Add a title and a web address.");
+    if (!link.url.trim()) {
+      setLinkError("Paste a website address first.");
       return;
     }
 
     try {
       const item = {
         ...link,
-        title: link.title.trim(),
+        title:
+          link.title.trim() ||
+          new URL(safeUrl(link.url)).hostname
+            .replace(/^www\./, "")
+            .slice(0, 60),
         url: safeUrl(link.url),
         id: link.id || Date.now(),
       };
@@ -865,8 +949,12 @@ export default function Create() {
       patch({ links: updated });
 
       setLink(NEW_LINK);
+      setError("");
+      return true;
     } catch {
-      setError("Enter a valid website address.");
+      setLinkError(
+        "Check the address. Try example.com or https://example.com/page.",
+      );
     }
   }
 
@@ -892,7 +980,7 @@ export default function Create() {
     form.username,
     form.name.trim(),
     form.avatar,
-    form.aboutme || form.bio,
+    form.aboutme,
     role,
     form.favSong,
     Object.values(form.socialProfiles).some(Boolean),
@@ -915,7 +1003,9 @@ export default function Create() {
       const data = {
         ...form,
         name: form.name.trim(),
-        aboutme: form.aboutme.trim() || form.bio.trim(),
+        aboutme: form.aboutme.trim(),
+        bio: "",
+        interests: { role: form.interests.role },
       };
 
       delete data.savedAt;
@@ -926,13 +1016,13 @@ export default function Create() {
         _isEditing: editing,
       });
 
-      const profile = {
+      const profile = normalise({
         ...data,
         ...result.profile,
         savedAt: new Date().toISOString(),
         publishedUrl:
           result.url || window.location.origin + "/" + data.username,
-      };
+      });
 
       const stored = write(KEY, profile);
 
@@ -940,6 +1030,7 @@ export default function Create() {
         write(DRAFT, null);
       }
 
+      if (result.recoveryKey) setIssued(result.recoveryKey);
       setSaved(profile);
       setForm(profile);
 
@@ -1093,6 +1184,59 @@ export default function Create() {
               </span>
             )}
           </header>
+          {((step === 0 && view === "form") || view === "home") && (
+            <button
+              className="restoreTrigger"
+              onClick={() => {
+                setAccessMessage("");
+                setRestoreOpen(true);
+              }}
+            >
+              <i className="fas fa-key" /> Restore profile
+            </button>
+          )}
+          {restoreOpen && (
+            <Modal
+              title="Restore your profile"
+              close={() => {
+                setRestoreOpen(false);
+                setCode("");
+              }}
+            >
+              <p>
+                On your original browser, enter just your username. On another
+                device, use your one-time key to move editing access here.
+              </p>
+              <label>
+                Username
+                <input
+                  value={restoreName}
+                  autoCapitalize="none"
+                  placeholder="yourname"
+                  onChange={(e) => setRestoreName(clean(e.target.value))}
+                />
+              </label>
+              <label>
+                Recovery key
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder="Paste key if switching devices"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.trim())}
+                />
+              </label>
+              <p role="status">{accessMessage}</p>
+              <button
+                className="primary"
+                disabled={!!busy || restoreName.length < 3}
+                onClick={() => access(code ? "restore" : "resume")}
+              >
+                Restore profile
+              </button>
+            </Modal>
+          )}
+          {issued && <KeyDialog value={issued} close={() => setIssued("")} />}
 
           {view === "loading" && (
             <div className="loading">Preparing your editor…</div>
@@ -1123,7 +1267,15 @@ export default function Create() {
               )}
 
               <div className="dashboardActions">
-                <button className="primary" onClick={share}>
+                <a
+                  className="primary openProfile"
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open link <i className="fas fa-arrow-up-right-from-square" />
+                </a>
+                <button className="secondary" onClick={share}>
                   <i className="fas fa-share-nodes" />
                   Share
                 </button>
@@ -1154,62 +1306,9 @@ export default function Create() {
               </div>
 
               {qr && <QR url={url} mood={saved.mood} />}
-              <div className="recovery">
-                <h3>Keep your editing access</h3>
-                <p>
-                  Save a private recovery key in your password manager before
-                  switching devices. A new key replaces the previous one. The
-                  code hides after two minutes.
-                </p>
-                <button
-                  className="secondary"
-                  disabled={!!busy}
-                  onClick={() => access("issue")}
-                >
-                  Create recovery key
-                </button>
-                {issued && (
-                  <>
-                    <code>{issued}</code>
-                    <button className="textBtn" onClick={() => setIssued("")}>
-                      I've saved it
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <div className="shareRow">
-                {[
-                  ["WhatsApp", "https://wa.me/?text=" + enc],
-                  ["Telegram", "https://t.me/share/url?url=" + enc],
-                  ["X", "https://twitter.com/intent/tweet?url=" + enc],
-                  [
-                    "LinkedIn",
-                    "https://www.linkedin.com/sharing/share-offsite/?url=" +
-                      enc,
-                  ],
-                  [
-                    "Facebook",
-                    "https://www.facebook.com/sharer/sharer.php?u=" + enc,
-                  ],
-                  ["Email", "mailto:?body=" + enc],
-                ].map(([name, href]) => (
-                  <a
-                    key={name}
-                    href={href}
-                    className="chip"
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={trackShare}
-                  >
-                    {name}
-                  </a>
-                ))}
-              </div>
-
               <div className="subsection">
                 <div className="between">
-                  <h2>Activity</h2>
+                  <h2>All-time activity</h2>
 
                   <button
                     className="textBtn"
@@ -1231,8 +1330,8 @@ export default function Create() {
                     {[
                       ["Profile views", stats.views],
                       ["Link clicks", stats.linkClicks],
-                      ["Song plays", stats.spotifyPlays],
-                      ["Shares", stats.shares],
+                      ["Song opens", stats.spotifyPlays],
+                      ["Share actions", stats.shares],
                       ["Itin score", stats.itinScore],
                     ].map(([name, value]) => (
                       <div key={name}>
@@ -1248,7 +1347,17 @@ export default function Create() {
               </div>
 
               <div className="subsection">
-                <h3>Manage your page</h3>
+                <h3>Editing access</h3>
+                <p className="hint">
+                  Creating a new key cancels the previous one.
+                </p>
+                <button
+                  className="secondary renew"
+                  disabled={!!busy}
+                  onClick={() => access("issue")}
+                >
+                  <i className="fas fa-key" /> New recovery key
+                </button>
 
                 <p className="hint">
                   Keep this browser's site data to retain your saved editing
@@ -1311,7 +1420,12 @@ export default function Create() {
                         {form.avatar ? (
                           <img src={form.avatar} alt="" />
                         ) : (
-                          <i className="fas fa-arrow-up-from-bracket" />
+                          <>
+                            <i className="far fa-image" />
+                            <span className="addPhoto">
+                              <i className="fas fa-plus" />
+                            </span>
+                          </>
                         )}
                       </button>
 
@@ -1326,14 +1440,20 @@ export default function Create() {
                         }}
                       />
 
-                      <b>
+                      <button
+                        className="photoText"
+                        onClick={() => photoInput.current?.click()}
+                        disabled={!!busy}
+                      >
                         {busy === "image"
-                          ? "Processing photo…"
+                          ? "Processing…"
                           : form.avatar
-                            ? "Change your photo"
-                            : "Add your photo"}
-                      </b>
-
+                            ? "Replace photo"
+                            : "Upload a photo"}
+                      </button>
+                      {!form.avatar && (
+                        <small>Square crop · JPG, PNG or WebP</small>
+                      )}
                       {form.avatar && (
                         <button
                           className="textBtn"
@@ -1419,16 +1539,11 @@ export default function Create() {
                       />
                     </label>
 
-                    <label>
-                      Birthday (optional)
-                      <input
-                        type="date"
-                        value={form.dob || ""}
-                        max={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => patch({ dob: e.target.value })}
-                      />
-                    </label>
-
+                    <Birthday
+                      value={form.dob}
+                      change={(dob) => patch({ dob })}
+                      invalid={setDateError}
+                    />
                     <p className="hint">
                       Your location and full birthday will be public if you add
                       them.
@@ -1497,7 +1612,7 @@ export default function Create() {
                         value={search}
                         onChange={(e) => {
                           setSearch(e.target.value);
-                          setLimit(18);
+                          setLimit(8);
                         }}
                       />
 
@@ -1524,7 +1639,7 @@ export default function Create() {
                       {shownRoles.length < filteredRoles.length && (
                         <button
                           className="textBtn"
-                          onClick={() => setLimit((n) => n + 36)}
+                          onClick={() => setLimit((n) => n + 12)}
                         >
                           Show more · {filteredRoles.length - shownRoles.length}{" "}
                           left
@@ -1533,30 +1648,29 @@ export default function Create() {
                     </div>
 
                     <div className="subsection">
-                      <h3>Interests & favourites</h3>
-
+                      <h3>Notes for your bio</h3>
                       <p className="hint">
-                        Pick any you like. Selections appear on your profile.
+                        Optional. These notes stay in your local draft until you
+                        ask Groq to write a bio. Only the public biography below
+                        appears on your page.
                       </p>
-
-                      {Object.entries(INTERESTS).map(([key, values]) => (
-                        <Interests
-                          key={key}
-                          name={key}
-                          options={values}
-                          selected={form.interests[key]}
-                          toggle={(value) => toggleInterest(key, value)}
-                        />
-                      ))}
-                    </div>
-                    <div className="subsection">
-                      <h3>Your introduction</h3>
-                      <p className="hint">
-                        AI uses the note, badge and interests you choose. These
-                        go to Groq when you request a draft. Review it before
-                        sharing.
-                      </p>
-
+                      <div className="noteFields">
+                        {Object.entries(INTERESTS).map(([k, example]) => (
+                          <label key={k}>
+                            {k[0].toUpperCase() + k.slice(1)}
+                            <input
+                              placeholder={example}
+                              maxLength={100}
+                              value={form.interests[k].join(", ")}
+                              onChange={(e) =>
+                                patchInterest({
+                                  [k]: e.target.value ? [e.target.value] : [],
+                                })
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
                       <label>
                         A short note (optional)
                         <input
@@ -1600,8 +1714,7 @@ export default function Create() {
                       </p>
 
                       <p className="hint">
-                        If left blank, your short introduction will be used as
-                        your biography.
+                        Leave this blank to publish without a bio.
                       </p>
                     </div>
                   </>
@@ -1722,31 +1835,36 @@ export default function Create() {
 
                 {step === 3 && (
                   <>
-                    <div className="chips">
-                      {TEMPLATES.map(([title, icon]) => (
-                        <button
-                          key={title}
-                          className="chip"
-                          onClick={() =>
-                            setLink({
-                              ...link,
-                              title: title === "Custom link" ? "" : title,
-                              icon,
-                            })
-                          }
-                        >
-                          <i className={icon} />
-                          {title}
-                        </button>
-                      ))}
+                    <div className="templateStrip" aria-label="Link shortcuts">
+                      {[TEMPLATES.at(-1), ...TEMPLATES.slice(0, -1)].map(
+                        ([title, icon]) => (
+                          <button
+                            key={title}
+                            aria-pressed={link.icon === icon}
+                            onClick={() => {
+                              setLinkError("");
+                              setLink({
+                                ...link,
+                                title: title === "Custom link" ? "" : title,
+                                icon,
+                              });
+                            }}
+                          >
+                            <i className={icon} />
+                            {title}
+                          </button>
+                        ),
+                      )}
                     </div>
-
+                    <p className="hint">
+                      Swipe through shortcuts or paste any website below.
+                    </p>
                     <label>
                       Link title
                       <input
                         value={link.title}
                         maxLength={60}
-                        placeholder="Shop my collection"
+                        placeholder="Optional · defaults to website name"
                         onChange={(e) =>
                           setLink({
                             ...link,
@@ -1822,6 +1940,11 @@ export default function Create() {
                       </p>
                     </details>
 
+                    {linkError && (
+                      <p className="error" role="alert">
+                        {linkError}
+                      </p>
+                    )}
                     <div className="inline">
                       <button
                         className="primary"
@@ -1831,10 +1954,14 @@ export default function Create() {
                         {link.id ? "Save changes" : "Add link"}
                       </button>
 
-                      {link.id && (
+                      {(link.id || link.url || link.title) && (
                         <button
                           className="secondary"
-                          onClick={() => setLink(NEW_LINK)}
+                          onClick={() => {
+                            setLink(NEW_LINK);
+                            setLinkError("");
+                            setError("");
+                          }}
                         >
                           Cancel
                         </button>
@@ -1847,7 +1974,7 @@ export default function Create() {
                       {form.links.map((item, index) => (
                         <div key={item.id} className="linkItem">
                           <div className="linkTitle">
-                            {item.icon?.startsWith("data:image") ? (
+                            {/^(data:image|https:)/.test(item.icon || "") ? (
                               <img src={item.icon} alt="" />
                             ) : (
                               <i className={item.icon || "fas fa-link"} />
@@ -1856,6 +1983,16 @@ export default function Create() {
                             <div className="grow">
                               <b>{item.title}</b>
                               <small>{item.url}</small>
+                              <small>
+                                {item.device === "mobile"
+                                  ? "Mobile"
+                                  : item.device === "desktop"
+                                    ? "Desktop"
+                                    : "All screens"}
+                                {item.start
+                                  ? " · " + item.start + " – " + item.end
+                                  : ""}
+                              </small>
                             </div>
                           </div>
 
@@ -1876,6 +2013,7 @@ export default function Create() {
 
                             <button
                               onClick={() => {
+                                setLinkError("");
                                 setLink(item);
                                 window.scrollTo({
                                   top: 0,
@@ -1932,16 +2070,8 @@ export default function Create() {
                         ["Mood", form.mood, 0],
                         ["Greeting", form.greeting ? "On" : "Off", 0],
                         ["Song", form.favSong, 0],
-                        [
-                          "Interests",
-                          categories.reduce(
-                            (n, k) => n + (form.interests[k]?.length || 0),
-                            0,
-                          ) + " picked",
-                          1,
-                        ],
                         ["Badge", role, 1],
-                        ["Bio", form.aboutme || form.bio, 1],
+                        ["Bio", form.aboutme, 1],
                         [
                           "Socials",
                           Object.values(form.socialProfiles).filter(Boolean)
@@ -1961,8 +2091,8 @@ export default function Create() {
                     </div>
 
                     <p className="hint">
-                      Your profile will be publicly accessible. Save a recovery
-                      key from the dashboard after publishing.
+                      Your profile will be publicly accessible. Review your bio
+                      before sharing it.
                     </p>
 
                     {!ready && (
@@ -2015,6 +2145,10 @@ export default function Create() {
                         setError("Birthday cannot be in the future.");
                         return;
                       }
+                      if (step === 0 && dateError) {
+                        setError("Complete or clear the birthday.");
+                        return;
+                      }
                       if (step === 0 && !ready) {
                         setError("Enter your name and an available username.");
                         return;
@@ -2024,10 +2158,12 @@ export default function Create() {
                         step === 3 &&
                         (link.title.trim() || link.url.trim())
                       ) {
-                        setError(
-                          "Save your unfinished link or clear its fields.",
-                        );
-                        return;
+                        if (!saveLink()) {
+                          setError(
+                            "Check the unfinished link above or cancel it.",
+                          );
+                          return;
+                        }
                       }
 
                       go(step + 1);
@@ -2074,39 +2210,6 @@ export default function Create() {
               {error}
             </p>
           )}
-
-          <details className="recovery">
-            <summary>Restore an existing profile</summary>
-            <p>
-              With the original browser cookie you only need your username.
-              Using a key signs out the previous browser and uses up the key.
-            </p>
-            <label>
-              Username
-              <input
-                autoCapitalize="none"
-                value={restoreName}
-                onChange={(e) => setRestoreName(clean(e.target.value))}
-              />
-            </label>
-            <label>
-              Recovery key
-              <input
-                autoComplete="off"
-                type="password"
-                value={code}
-                onChange={(e) => setCode(e.target.value.trim())}
-              />
-            </label>
-            <button
-              disabled={!!busy || !restoreName}
-              className="secondary"
-              onClick={() => access(code ? "restore" : "resume")}
-            >
-              Restore profile
-            </button>
-            <p role="status">{accessMessage}</p>
-          </details>
         </div>
       </main>
     </>
@@ -2833,4 +2936,52 @@ body{
 .editor button:focus-visible{outline:3px solid #8960bd;outline-offset:2px}
 @media(max-width:365px){.editor .platforms button{font-size:12px;gap:5px;padding:13px 7px}}
 @media(prefers-reduced-motion:reduce){.editor *{animation:none!important;transition:none!important}}
+.editor .restoreTrigger{display:flex;gap:8px;align-items:center;margin:0 0 0 auto;font-weight:650;color:#704693;font-size:14px;min-height:36px}
+.editor header{padding-bottom:4px;height:auto}
+.editor .accessBox{position:fixed;margin:auto;inset:0;width:min(calc(100vw - 32px),410px);padding:26px;border:0;border-radius:27px;max-height:90svh;overflow:auto;color:#201c27;background:linear-gradient(#faf6ff,#fff 45%);box-shadow:0 22px 90px #1f102440}
+.accessBox::backdrop{background:#1e162765;backdrop-filter:blur(7px)}
+.editor .accessBox h2{font:800 26px/1.22 var(--heading);letter-spacing:-.05em;margin:17px 0}
+.editor .accessBox p{font-size:14px;line-height:1.55;color:#615969;margin:12px 0}
+.accessBox .between>i{font-size:24px;color:#8059a9}
+.accessBox .between button{width:38px;height:38px;border-radius:50%;background:white}
+.editor .accessBox textarea{font:16px/1.5 monospace;overflow-wrap:anywhere;word-break:break-all}
+.accessBox>button{width:100%;margin-top:9px}
+.editor .photoArea{gap:9px;margin-top:22px}
+.editor .photo{width:156px;height:156px;border-radius:28px;overflow:visible;background:white!important;border:1.5px dashed #b9acc5!important;box-shadow:0 4px 16px #34174509;transform:rotate(-3deg);transition:transform .25s}
+.editor .photo:hover,.editor .photo:focus-visible{transform:rotate(0deg)}
+.editor .photo img{border-radius:25px}
+.editor .photo>i{font-size:40px;color:#756189}
+.editor .photo .addPhoto{position:absolute;bottom:-5px;right:-6px;display:grid;place-items:center;width:41px;height:41px;border:3px solid white;background:#201e24}
+.editor .addPhoto i{color:white;font-size:15px}
+.editor .photoText{font-weight:700;padding-top:10px}
+.photoArea small{color:#716b77}
+.birth{border:none;margin:24px 0 12px;padding:0}
+.birth legend{font-size:15px;font-weight:650}
+.birth legend span{color:#766b7b;font-size:12px;margin-left:6px}
+.birth>div{display:grid;grid-template-columns:1fr 1fr 1.35fr 32px;gap:10px;align-items:end}
+.editor .birth label{font-size:12px;color:#62586b;margin-top:12px}
+.birth button{height:50px}
+.editor .birth input{text-align:center;padding-inline:4px}
+.noteFields{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.editor .noteFields label{min-width:0;margin-top:14px;font-size:13px}
+.editor .noteFields input{padding:11px 10px;min-height:42px;height:auto;margin-top:5px;border-radius:12px}
+.templateStrip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;padding:4px 2px 14px}
+.editor .templateStrip button{display:grid;flex:none;align-content:center;justify-items:center;gap:10px;border-radius:18px;font-size:13px;font-weight:600;width:115px;min-height:96px;scroll-snap-align:start;padding:8px;background:#f6f4f8;color:#3e3943}
+.templateStrip i{font-size:20px}
+.editor .templateStrip button[aria-pressed=true]{background:#25212c;color:white}
+.editor .linkItem{padding:18px 0}
+.linkTitle .grow{min-width:0;overflow-wrap:anywhere}
+.linkTitle small{display:block;font-size:13px;color:#645f6d;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.editor .linkActions button{min-height:36px}
+.editor .dashboardHead{padding:26px 0 15px;overflow-wrap:anywhere}
+.dashboard .ownerPhoto{width:82px;height:82px;object-fit:cover;border-radius:26px}
+.dashboard .openProfile{grid-column:1/-1}
+.dashboard .dashboardActions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dashboard .secondary{padding-inline:9px}
+.editor .stats{grid-template-columns:1fr 1fr;gap:10px}
+.editor .stats>div{border-radius:18px;padding:18px;text-align:left;background:#f7f6f9;border:0}
+.editor .stats>div:first-child{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#ede4fa,#fce9dc)}
+.editor .stats strong{font-size:29px}
+.editor .stats small{font-size:14px;color:#59505c}
+.editor .renew{margin:16px 0 30px}
 `;
