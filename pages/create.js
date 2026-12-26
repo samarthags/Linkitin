@@ -5,6 +5,8 @@ const KEY = "mws_v6";
 const DRAFT = "linkitin_draft";
 
 const EMPTY = {
+  mood: "Dawn",
+  greeting: true,
   username: "",
   name: "",
   dob: "",
@@ -30,14 +32,6 @@ const EMPTY = {
   },
 };
 
-const TABS = [
-  ["Profile", "id-card"],
-  ["Identity", "award"],
-  ["Socials", "share-nodes"],
-  ["Links", "layer-group"],
-  ["Publish", "globe"],
-];
-
 const TITLES = [
   ["Introduce yourself.", "Start with the details visitors will see."],
   ["What makes you, you?", "Choose your badge and tell your story."],
@@ -46,27 +40,36 @@ const TITLES = [
   ["Ready for the world?", "Review your details before publishing."],
 ];
 
-const ROLES =
-  "Student,Coder,Software Dev,web_dev:Web Developer,app_dev:App Developer,data_sci:Data Scientist,ai_eng:AI Engineer,DevOps,cybersec:Cyber Security,Trader,Investor,Crypto,Banker,Accountant,fin_analyst:Fin. Analyst,Designer,ui_ux:UI/UX Designer,Creator,Artist,Photographer,Filmmaker,Musician,Writer,Blogger,Influencer,Podcaster,Streamer,Entrepreneur,Business,Manager,Consultant,Marketer,Sales,Lawyer,Architect,Engineer,Researcher,Doctor,Nurse,Pharmacist,Psychologist,Teacher,Professor,Lecturer,Scientist,Athlete,Traveler,Foodie,Chef,Farmer,Gamer,Parent,Volunteer,Model,Editor,Animator,Illustrator,Copywriter,Journalist,Actor,Dancer,Comedian,Life Coach,Nutritionist,Real Estate,event_mgr:Event Manager,Pilot,Electrician,Mechanic,Other"
-    .split(",")
-    .map((v) =>
-      v.includes(":")
-        ? v.split(":")
-        : [v.toLowerCase().replace(/ /g, "_"), v]
-    );
-
-const SOCIALS =
-  "email:Email,instagram:Instagram,whatsapp:WhatsApp,youtube:YouTube,facebook:Facebook,twitter:X / Twitter,tiktok:TikTok,snapchat:Snapchat,telegram:Telegram,discord:Discord,linkedin:LinkedIn,github:GitHub,twitch:Twitch,spotify:Spotify,reddit:Reddit,pinterest:Pinterest,medium:Medium,codepen:CodePen,stackoverflow:Stack Overflow,behance:Behance,dribbble:Dribbble"
-    .split(",")
-    .map((s) => s.split(":"));
-
+import {
+  roles as ROLES,
+  PLAT,
+  roleInfo,
+  moods,
+  categories,
+} from "../lib/design";
+import QR from "../components/QR";
+const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
-  hobbies: "Reading,Gaming,Cooking,Traveling,Photography,Painting,Dancing,Singing,Hiking,Gardening,Journaling,Anime",
-  sports: "Cricket,Football,Basketball,Volleyball,Badminton,Tennis,Kabaddi,Chess,Swimming,Cycling,Esports,Formula 1",
-  music: "Pop,Rock,Hip Hop,R&B,Electronic,Jazz,Classical,Indie,K-Pop,Lo-fi,Bollywood,Carnatic",
-  vibes: "Chill,Creative,Ambitious,Funny,Adventurous,Night owl,Early bird,Tech-savvy,Dreamer,Optimist",
-  passions: "Family,Nature,Animals,Fitness,Food,Fashion,Technology,Science,Space,Mental Health",
-  skills: "JavaScript,Python,Java,React,Next.js,Node.js,MongoDB,UI/UX Design,Figma,Video Editing,Marketing",
+  colours:
+    "Lavender,Indigo,Blue,Peach,Black,White,Red,Yellow,Orange,Pink,Green,Teal",
+  food: "Dosa,Biryani,Idli,Pizza,Pasta,Sushi,Momos,Tacos,Ice cream,Chocolate,Ramen",
+  movies:
+    "Interstellar,3 Idiots,Inception,KGF,Kantara,RRR,The Dark Knight,Spirited Away",
+  places: "Sagara,Bengaluru,Goa,Coorg,Manali,Tokyo,London,Paris,New York,Seoul",
+  games:
+    "Minecraft,BGMI,Valorant,Free Fire,FIFA,Fortnite,Chess,GTA,Roblox,Clash of Clans",
+  hobbies:
+    "Reading,Gaming,Cooking,Traveling,Photography,Painting,Dancing,Singing,Hiking,Gardening,Journaling,Anime",
+  sports:
+    "Cricket,Football,Basketball,Volleyball,Badminton,Tennis,Kabaddi,Chess,Swimming,Cycling,Esports,Formula 1",
+  music:
+    "Pop,Rock,Hip Hop,R&B,Electronic,Jazz,Classical,Indie,K-Pop,Lo-fi,Bollywood,Carnatic",
+  vibes:
+    "Chill,Creative,Ambitious,Funny,Adventurous,Night owl,Early bird,Tech-savvy,Dreamer,Optimist",
+  passions:
+    "Family,Nature,Animals,Fitness,Food,Fashion,Technology,Science,Space,Mental Health",
+  skills:
+    "JavaScript,Python,Java,React,Next.js,Node.js,MongoDB,UI/UX Design,Figma,Video Editing,Marketing",
 };
 
 const TEMPLATES = [
@@ -79,6 +82,18 @@ const TEMPLATES = [
   ["My photography", "fas fa-camera"],
   ["Join my community", "fas fa-users"],
   ["My latest project", "fas fa-code"],
+  ["Subscribe", "fab fa-youtube"],
+  ["Get tickets", "fas fa-ticket"],
+  ["Download my résumé", "fas fa-file-lines"],
+  ["Listen to my podcast", "fas fa-podcast"],
+  ["Read my blog", "fas fa-pen"],
+  ["Book a call", "fas fa-calendar"],
+  ["Order food", "fas fa-utensils"],
+  ["Browse my course", "fas fa-graduation-cap"],
+  ["Get directions", "fas fa-location-dot"],
+  ["Watch live", "fas fa-video"],
+  ["Support my work", "fas fa-heart"],
+  ["Get the app", "fas fa-mobile-screen"],
   ["Custom link", "fas fa-link"],
 ];
 
@@ -134,6 +149,7 @@ function normalise(data) {
     },
   };
 
+  result.dob = result.dob || "";
   for (const key of Object.keys(INTERESTS)) {
     if (!Array.isArray(result.interests[key])) {
       result.interests[key] = [];
@@ -157,8 +173,8 @@ async function post(url, body) {
   if (!response.ok || data?.success === false) {
     throw new Error(
       data?.error ||
-      data?.message ||
-      "Request failed (" + response.status + ")."
+        data?.message ||
+        "Request failed (" + response.status + ").",
     );
   }
 
@@ -174,18 +190,11 @@ function safeUrl(value) {
 
   if (!input) throw new Error("Enter a web address.");
 
-  if (
-    /^[a-z][a-z0-9+.-]*:/i.test(input) &&
-    !/^https?:\/\//i.test(input)
-  ) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(input) && !/^https?:\/\//i.test(input)) {
     throw new Error("Use an HTTP or HTTPS address.");
   }
 
-  const url = new URL(
-    /^https?:\/\//i.test(input)
-      ? input
-      : "https://" + input
-  );
+  const url = new URL(/^https?:\/\//i.test(input) ? input : "https://" + input);
 
   if (
     !["http:", "https:"].includes(url.protocol) ||
@@ -223,10 +232,7 @@ function compressImage(file, size = 480) {
 
         const ctx = canvas.getContext("2d");
 
-        const side = Math.min(
-          image.naturalWidth,
-          image.naturalHeight
-        );
+        const side = Math.min(image.naturalWidth, image.naturalHeight);
 
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, size, size);
@@ -240,7 +246,7 @@ function compressImage(file, size = 480) {
           0,
           0,
           size,
-          size
+          size,
         );
 
         resolve(canvas.toDataURL("image/jpeg", 0.82));
@@ -276,10 +282,7 @@ function artwork(track) {
     track?.images?.[0]?.url ||
     "";
 
-  return typeof value === "string" &&
-    value.startsWith("https://")
-    ? value
-    : "";
+  return typeof value === "string" && value.startsWith("https://") ? value : "";
 }
 
 function Cover({ src }) {
@@ -292,11 +295,7 @@ function Cover({ src }) {
   return (
     <span className="cover">
       {src && !broken ? (
-        <img
-          src={src}
-          alt=""
-          onError={() => setBroken(true)}
-        />
+        <img src={src} alt="" onError={() => setBroken(true)} />
       ) : (
         <i className="fab fa-spotify" />
       )}
@@ -326,9 +325,8 @@ function Spotify({ form, patch }) {
     const timer = setTimeout(async () => {
       try {
         const response = await fetch(
-          "/api/spotify-search?q=" +
-          encodeURIComponent(query.trim()),
-          { signal: controller.signal }
+          "/api/spotify-search?q=" + encodeURIComponent(query.trim()),
+          { signal: controller.signal },
         );
 
         if (!response.ok) throw new Error();
@@ -342,9 +340,7 @@ function Spotify({ form, patch }) {
         if (current) {
           setTracks(items.slice(0, 8));
 
-          setMessage(
-            items.length ? "" : "No songs found."
-          );
+          setMessage(items.length ? "" : "No songs found.");
         }
       } catch {
         if (current) {
@@ -364,14 +360,9 @@ function Spotify({ form, patch }) {
     patch({
       favSong: track?.name || "",
       favArtist:
-        track?.artist ||
-        track?.artists?.map((a) => a.name).join(", ") ||
-        "",
+        track?.artist || track?.artists?.map((a) => a.name).join(", ") || "",
       favSongTrackId: track?.id || "",
-      favSongUrl:
-        track?.url ||
-        track?.external_urls?.spotify ||
-        "",
+      favSongUrl: track?.url || track?.external_urls?.spotify || "",
       favSongImage: artwork(track),
     });
 
@@ -387,9 +378,7 @@ function Spotify({ form, patch }) {
         Favourite song
       </h3>
 
-      <p className="hint">
-        Choose the song you have on repeat.
-      </p>
+      <p className="hint">Choose the song you have on repeat.</p>
 
       {form.favSong ? (
         <div className="song">
@@ -459,10 +448,7 @@ function Spotify({ form, patch }) {
 function Interests({ name, options, selected, toggle }) {
   const [custom, setCustom] = useState("");
 
-  const values = [...new Set([
-    ...options.split(","),
-    ...selected,
-  ])];
+  const values = [...new Set([...options.split(","), ...selected])];
 
   function add() {
     const value = custom.trim();
@@ -487,10 +473,7 @@ function Interests({ name, options, selected, toggle }) {
           <button
             type="button"
             key={value}
-            className={
-              "chip " +
-              (selected.includes(value) ? "selected" : "")
-            }
+            className={"chip " + (selected.includes(value) ? "selected" : "")}
             onClick={() => toggle(value)}
           >
             {value}
@@ -506,11 +489,7 @@ function Interests({ name, options, selected, toggle }) {
           onChange={(e) => setCustom(e.target.value)}
         />
 
-        <button
-          type="button"
-          className="secondary"
-          onClick={add}
-        >
+        <button type="button" className="secondary" onClick={add}>
           Add
         </button>
       </div>
@@ -537,7 +516,49 @@ export default function Create() {
   const [search, setSearch] = useState("");
   const [socialSearch, setSocialSearch] = useState("");
 
-  const [allBadges, setAllBadges] = useState(false);
+  const [limit, setLimit] = useState(18);
+  const [platform, setPlatform] = useState("");
+  const [restoreName, setRestoreName] = useState("");
+  const [code, setCode] = useState("");
+  const [issued, setIssued] = useState("");
+  const [accessMessage, setAccessMessage] = useState("");
+  async function access(action) {
+    setBusy("access");
+    setAccessMessage("");
+    setIssued("");
+    setError("");
+    try {
+      const result = await post("/api/access", {
+        username: action === "issue" ? saved.username : restoreName,
+        action,
+        key: code,
+      });
+      if (action === "issue") {
+        setIssued(result.key);
+        return;
+      }
+      const data = normalise(result.profile);
+      setForm(data);
+      setSaved(data);
+      setStats(null);
+      setView("home");
+      setCode("");
+      setLink(NEW_LINK);
+      setStep(0);
+      setConfirmDelete(false);
+      setNote(
+        write(KEY, data)
+          ? "Access restored. Save a fresh recovery key."
+          : "Access restored. This browser could not save the shortcut.",
+      );
+      window.scrollTo(0, 0);
+    } catch (e) {
+      if (action === "issue") setError(e.message);
+      else setAccessMessage(e.message);
+    } finally {
+      setBusy("");
+    }
+  }
 
   const [link, setLink] = useState(NEW_LINK);
   const [stats, setStats] = useState(null);
@@ -545,6 +566,11 @@ export default function Create() {
   const [qr, setQr] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
 
+  useEffect(() => {
+    if (!issued) return;
+    const timer = setTimeout(() => setIssued(""), 120000);
+    return () => clearTimeout(timer);
+  }, [issued]);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [refreshStats, setRefreshStats] = useState(0);
@@ -563,7 +589,12 @@ export default function Create() {
     "";
 
   const url = saved
-    ? "https://linkitin.site/" + saved.username
+    ? (process.env.NEXT_PUBLIC_BASE_URL || "https://linkitin.site").replace(
+        /\/$/,
+        "",
+      ) +
+      "/" +
+      saved.username
     : "";
 
   const enc = encodeURIComponent(url);
@@ -622,9 +653,7 @@ export default function Create() {
       return;
     }
 
-    const query = new URLSearchParams(
-      window.location.search
-    );
+    const query = new URLSearchParams(window.location.search);
 
     const username = clean(query.get("username"));
 
@@ -634,7 +663,7 @@ export default function Create() {
       normalise({
         ...draft,
         ...(username ? { username } : {}),
-      })
+      }),
     );
 
     setView("form");
@@ -650,9 +679,7 @@ export default function Create() {
     const timer = setTimeout(() => {
       const success = write(DRAFT, form);
 
-      setDraftStatus(
-        success ? "Draft saved" : "Draft couldn't be saved"
-      );
+      setDraftStatus(success ? "Draft saved" : "Draft couldn't be saved");
     }, 400);
 
     return () => clearTimeout(timer);
@@ -679,19 +706,15 @@ export default function Create() {
     setCheckedName("");
 
     const timer = setTimeout(async () => {
-      const timeout = setTimeout(
-        () => controller.abort(),
-        8000
-      );
+      const timeout = setTimeout(() => controller.abort(), 8000);
 
       try {
         const response = await fetch(
-          "/api/check-username?username=" +
-          encodeURIComponent(username),
+          "/api/check-username?username=" + encodeURIComponent(username),
           {
             cache: "no-store",
             signal: controller.signal,
-          }
+          },
         );
 
         if (!response.ok) throw new Error();
@@ -727,14 +750,10 @@ export default function Create() {
 
     const controller = new AbortController();
 
-    fetch(
-      "/api/analytics?username=" +
-      encodeURIComponent(saved.username),
-      {
-        cache: "no-store",
-        signal: controller.signal,
-      }
-    )
+    fetch("/api/analytics?username=" + encodeURIComponent(saved.username), {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then((response) => {
         if (!response.ok) throw new Error();
 
@@ -761,10 +780,7 @@ export default function Create() {
     setError("");
 
     try {
-      const data = await compressImage(
-        file,
-        isLink ? 100 : 480
-      );
+      const data = await compressImage(file, isLink ? 100 : 820);
 
       if (isLink) {
         setLink((previous) => ({
@@ -784,7 +800,13 @@ export default function Create() {
   /* AI BIO */
 
   async function generateBio() {
-    if (!form.bio.trim() || busy) return;
+    if (
+      (!form.bio.trim() &&
+        !role &&
+        !categories.some((k) => form.interests[k]?.length)) ||
+      busy
+    )
+      return;
 
     setBusy("bio");
     setError("");
@@ -794,6 +816,7 @@ export default function Create() {
         name: form.name,
         role,
         about: form.bio,
+        interests: form.interests,
       });
 
       if (!data.bio || typeof data.bio !== "string") {
@@ -804,9 +827,7 @@ export default function Create() {
         aboutme: data.bio.slice(0, 300),
       });
     } catch {
-      setError(
-        "AI couldn't write your bio. Try again or write your own."
-      );
+      setError("AI couldn't write your bio. Try again or write your own.");
     } finally {
       setBusy("");
     }
@@ -817,6 +838,13 @@ export default function Create() {
   function saveLink() {
     setError("");
 
+    if (
+      (link.start || link.end) &&
+      (!link.start || !link.end || link.start === link.end)
+    ) {
+      setError("Choose two different times or clear both.");
+      return;
+    }
     if (!link.title.trim() || !link.url.trim()) {
       setError("Add a title and a web address.");
       return;
@@ -831,9 +859,7 @@ export default function Create() {
       };
 
       const updated = link.id
-        ? form.links.map((l) =>
-            l.id === link.id ? item : l
-          )
+        ? form.links.map((l) => (l.id === link.id ? item : l))
         : [...form.links, item];
 
       patch({ links: updated });
@@ -851,24 +877,16 @@ export default function Create() {
 
     if (next < 0 || next >= links.length) return;
 
-    [links[index], links[next]] = [
-      links[next],
-      links[index],
-    ];
+    [links[index], links[next]] = [links[next], links[index]];
 
     patch({ links });
   }
 
-  const validUsername = editing ||
-    (
-      status === "available" &&
-      checkedName === form.username
-    );
+  const validUsername =
+    editing || (status === "available" && checkedName === form.username);
 
   const ready =
-    validUsername &&
-    form.username.length >= 3 &&
-    form.name.trim().length > 0;
+    validUsername && form.username.length >= 3 && form.name.trim().length > 0;
 
   const checks = [
     form.username,
@@ -882,7 +900,7 @@ export default function Create() {
   ];
 
   const completion = Math.round(
-    checks.filter(Boolean).length / checks.length * 100
+    (checks.filter(Boolean).length / checks.length) * 100,
   );
 
   /* PUBLISH */
@@ -897,8 +915,7 @@ export default function Create() {
       const data = {
         ...form,
         name: form.name.trim(),
-        aboutme:
-          form.aboutme.trim() || form.bio.trim(),
+        aboutme: form.aboutme.trim() || form.bio.trim(),
       };
 
       delete data.savedAt;
@@ -911,10 +928,10 @@ export default function Create() {
 
       const profile = {
         ...data,
+        ...result.profile,
         savedAt: new Date().toISOString(),
         publishedUrl:
-          result.url ||
-          window.location.origin + "/" + data.username,
+          result.url || window.location.origin + "/" + data.username,
       };
 
       const stored = write(KEY, profile);
@@ -930,8 +947,8 @@ export default function Create() {
         !stored
           ? "Published, but this browser couldn't save your editing details."
           : editing
-          ? "Your changes are live."
-          : "Your Linkitin is live!"
+            ? "Your changes are live."
+            : "Your Linkitin is live!",
       );
 
       setStats(null);
@@ -1018,6 +1035,7 @@ export default function Create() {
       write(KEY, null);
       write(DRAFT, null);
 
+      setIssued("");
       setSaved(null);
       setStats(null);
       setForm(EMPTY);
@@ -1026,34 +1044,27 @@ export default function Create() {
       setNote("");
       setView("form");
     } catch {
-      setError("Unable to delete your page.");
+      setError("Couldn’t delete. Restore editing access and try again.");
     } finally {
       setBusy("");
     }
   }
 
   const filteredRoles = ROLES.filter(([, label]) =>
-    label.toLowerCase().includes(search.toLowerCase())
+    label.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const shownRoles =
-    search || allBadges
-      ? filteredRoles
-      : filteredRoles.slice(0, 12);
+  const shownRoles = filteredRoles.slice(0, limit);
 
   const platforms = SOCIALS.filter(([, label]) =>
-    label.toLowerCase().includes(
-      socialSearch.toLowerCase()
-    )
+    label.toLowerCase().includes(socialSearch.toLowerCase()),
   );
 
   return (
     <>
       <Head>
         <title>
-          {view === "home"
-            ? "My Linkitin"
-            : "Create your Linkitin"}
+          {view === "home" ? "My Linkitin" : "Create your Linkitin"}
         </title>
 
         <meta
@@ -1062,16 +1073,6 @@ export default function Create() {
         />
 
         <meta name="robots" content="noindex,nofollow" />
-
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-        />
-
-        <link
-          rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-        />
 
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
@@ -1094,9 +1095,7 @@ export default function Create() {
           </header>
 
           {view === "loading" && (
-            <div className="loading">
-              Preparing your editor…
-            </div>
+            <div className="loading">Preparing your editor…</div>
           )}
 
           {/* OWNER DASHBOARD */}
@@ -1105,11 +1104,7 @@ export default function Create() {
             <section className="dashboard">
               <div className="dashboardHead">
                 {saved.avatar && (
-                  <img
-                    src={saved.avatar}
-                    className="ownerPhoto"
-                    alt=""
-                  />
+                  <img src={saved.avatar} className="ownerPhoto" alt="" />
                 )}
 
                 <p className="eyebrow">YOUR LINKITIN</p>
@@ -1138,10 +1133,7 @@ export default function Create() {
                   Copy link
                 </button>
 
-                <button
-                  className="secondary"
-                  onClick={() => setQr(!qr)}
-                >
+                <button className="secondary" onClick={() => setQr(!qr)}>
                   <i className="fas fa-qrcode" />
                   QR code
                 </button>
@@ -1161,29 +1153,45 @@ export default function Create() {
                 </button>
               </div>
 
-              {qr && (
-                <div className="qr">
-                  <img
-                    width="190"
-                    height="190"
-                    alt="Your Linkitin QR code"
-                    src={
-                      "https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=" +
-                      enc
-                    }
-                  />
-
-                  <p>Scan to open your profile.</p>
-                </div>
-              )}
+              {qr && <QR url={url} mood={saved.mood} />}
+              <div className="recovery">
+                <h3>Keep your editing access</h3>
+                <p>
+                  Save a private recovery key in your password manager before
+                  switching devices. A new key replaces the previous one. The
+                  code hides after two minutes.
+                </p>
+                <button
+                  className="secondary"
+                  disabled={!!busy}
+                  onClick={() => access("issue")}
+                >
+                  Create recovery key
+                </button>
+                {issued && (
+                  <>
+                    <code>{issued}</code>
+                    <button className="textBtn" onClick={() => setIssued("")}>
+                      I've saved it
+                    </button>
+                  </>
+                )}
+              </div>
 
               <div className="shareRow">
                 {[
                   ["WhatsApp", "https://wa.me/?text=" + enc],
                   ["Telegram", "https://t.me/share/url?url=" + enc],
                   ["X", "https://twitter.com/intent/tweet?url=" + enc],
-                  ["LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url=" + enc],
-                  ["Facebook", "https://www.facebook.com/sharer/sharer.php?u=" + enc],
+                  [
+                    "LinkedIn",
+                    "https://www.linkedin.com/sharing/share-offsite/?url=" +
+                      enc,
+                  ],
+                  [
+                    "Facebook",
+                    "https://www.facebook.com/sharer/sharer.php?u=" + enc,
+                  ],
                   ["Email", "mailto:?body=" + enc],
                 ].map(([name, href]) => (
                   <a
@@ -1217,9 +1225,7 @@ export default function Create() {
                 {!stats ? (
                   <p className="hint">Loading analytics…</p>
                 ) : stats.unavailable ? (
-                  <p className="hint">
-                    Analytics are temporarily unavailable.
-                  </p>
+                  <p className="hint">Analytics are temporarily unavailable.</p>
                 ) : (
                   <div className="stats">
                     {[
@@ -1245,8 +1251,8 @@ export default function Create() {
                 <h3>Manage your page</h3>
 
                 <p className="hint">
-                  Keep this browser's site data to retain
-                  your saved editing details.
+                  Keep this browser's site data to retain your saved editing
+                  details.
                 </p>
 
                 {!confirmDelete ? (
@@ -1258,9 +1264,7 @@ export default function Create() {
                   </button>
                 ) : (
                   <>
-                    <p className="error">
-                      Permanently delete this profile?
-                    </p>
+                    <p className="error">Permanently delete this profile?</p>
 
                     <div className="inline">
                       <button
@@ -1288,66 +1292,10 @@ export default function Create() {
 
           {view === "form" && (
             <>
-              <div className="editorTitle">
-                <p className="eyebrow">
-                  {editing
-                    ? "UPDATE YOUR PAGE"
-                    : "YOUR PERSONAL SPACE"}
-                </p>
-
-                <h1>
-                  {editing
-                    ? "Edit your Linkitin."
-                    : "Build your Linkitin."}
-                </h1>
-
-                <p className="address">
-                  linkitin.site/
-                  <b>{form.username || "yourname"}</b>
-
-                  {!editing && (
-                    <button
-                      className="textBtn"
-                      onClick={() => go(0)}
-                    >
-                      Change
-                    </button>
-                  )}
-                </p>
-              </div>
-
-              <nav className="steps">
-                {TABS.map(([title, icon], index) => (
-                  <button
-                    key={title}
-                    className={step === index ? "active" : ""}
-                    aria-current={
-                      step === index ? "step" : undefined
-                    }
-                    disabled={Boolean(busy)}
-                    onClick={() => go(index)}
-                  >
-                    <i className={"fas fa-" + icon} />
-
-                    <span>{title}</span>
-                  </button>
-                ))}
-              </nav>
-
-              <div className="progress">
-                <div
-                  style={{
-                    width: (step + 1) * 20 + "%",
-                  }}
-                />
-              </div>
-
               <section key={step} className="stepBody">
-                <h2>{TITLES[step][0]}</h2>
+                <h1>{TITLES[step][0]}</h1>
 
-                <p className="description">
-                  {TITLES[step][1]}
-                </p>
+                <p className="description">{TITLES[step][1]}</p>
 
                 {/* STEP 1 */}
 
@@ -1363,12 +1311,8 @@ export default function Create() {
                         {form.avatar ? (
                           <img src={form.avatar} alt="" />
                         ) : (
-                          <i className="far fa-user" />
+                          <i className="fas fa-arrow-up-from-bracket" />
                         )}
-
-                        <span>
-                          <i className="fas fa-camera" />
-                        </span>
                       </button>
 
                       <input
@@ -1386,8 +1330,8 @@ export default function Create() {
                         {busy === "image"
                           ? "Processing photo…"
                           : form.avatar
-                          ? "Change your photo"
-                          : "Add your photo"}
+                            ? "Change your photo"
+                            : "Add your photo"}
                       </b>
 
                       {form.avatar && (
@@ -1402,21 +1346,17 @@ export default function Create() {
 
                     <label>
                       Full name
-
                       <input
                         value={form.name}
                         maxLength={70}
                         placeholder="Your name"
                         autoComplete="name"
-                        onChange={(e) =>
-                          patch({ name: e.target.value })
-                        }
+                        onChange={(e) => patch({ name: e.target.value })}
                       />
                     </label>
 
                     <label>
                       Username
-
                       <div className="usernameInput">
                         <span>linkitin.site/</span>
 
@@ -1440,8 +1380,7 @@ export default function Create() {
                     {!editing && (
                       <p
                         className={
-                          "hint " +
-                          (status === "taken" ? "bad" : "purple")
+                          "hint " + (status === "taken" ? "bad" : "purple")
                         }
                         role="status"
                       >
@@ -1449,23 +1388,18 @@ export default function Create() {
                           checkedName === form.username &&
                           "Username available!"}
 
-                        {status === "taken" &&
-                          "This username is taken."}
+                        {status === "taken" && "This username is taken."}
 
-                        {status === "checking" &&
-                          "Checking availability…" }
+                        {status === "checking" && "Checking availability…"}
 
-                        {status === "short" &&
-                          "Use at least 3 characters."}
+                        {status === "short" && "Use at least 3 characters."}
 
                         {status === "error" && (
                           <>
                             Couldn't check username.
                             <button
                               className="textBtn"
-                              onClick={() =>
-                                setRetryCheck((n) => n + 1)
-                              }
+                              onClick={() => setRetryCheck((n) => n + 1)}
                             >
                               Retry
                             </button>
@@ -1476,34 +1410,64 @@ export default function Create() {
 
                     <label>
                       Location (optional)
-
                       <input
                         value={form.location}
                         maxLength={90}
-                        placeholder="Sagara, Karnataka"
-                        onChange={(e) =>
-                          patch({ location: e.target.value })
-                        }
+                        autoComplete="address-level2"
+                        placeholder="City, region"
+                        onChange={(e) => patch({ location: e.target.value })}
                       />
                     </label>
 
                     <label>
                       Birthday (optional)
-
                       <input
                         type="date"
                         value={form.dob || ""}
                         max={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) =>
-                          patch({ dob: e.target.value })
-                        }
+                        onChange={(e) => patch({ dob: e.target.value })}
                       />
                     </label>
 
                     <p className="hint">
-                      Only add personal details you're
-                      comfortable making public.
+                      Your location and full birthday will be public if you add
+                      them.
                     </p>
+                    <div className="subsection">
+                      <h3>Set the mood</h3>
+                      <div className="chips">
+                        {Object.entries(moods).map(([label, c]) => (
+                          <button
+                            className="chip"
+                            key={label}
+                            aria-pressed={form.mood === label}
+                            style={{
+                              background:
+                                "linear-gradient(110deg," +
+                                c[0] +
+                                "," +
+                                c[1] +
+                                ")",
+                              outline:
+                                form.mood === label
+                                  ? "2px solid " + c[2]
+                                  : "none",
+                            }}
+                            onClick={() => patch({ mood: label })}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        className="switch"
+                        role="switch"
+                        aria-checked={!!form.greeting}
+                        onClick={() => patch({ greeting: !form.greeting })}
+                      >
+                        Greet visitors in their local time <span />
+                      </button>
+                    </div>
 
                     <Spotify form={form} patch={patch} />
                   </>
@@ -1518,76 +1482,98 @@ export default function Create() {
 
                       {role && (
                         <div className="chosenBadge">
-                          <i className="fas fa-award" />
+                          <i
+                            className={
+                              "fas fa-" + roleInfo(form.interests.role)[2]
+                            }
+                          />
                           {role}
                         </div>
                       )}
 
                       <input
-                        placeholder="Search badges"
+                        placeholder={"Search " + ROLES.length + " badges"}
                         aria-label="Search badges"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                          setLimit(18);
+                        }}
                       />
 
                       <div className="chips">
-                        {shownRoles.map(([id, name]) => (
+                        {shownRoles.map(([id, name, icon]) => (
                           <button
                             key={id}
                             className={
                               "chip " +
-                              (form.interests.role === id
-                                ? "selected"
-                                : "")
+                              (form.interests.role === id ? "selected" : "")
                             }
                             onClick={() =>
                               patchInterest({
-                                role:
-                                  form.interests.role === id
-                                    ? ""
-                                    : id,
+                                role: form.interests.role === id ? "" : id,
                               })
                             }
                           >
-                            {name}
+                            <i className={"fas fa-" + icon} /> {name}
                           </button>
                         ))}
                       </div>
 
-                      {!search && (
+                      {!filteredRoles.length && <p>Try another badge name.</p>}
+                      {shownRoles.length < filteredRoles.length && (
                         <button
                           className="textBtn"
-                          onClick={() =>
-                            setAllBadges((value) => !value)
-                          }
+                          onClick={() => setLimit((n) => n + 36)}
                         >
-                          {allBadges
-                            ? "Show fewer badges"
-                            : "Explore all " + ROLES.length + " badges"}
+                          Show more · {filteredRoles.length - shownRoles.length}{" "}
+                          left
                         </button>
                       )}
                     </div>
 
                     <div className="subsection">
-                      <h3>Write your introduction</h3>
+                      <h3>Interests & favourites</h3>
+
+                      <p className="hint">
+                        Pick any you like. Selections appear on your profile.
+                      </p>
+
+                      {Object.entries(INTERESTS).map(([key, values]) => (
+                        <Interests
+                          key={key}
+                          name={key}
+                          options={values}
+                          selected={form.interests[key]}
+                          toggle={(value) => toggleInterest(key, value)}
+                        />
+                      ))}
+                    </div>
+                    <div className="subsection">
+                      <h3>Your introduction</h3>
+                      <p className="hint">
+                        AI uses the note, badge and interests you choose. These
+                        go to Groq when you request a draft. Review it before
+                        sharing.
+                      </p>
 
                       <label>
-                        A little about you
-
+                        A short note (optional)
                         <input
                           value={form.bio}
                           maxLength={160}
                           placeholder="I love coding, music and travelling"
-                          onChange={(e) =>
-                            patch({ bio: e.target.value })
-                          }
+                          onChange={(e) => patch({ bio: e.target.value })}
                         />
                       </label>
 
                       <button
                         className="aiButton"
                         disabled={
-                          Boolean(busy) || !form.bio.trim()
+                          Boolean(busy) ||
+                          (!form.bio.trim() &&
+                            !role &&
+                            !categories.some((k) => form.interests[k]?.length))
                         }
                         onClick={generateBio}
                       >
@@ -1600,15 +1586,12 @@ export default function Create() {
 
                       <label>
                         Public biography
-
                         <textarea
                           rows={5}
                           maxLength={300}
                           value={form.aboutme}
                           placeholder="Write your introduction here"
-                          onChange={(e) =>
-                            patch({ aboutme: e.target.value })
-                          }
+                          onChange={(e) => patch({ aboutme: e.target.value })}
                         />
                       </label>
 
@@ -1617,31 +1600,9 @@ export default function Create() {
                       </p>
 
                       <p className="hint">
-                        If left blank, your short introduction
-                        will be used as your biography.
+                        If left blank, your short introduction will be used as
+                        your biography.
                       </p>
-                    </div>
-
-                    <div className="subsection">
-                      <h3>Things you love</h3>
-
-                      <p className="hint">
-                        Choose your interests or add your own.
-                      </p>
-
-                      {Object.entries(INTERESTS).map(
-                        ([key, values]) => (
-                          <Interests
-                            key={key}
-                            name={key}
-                            options={values}
-                            selected={form.interests[key]}
-                            toggle={(value) =>
-                              toggleInterest(key, value)
-                            }
-                          />
-                        )
-                      )}
                     </div>
                   </>
                 )}
@@ -1654,45 +1615,102 @@ export default function Create() {
                       value={socialSearch}
                       placeholder="Search platforms"
                       aria-label="Search social platforms"
-                      onChange={(e) =>
-                        setSocialSearch(e.target.value)
-                      }
+                      onChange={(e) => setSocialSearch(e.target.value)}
                     />
 
                     <p className="hint">
-                      {Object.values(form.socialProfiles).filter(Boolean).length}
-                      {" "}platforms connected
+                      {
+                        Object.values(form.socialProfiles).filter(Boolean)
+                          .length
+                      }{" "}
+                      platforms connected
                     </p>
 
-                    {platforms.map(([key, title]) => (
-                      <label key={key}>
-                        {title}
-
-                        <input
-                          type={key === "email" ? "email" : "text"}
-                          value={form.socialProfiles[key] || ""}
-                          maxLength={180}
-                          autoCapitalize="none"
-                          autoCorrect="off"
-                          spellCheck={false}
-                          placeholder={
-                            key === "email"
-                              ? "you@example.com"
-                              : key === "whatsapp"
-                              ? "Phone number with country code"
-                              : "Your username"
+                    <div className="platforms">
+                      {platforms.map(([key, title]) => (
+                        <button
+                          key={key}
+                          aria-pressed={platform === key}
+                          onClick={() =>
+                            setPlatform(platform === key ? "" : key)
                           }
-                          onChange={(e) =>
-                            patch({
-                              socialProfiles: {
-                                ...form.socialProfiles,
-                                [key]: e.target.value,
-                              },
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
+                        >
+                          <i
+                            className={PLAT[key][0]}
+                            style={{ color: PLAT[key][1] }}
+                          />
+                          {title}
+                          {form.socialProfiles[key] && (
+                            <i
+                              aria-label="Added"
+                              className="fas fa-circle-check"
+                            />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    {platform && (
+                      <div
+                        className="socialEntry"
+                        key={platform}
+                        ref={(node) => {
+                          if (
+                            node &&
+                            node.getBoundingClientRect().top > innerHeight
+                          )
+                            node.scrollIntoView({ block: "center" });
+                        }}
+                      >
+                        <label>
+                          {PLAT[platform][3]}
+                          <input
+                            autoFocus
+                            autoCapitalize="none"
+                            maxLength={180}
+                            value={form.socialProfiles[platform] || ""}
+                            onChange={(e) =>
+                              patch({
+                                socialProfiles: {
+                                  ...form.socialProfiles,
+                                  [platform]: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder={
+                              platform === "email"
+                                ? "you@example.com"
+                                : platform === "whatsapp"
+                                  ? "Phone with country code"
+                                  : platform === "mastodon"
+                                    ? "https://server/@handle"
+                                    : "Handle or full profile URL"
+                            }
+                          />
+                        </label>
+                        <div className="between">
+                          <button
+                            className="textBtn"
+                            onClick={() => {
+                              patch({
+                                socialProfiles: {
+                                  ...form.socialProfiles,
+                                  [platform]: "",
+                                },
+                              });
+                              setPlatform("");
+                            }}
+                          >
+                            Remove
+                          </button>
+                          <button
+                            className="secondary"
+                            onClick={() => setPlatform("")}
+                          >
+                            Done
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {!platforms.length && (
                       <p className="hint">No platforms found.</p>
@@ -1712,10 +1730,7 @@ export default function Create() {
                           onClick={() =>
                             setLink({
                               ...link,
-                              title:
-                                title === "Custom link"
-                                  ? ""
-                                  : title,
+                              title: title === "Custom link" ? "" : title,
                               icon,
                             })
                           }
@@ -1728,7 +1743,6 @@ export default function Create() {
 
                     <label>
                       Link title
-
                       <input
                         value={link.title}
                         maxLength={60}
@@ -1744,7 +1758,6 @@ export default function Create() {
 
                     <label>
                       Website address
-
                       <input
                         inputMode="url"
                         value={link.url}
@@ -1759,18 +1772,55 @@ export default function Create() {
                       />
                     </label>
 
-                    <label>
-                      Custom thumbnail (optional)
-
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          upload(e.target.files?.[0], true);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
+                    {(link.icon === "fas fa-link" ||
+                      /^(data:|https:)/.test(link.icon)) && (
+                      <label>
+                        Custom thumbnail (optional)
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            upload(e.target.files?.[0], true);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                    <details className="interest">
+                      <summary>When to show this link</summary>
+                      <label>
+                        Screen size
+                        <select
+                          value={link.device || "all"}
+                          onChange={(e) =>
+                            setLink({ ...link, device: e.target.value })
+                          }
+                        >
+                          <option value="all">Every screen</option>
+                          <option value="mobile">Mobile · up to 767px</option>
+                          <option value="desktop">Larger screens</option>
+                        </select>
+                      </label>
+                      <div className="times">
+                        {["start", "end"].map((k, i) => (
+                          <label key={k}>
+                            {i ? "Until" : "From"}
+                            <input
+                              type="time"
+                              value={link[k] || ""}
+                              onChange={(e) =>
+                                setLink({ ...link, [k]: e.target.value })
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <p className="hint">
+                        Daily in the visitor’s local time. Leave both blank for
+                        all day. This only changes visibility. All URLs are
+                        public.
+                      </p>
+                    </details>
 
                     <div className="inline">
                       <button
@@ -1840,7 +1890,7 @@ export default function Create() {
                               onClick={() => {
                                 patch({
                                   links: form.links.filter(
-                                    (l) => l.id !== item.id
+                                    (l) => l.id !== item.id,
                                   ),
                                 });
 
@@ -1879,21 +1929,28 @@ export default function Create() {
                         ["Photo", form.avatar ? "Added" : "", 0],
                         ["Location", form.location, 0],
                         ["Birthday", form.dob, 0],
+                        ["Mood", form.mood, 0],
+                        ["Greeting", form.greeting ? "On" : "Off", 0],
                         ["Song", form.favSong, 0],
+                        [
+                          "Interests",
+                          categories.reduce(
+                            (n, k) => n + (form.interests[k]?.length || 0),
+                            0,
+                          ) + " picked",
+                          1,
+                        ],
                         ["Badge", role, 1],
                         ["Bio", form.aboutme || form.bio, 1],
                         [
                           "Socials",
-                          Object.values(form.socialProfiles)
-                            .filter(Boolean).length + " connected",
+                          Object.values(form.socialProfiles).filter(Boolean)
+                            .length + " connected",
                           2,
                         ],
                         ["Links", form.links.length + " links", 3],
                       ].map(([name, value, target]) => (
-                        <button
-                          key={name}
-                          onClick={() => go(target)}
-                        >
+                        <button key={name} onClick={() => go(target)}>
                           <b>{name}</b>
 
                           <span>{value || "Optional"}</span>
@@ -1904,14 +1961,14 @@ export default function Create() {
                     </div>
 
                     <p className="hint">
-                      Your profile will be publicly accessible.
-                      Editing details are saved in this browser.
+                      Your profile will be publicly accessible. Save a recovery
+                      key from the dashboard after publishing.
                     </p>
 
                     {!ready && (
                       <p className="error">
-                        Add your full name and confirm an
-                        available username before publishing.
+                        Add your full name and confirm an available username
+                        before publishing.
                       </p>
                     )}
                   </>
@@ -1940,10 +1997,26 @@ export default function Create() {
                     className="primary grow"
                     disabled={Boolean(busy)}
                     onClick={() => {
+                      if (
+                        step === 2 &&
+                        form.socialProfiles.mastodon &&
+                        !/^https?:\/\//i.test(
+                          form.socialProfiles.mastodon.trim(),
+                        )
+                      ) {
+                        setError("Use your full Mastodon URL.");
+                        return;
+                      }
+                      if (
+                        step === 0 &&
+                        form.dob &&
+                        form.dob > new Date().toISOString().slice(0, 10)
+                      ) {
+                        setError("Birthday cannot be in the future.");
+                        return;
+                      }
                       if (step === 0 && !ready) {
-                        setError(
-                          "Enter your name and an available username."
-                        );
+                        setError("Enter your name and an available username.");
                         return;
                       }
 
@@ -1952,7 +2025,7 @@ export default function Create() {
                         (link.title.trim() || link.url.trim())
                       ) {
                         setError(
-                          "Save your unfinished link or clear its fields."
+                          "Save your unfinished link or clear its fields.",
                         );
                         return;
                       }
@@ -1961,7 +2034,7 @@ export default function Create() {
                     }}
                   >
                     Continue
-                    <i className="fas fa-arrow-right" />
+                    <i aria-hidden="true" className="fas fa-arrow-right" />
                   </button>
                 ) : (
                   <button
@@ -1974,8 +2047,8 @@ export default function Create() {
                     {busy === "publish"
                       ? "Publishing…"
                       : editing
-                      ? "Save changes"
-                      : "Publish my Linkitin"}
+                        ? "Save changes"
+                        : "Publish my Linkitin"}
                   </button>
                 )}
               </div>
@@ -2002,10 +2075,38 @@ export default function Create() {
             </p>
           )}
 
-          <footer>
-            <a href="/">Linkitin</a>
-            <span>Built by Samartha GS</span>
-          </footer>
+          <details className="recovery">
+            <summary>Restore an existing profile</summary>
+            <p>
+              With the original browser cookie you only need your username.
+              Using a key signs out the previous browser and uses up the key.
+            </p>
+            <label>
+              Username
+              <input
+                autoCapitalize="none"
+                value={restoreName}
+                onChange={(e) => setRestoreName(clean(e.target.value))}
+              />
+            </label>
+            <label>
+              Recovery key
+              <input
+                autoComplete="off"
+                type="password"
+                value={code}
+                onChange={(e) => setCode(e.target.value.trim())}
+              />
+            </label>
+            <button
+              disabled={!!busy || !restoreName}
+              className="secondary"
+              onClick={() => access(code ? "restore" : "resume")}
+            >
+              Restore profile
+            </button>
+            <p role="status">{accessMessage}</p>
+          </details>
         </div>
       </main>
     </>
@@ -2023,13 +2124,13 @@ body{
   margin:0;
   color:#171717;
   background:#fff;
-  font-family:'DM Sans',sans-serif;
+  font-family:'DM Sans Variable',sans-serif;
   -webkit-font-smoothing:antialiased;
 }
 
 .editor{
   --accent:#8758b3;
-  --heading:'Plus Jakarta Sans',sans-serif;
+  --heading:'Plus Jakarta Sans Variable',sans-serif;
   position:relative;
   isolation:isolate;
   min-height:100svh;
@@ -2697,4 +2798,39 @@ body{
 @media(prefers-reduced-motion:reduce){
   .editor *{animation:none!important;transition:none!important}
 }
+.editor .wrap{padding-bottom:54px;max-width:620px}
+.editor header{padding-top:max(22px,env(safe-area-inset-top))}
+.editor .logo{letter-spacing:-.075em;line-height:1.25}
+.editor .stepBody{padding-top:34px}
+.editor .stepBody h1{text-align:center;font:800 clamp(30px,6vw,46px)/1.14 var(--heading);letter-spacing:-.055em;text-wrap:balance}
+.editor .description{text-align:center;font-size:15px;text-wrap:balance}
+.editor .photo{width:clamp(158px,44vw,192px);height:auto;aspect-ratio:1;border-radius:35px;background:linear-gradient(145deg,#fff9f6,#ede6fc)!important;box-shadow:0 12px 34px #624d8620;overflow:hidden}
+.editor .photo img{border-radius:31px;position:absolute;inset:0;object-fit:cover}
+.editor .photo i{font-size:30px;color:#72568f}
+.editor .photoArea{margin-top:25px;gap:13px}
+.editor .stepBody label{font-weight:600;font-size:14px}
+.editor input:not([type=file]),.editor textarea,.editor select{background:#fbfafc;border:1px solid #e6e3eb;border-radius:16px;font-size:16px;min-width:0;max-width:100%;color:#211d28}
+.editor .usernameInput input{background:transparent;border:none}
+.editor select{padding:14px;display:block;width:100%;margin-top:9px}
+.editor .switch{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;width:100%;margin-top:23px}
+.switch span{width:44px;height:26px;border-radius:25px;background:#bbb;flex-shrink:0;padding:4px}
+.switch span:after{content:"";display:block;background:white;width:18px;height:18px;border-radius:50%;transition:transform .2s}
+.switch[aria-checked=true] span{background:#78519e}
+.switch[aria-checked=true] span:after{transform:translateX(18px)}
+.platforms,.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}
+.editor .platforms button{display:flex;align-items:center;gap:9px;padding:14px 10px;border:1px solid #ebe8ec;border-radius:15px;font-size:13px;text-align:left;font-weight:600}
+.editor .platforms button[aria-pressed=true]{border-color:#79529c;background:#faf5ff}
+.platforms i{font-size:19px;width:20px;text-align:center}
+.platforms .fa-circle-check{margin-left:auto;color:#8758b3;font-size:12px}
+.editor .socialEntry{position:sticky;bottom:12px;background:white;border-radius:22px;box-shadow:0 8px 46px #35263c2b;padding:17px;z-index:6}
+.editor .socialEntry label{margin:0}
+.editor .socialEntry .between{margin-top:12px}
+.editor .recovery{border-top:1px solid #ebe7ef;padding:21px 0;margin-top:32px;text-align:left;font-size:14px}
+.editor .recovery summary{font-weight:600;cursor:pointer}
+.editor .recovery p,.editor .recovery code{display:block;margin:13px 0;overflow-wrap:anywhere;color:#61596b;line-height:1.5}
+.editor .recovery button{margin-top:15px}
+.editor .chip{display:inline-flex;gap:7px;align-items:center}
+.editor button:focus-visible{outline:3px solid #8960bd;outline-offset:2px}
+@media(max-width:365px){.editor .platforms button{font-size:12px;gap:5px;padding:13px 7px}}
+@media(prefers-reduced-motion:reduce){.editor *{animation:none!important;transition:none!important}}
 `;
