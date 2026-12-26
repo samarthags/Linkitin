@@ -1,101 +1,96 @@
-import { MongoClient } from "mongodb";
+import clientPromise from "../../lib/mongodb";
 
 /* =========================================================
-   LINKITIN PROFILE COUNTER API
+   LINKITIN — LIVE PROFILE COUNTER
    ========================================================= */
 
-const COLLECTION = "counters";
-const DOCUMENT_ID = "profile_count";
+const COUNTERS = "counters";
 
-/* =========================================================
-   MONGODB CONNECTION
-   ========================================================= */
-
-async function getDatabase() {
-  const uri = process.env.MONGODB_URI;
-
-  if (!uri) {
-    throw new Error(
-      "MONGODB_URI environment variable is missing"
-    );
-  }
-
-  if (!globalThis.linkitinMongoPromise) {
-    const client = new MongoClient(uri, {
-      maxPoolSize: 5,
-      minPoolSize: 0,
-
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
-      socketTimeoutMS: 8000,
-
-      maxIdleTimeMS: 60000,
-    });
-
-    globalThis.linkitinMongoPromise = client
-      .connect()
-      .catch(async (error) => {
-        globalThis.linkitinMongoPromise = null;
-
-        await client.close().catch(() => {});
-
-        throw error;
-      });
-  }
-
-  const client = await globalThis.linkitinMongoPromise;
-
-  const databaseName =
-    process.env.MONGODB_DB ||
-    process.env.MONGODB_DB_NAME;
-
-  return databaseName
-    ? client.db(databaseName)
-    : client.db();
-}
-
-/* =========================================================
-   GET PROFILE COUNT
-   ========================================================= */
+const COUNTER_ID = "profile_count";
 
 export default async function handler(req, res) {
+  /* -----------------------
+     DISABLE CACHING
+  ----------------------- */
+
   res.setHeader(
     "Cache-Control",
-    "no-store, max-age=0"
+    "no-store, no-cache, must-revalidate, max-age=0"
   );
+
+  res.setHeader("Pragma", "no-cache");
+
+  res.setHeader("Expires", "0");
+
+  /* -----------------------
+     METHOD VALIDATION
+  ----------------------- */
 
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
 
     return res.status(405).json({
       success: false,
-      error: "Method not allowed",
+
+      error: "Method not allowed.",
     });
   }
 
   try {
-    const db = await getDatabase();
+    /* -----------------------
+       DATABASE CONNECTION
+    ----------------------- */
+
+    if (!process.env.DB_NAME) {
+      throw new Error(
+        "DB_NAME is missing"
+      );
+    }
+
+    const client = await clientPromise;
+
+    const db = client.db(
+      process.env.DB_NAME
+    );
+
+    /* -----------------------
+       GET COUNTER
+    ----------------------- */
 
     const counter = await db
-      .collection(COLLECTION)
+      .collection(COUNTERS)
       .findOne(
         {
-          _id: DOCUMENT_ID,
+          _id: COUNTER_ID,
         },
         {
           projection: {
             count: 1,
+            updatedAt: 1,
           },
-          maxTimeMS: 4000,
+
+          maxTimeMS: 5000,
+
+          readPreference: "primary",
         }
       );
+
+    /* -----------------------
+       MISSING COUNTER
+    ----------------------- */
 
     if (!counter) {
       return res.status(404).json({
         success: false,
-        error: "Profile counter not configured",
+
+        error:
+          "Profile counter not found.",
       });
     }
+
+    /* -----------------------
+       VALIDATE COUNT
+    ----------------------- */
 
     const count = counter.count;
 
@@ -106,24 +101,39 @@ export default async function handler(req, res) {
     ) {
       return res.status(500).json({
         success: false,
-        error: "Invalid counter value",
+
+        error:
+          "Invalid profile counter value.",
       });
     }
 
+    /* -----------------------
+       RETURN LIVE COUNT
+    ----------------------- */
+
     return res.status(200).json({
       success: true,
+
       count,
+
+      updatedAt:
+        counter.updatedAt || null,
     });
   } catch (error) {
     console.error(
-      "[Linkitin Counter]",
-      error.name,
-      error.code || ""
+      "[Linkitin Profile Count]",
+      {
+        name: error?.name,
+        code: error?.code,
+        message: error?.message,
+      }
     );
 
     return res.status(503).json({
       success: false,
-      error: "Profile count temporarily unavailable",
+
+      error:
+        "Profile count temporarily unavailable.",
     });
   }
 }
