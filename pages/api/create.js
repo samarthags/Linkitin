@@ -1,6 +1,6 @@
 import clientPromise from "../../lib/mongodb";
 import { v2 as cloudinary } from "cloudinary";
-import { randomBytes, createHash } from "crypto";
+import { randomBytes } from "crypto";
 
 /* =========================================================
    LINKITIN — PROFILE CREATION API
@@ -12,7 +12,8 @@ const COUNTERS = "counters";
 
 const COUNTER_ID = "profile_count";
 
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+import { hashToken, cookieName, saveOwnerCookie } from "../../lib/ownership";
+import { categories, PLAT, moods } from "../../lib/design";
 
 /* =========================================================
    CLOUDINARY
@@ -67,11 +68,7 @@ function normalizeUsername(value) {
 }
 
 function isObject(value) {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value)
-  );
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /* =========================================================
@@ -80,30 +77,21 @@ function isObject(value) {
 
 function validateUsername(username) {
   if (!username) {
-    throw new ApiError(
-      400,
-      "Username is required."
-    );
+    throw new ApiError(400, "Username is required.");
   }
 
   if (username.length < 3) {
-    throw new ApiError(
-      400,
-      "Username must contain at least 3 characters."
-    );
+    throw new ApiError(400, "Username must contain at least 3 characters.");
   }
 
   if (username.length > 24) {
-    throw new ApiError(
-      400,
-      "Username cannot exceed 24 characters."
-    );
+    throw new ApiError(400, "Username cannot exceed 24 characters.");
   }
 
   if (!/^[a-z0-9_-]+$/.test(username)) {
     throw new ApiError(
       400,
-      "Only letters, numbers, underscores and hyphens are allowed."
+      "Only letters, numbers, underscores and hyphens are allowed.",
     );
   }
 
@@ -121,10 +109,7 @@ function validateUsername(username) {
   ];
 
   if (reserved.includes(username)) {
-    throw new ApiError(
-      400,
-      "This username is reserved."
-    );
+    throw new ApiError(400, "This username is reserved.");
   }
 }
 
@@ -152,10 +137,7 @@ function validateUrl(value) {
 
     return parsed.href;
   } catch {
-    throw new ApiError(
-      400,
-      "One of your links contains an invalid address."
-    );
+    throw new ApiError(400, "One of your links contains an invalid address.");
   }
 }
 
@@ -169,18 +151,13 @@ async function maybeUpload(value, allowIcon = false) {
   }
 
   if (typeof value !== "string") {
-    throw new ApiError(
-      400,
-      "Invalid image format."
-    );
+    throw new ApiError(400, "Invalid image format.");
   }
 
   if (!value.startsWith("data:image/")) {
     if (
       allowIcon &&
-      /^(fas|fab|far|fa-solid|fa-brands|fa-regular) fa-[a-z0-9-]+$/i.test(
-        value
-      )
+      /^(fas|fab|far|fa-solid|fa-brands|fa-regular) fa-[a-z0-9-]+$/i.test(value)
     ) {
       return value;
     }
@@ -189,43 +166,24 @@ async function maybeUpload(value, allowIcon = false) {
       return validateUrl(value);
     }
 
-    throw new ApiError(
-      400,
-      "Invalid image or icon."
-    );
+    throw new ApiError(400, "Invalid image or icon.");
   }
 
-  if (
-    !/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(
-      value
-    )
-  ) {
-    throw new ApiError(
-      400,
-      "Please upload a JPG, PNG, GIF or WebP image."
-    );
+  if (!/^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(value)) {
+    throw new ApiError(400, "Please upload a JPG, PNG, GIF or WebP image.");
   }
 
   try {
-    const result = await cloudinary.uploader.upload(
-      value,
-      {
-        folder: "linkitin",
-        resource_type: "image",
-      }
-    );
+    const result = await cloudinary.uploader.upload(value, {
+      folder: "linkitin",
+      resource_type: "image",
+    });
 
     return result.secure_url;
   } catch (error) {
-    console.error(
-      "[Linkitin Cloudinary]",
-      error.message
-    );
+    console.error("[Linkitin Cloudinary]", error.message);
 
-    throw new ApiError(
-      502,
-      "Image upload failed. Please try again."
-    );
+    throw new ApiError(502, "Image upload failed. Please try again.");
   }
 }
 
@@ -238,36 +196,13 @@ function prepareSocials(value) {
     return {};
   }
 
-  const allowed = [
-    "email",
-    "instagram",
-    "whatsapp",
-    "youtube",
-    "facebook",
-    "twitter",
-    "tiktok",
-    "snapchat",
-    "telegram",
-    "discord",
-    "linkedin",
-    "github",
-    "twitch",
-    "spotify",
-    "reddit",
-    "pinterest",
-    "medium",
-    "codepen",
-    "stackoverflow",
-    "behance",
-    "dribbble",
-    "threads",
-  ];
-
+  const allowed = Object.keys(PLAT);
   const result = {};
 
   for (const key of allowed) {
     const content = text(value[key], 250);
 
+    if (key === "mastodon" && content) validateUrl(content);
     if (content) {
       result[key] = content;
     }
@@ -287,26 +222,11 @@ function prepareInterests(value) {
     role: text(data.role, 80),
   };
 
-  const categories = [
-    "hobbies",
-    "sports",
-    "music",
-    "vibes",
-    "passions",
-    "skills",
-  ];
-
   for (const category of categories) {
-    const items = Array.isArray(data[category])
-      ? data[category]
-      : [];
+    const items = Array.isArray(data[category]) ? data[category] : [];
 
     result[category] = [
-      ...new Set(
-        items
-          .map((item) => text(item, 60))
-          .filter(Boolean)
-      ),
+      ...new Set(items.map((item) => text(item, 60)).filter(Boolean)),
     ];
   }
 
@@ -324,10 +244,7 @@ async function prepareLinks(value) {
 
   const normalized = value.map((item, index) => {
     if (!isObject(item)) {
-      throw new ApiError(
-        400,
-        "Invalid profile link."
-      );
+      throw new ApiError(400, "Invalid profile link.");
     }
 
     const title = text(item.title, 60);
@@ -335,16 +252,23 @@ async function prepareLinks(value) {
     const url = validateUrl(item.url);
 
     if (!title || !url) {
-      throw new ApiError(
-        400,
-        "Every link needs a title and URL."
-      );
+      throw new ApiError(400, "Every link needs a title and URL.");
     }
 
+    const start = text(item.start, 5),
+      end = text(item.end, 5);
+    if (
+      (start || end) &&
+      (start === end ||
+        ![start, end].every((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))
+    )
+      throw new ApiError(400, "Choose a valid time range.");
     return {
+      start,
+      end,
+      device: ["mobile", "desktop"].includes(item.device) ? item.device : "all",
       id:
-        typeof item.id === "number" ||
-        typeof item.id === "string"
+        typeof item.id === "number" || typeof item.id === "string"
           ? item.id
           : Date.now() + index,
 
@@ -366,11 +290,8 @@ async function prepareLinks(value) {
       batch.map(async (item) => ({
         ...item,
 
-        icon: await maybeUpload(
-          item.icon,
-          true
-        ),
-      }))
+        icon: await maybeUpload(item.icon, true),
+      })),
     );
 
     result.push(...uploaded);
@@ -382,34 +303,6 @@ async function prepareLinks(value) {
 /* =========================================================
    BROWSER EDITING ACCESS
    ========================================================= */
-
-function hashToken(token) {
-  return createHash("sha256")
-    .update(token)
-    .digest("hex");
-}
-
-function cookieName(username) {
-  return "linkitin_owner_" + username;
-}
-
-function saveOwnerCookie(res, username, token) {
-  const secure =
-    process.env.NODE_ENV === "production";
-
-  const cookie = [
-    cookieName(username) + "=" + token,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Strict",
-    "Max-Age=" + COOKIE_MAX_AGE,
-    secure ? "Secure" : "",
-  ]
-    .filter(Boolean)
-    .join("; ");
-
-  res.setHeader("Set-Cookie", cookie);
-}
 
 /* =========================================================
    DATABASE TRANSACTION
@@ -425,13 +318,7 @@ function saveOwnerCookie(res, username, token) {
    3. Leave counter unchanged
    ========================================================= */
 
-async function saveProfile(
-  client,
-  db,
-  profile,
-  editing,
-  tokenHash
-) {
+async function saveProfile(client, db, profile, editing, tokenHash) {
   const users = db.collection(USERS);
 
   const owners = db.collection("profileOwners");
@@ -459,14 +346,11 @@ async function saveProfile(
             projection: {
               _id: 1,
             },
-          }
+          },
         );
 
         if (!user) {
-          throw new ApiError(
-            404,
-            "Profile not found."
-          );
+          throw new ApiError(404, "Profile not found.");
         }
 
         const owner = await owners.findOne(
@@ -474,13 +358,13 @@ async function saveProfile(
             _id: user._id,
             tokenHash,
           },
-          options
+          options,
         );
 
         if (!owner) {
           throw new ApiError(
             403,
-            "Editing access unavailable on this browser."
+            "Editing access unavailable on this browser.",
           );
         }
 
@@ -495,7 +379,7 @@ async function saveProfile(
               updatedAt: now,
             },
           },
-          options
+          options,
         );
 
         return;
@@ -513,7 +397,7 @@ async function saveProfile(
 
           updatedAt: now,
         },
-        options
+        options,
       );
 
       /* -----------------------
@@ -526,40 +410,35 @@ async function saveProfile(
 
           tokenHash,
         },
-        options
+        options,
       );
 
       /* -----------------------
          AUTOMATIC PROFILE COUNT
       ----------------------- */
 
-      const update = await db
-        .collection(COUNTERS)
-        .updateOne(
-          {
-            _id: COUNTER_ID,
+      const update = await db.collection(COUNTERS).updateOne(
+        {
+          _id: COUNTER_ID,
 
-            count: {
-              $gte: 0,
-            },
+          count: {
+            $gte: 0,
           },
-          {
-            $inc: {
-              count: 1,
-            },
+        },
+        {
+          $inc: {
+            count: 1,
+          },
 
-            $set: {
-              updatedAt: now,
-            },
+          $set: {
+            updatedAt: now,
           },
-          options
-        );
+        },
+        options,
+      );
 
       if (update.matchedCount !== 1) {
-        throw new ApiError(
-          503,
-          "Profile counter missing or invalid."
-        );
+        throw new ApiError(503, "Profile counter missing or invalid.");
       }
     });
   } finally {
@@ -572,10 +451,7 @@ async function saveProfile(
    ========================================================= */
 
 export default async function handler(req, res) {
-  res.setHeader(
-    "Cache-Control",
-    "no-store, max-age=0"
-  );
+  res.setHeader("Cache-Control", "no-store, max-age=0");
 
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -589,10 +465,7 @@ export default async function handler(req, res) {
 
   try {
     if (!isObject(req.body)) {
-      throw new ApiError(
-        400,
-        "Invalid request body."
-      );
+      throw new ApiError(400, "Invalid request body.");
     }
 
     const {
@@ -625,12 +498,18 @@ export default async function handler(req, res) {
     const editing = _isEditing === true;
 
     validateUsername(uname);
+    if (dob) {
+      const date = new Date(String(dob) + "T00:00:00Z");
+      if (
+        !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== dob ||
+        date > Date.now() + 86400000
+      )
+        throw new ApiError(400, "Check the birthday.");
+    }
 
     if (!fullName) {
-      throw new ApiError(
-        400,
-        "Please enter your full name."
-      );
+      throw new ApiError(400, "Please enter your full name.");
     }
 
     /* -----------------------
@@ -640,10 +519,7 @@ export default async function handler(req, res) {
     const client = await clientPromise;
 
     if (!process.env.DB_NAME) {
-      throw new ApiError(
-        500,
-        "Database configuration is missing."
-      );
+      throw new ApiError(500, "Database configuration is missing.");
     }
 
     const db = client.db(process.env.DB_NAME);
@@ -662,21 +538,15 @@ export default async function handler(req, res) {
         projection: {
           _id: 1,
         },
-      }
+      },
     );
 
     if (existing && !editing) {
-      throw new ApiError(
-        409,
-        "Username already taken. Please choose another."
-      );
+      throw new ApiError(409, "Username already taken. Please choose another.");
     }
 
     if (!existing && editing) {
-      throw new ApiError(
-        404,
-        "Profile not found."
-      );
+      throw new ApiError(404, "Profile not found.");
     }
 
     /* -----------------------
@@ -688,28 +558,23 @@ export default async function handler(req, res) {
     if (editing) {
       token = req.cookies?.[cookieName(uname)];
 
-      if (
-        !token ||
-        !/^[a-f0-9]{64}$/.test(token)
-      ) {
+      if (!token || !/^[a-f0-9]{64}$/.test(token)) {
         throw new ApiError(
           403,
-          "Editing access is unavailable on this browser."
+          "Editing access is unavailable on this browser.",
         );
       }
 
-      const owner = await db
-        .collection("profileOwners")
-        .findOne({
-          _id: existing._id,
+      const owner = await db.collection("profileOwners").findOne({
+        _id: existing._id,
 
-          tokenHash: hashToken(token),
-        });
+        tokenHash: hashToken(token),
+      });
 
       if (!owner) {
         throw new ApiError(
           403,
-          "You do not have permission to edit this profile."
+          "You do not have permission to edit this profile.",
         );
       }
     } else {
@@ -720,32 +585,23 @@ export default async function handler(req, res) {
        PROFILE DATA
     ----------------------- */
 
-    const safeSocials = prepareSocials(
-      socialProfiles
-    );
+    const safeSocials = prepareSocials(socialProfiles);
 
-    const safeInterests = prepareInterests(
-      interests
-    );
+    const safeInterests = prepareInterests(interests);
 
-    const safeSongUrl = favSongUrl
-      ? validateUrl(favSongUrl)
-      : "";
+    const safeSongUrl = favSongUrl ? validateUrl(favSongUrl) : "";
 
-    const safeSongImage = favSongImage
-      ? validateUrl(favSongImage)
-      : "";
+    const safeSongImage = favSongImage ? validateUrl(favSongImage) : "";
 
     /* -----------------------
        UPLOAD MEDIA
     ----------------------- */
 
-    const [safeAvatar, safeLinks] =
-      await Promise.all([
-        maybeUpload(avatar),
+    const [safeAvatar, safeLinks] = await Promise.all([
+      maybeUpload(avatar),
 
-        prepareLinks(links),
-      ]);
+      prepareLinks(links),
+    ]);
 
     /* -----------------------
        FINAL PROFILE DOCUMENT
@@ -755,6 +611,10 @@ export default async function handler(req, res) {
       username: uname,
 
       name: fullName,
+      mood: Object.hasOwn(moods, req.body.mood)
+        ? String(req.body.mood)
+        : "Dawn",
+      greeting: req.body.greeting === true,
 
       dob: text(dob, 10) || null,
 
@@ -762,9 +622,7 @@ export default async function handler(req, res) {
 
       bio: text(bio, 160),
 
-      aboutme:
-        text(aboutme, 300) ||
-        text(bio, 160),
+      aboutme: text(aboutme, 300) || text(bio, 160),
 
       avatar: safeAvatar,
 
@@ -780,10 +638,7 @@ export default async function handler(req, res) {
 
       favSongUrl: safeSongUrl,
 
-      favSongTrackId: text(
-        favSongTrackId,
-        100
-      ),
+      favSongTrackId: text(favSongTrackId, 100),
 
       favSongImage: safeSongImage,
     };
@@ -792,31 +647,20 @@ export default async function handler(req, res) {
        SAVE TO MONGODB
     ----------------------- */
 
-    await saveProfile(
-      client,
-      db,
-      profile,
-      editing,
-      hashToken(token)
-    );
+    await saveProfile(client, db, profile, editing, hashToken(token));
 
     /* -----------------------
        SAVE BROWSER ACCESS
     ----------------------- */
 
-    saveOwnerCookie(
-      res,
-      uname,
-      token
-    );
+    saveOwnerCookie(res, uname, token);
 
     /* -----------------------
        PUBLIC URL
     ----------------------- */
 
     const base = (
-      process.env.NEXT_PUBLIC_BASE_URL ||
-      "https://linkitin.site"
+      process.env.NEXT_PUBLIC_BASE_URL || "https://linkitin.site"
     ).replace(/\/+$/, "");
 
     /* -----------------------
@@ -825,6 +669,7 @@ export default async function handler(req, res) {
 
     return res.status(editing ? 200 : 201).json({
       success: true,
+      profile,
 
       created: !editing,
 
@@ -849,8 +694,7 @@ export default async function handler(req, res) {
       return res.status(409).json({
         success: false,
 
-        error:
-          "This username is already taken.",
+        error: "This username is already taken.",
       });
     }
 
@@ -870,20 +714,16 @@ export default async function handler(req, res) {
        DATABASE ERRORS
     ----------------------- */
 
-    console.error(
-      "[Linkitin Create API]",
-      {
-        name: error?.name,
-        code: error?.code,
-        message: error?.message,
-      }
-    );
+    console.error("[Linkitin Create API]", {
+      name: error?.name,
+      code: error?.code,
+      message: error?.message,
+    });
 
     return res.status(500).json({
       success: false,
 
-      error:
-        "Unable to save your profile. Please try again.",
+      error: "Unable to save your profile. Please try again.",
     });
   }
 }
