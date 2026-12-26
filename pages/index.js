@@ -868,472 +868,88 @@ function ProfileCount({ paused }) {
   );
 }
 
-function clamp(value, min = 0, max = 1) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function smooth(value) {
-  const t = clamp(value);
-
-  return t * t * (3 - 2 * t);
-}
-
-function windowOpacity(time, start, end, fade) {
-  return Math.min(smooth((time - start) / fade), smooth((end - time) / fade));
-}
-
-function MovingStory({ profile, finish }) {
-  const stage = useRef(null);
-  const route = useRef(null);
-  const flight = useRef(null);
-
-  const intro = useRef(null);
-  const icons = useRef([]);
-  const core = useRef(null);
-  const address = useRef(null);
-  const plane = useRef(null);
-  const destination = useRef(null);
-  const trail = useRef(null);
-  const notification = useRef(null);
-
-  useEffect(() => {
-    const container = stage.current;
-
-    const path = route.current;
-
-    const flightPath = flight.current;
-
-    if (!container || !path || !flightPath) return;
-
-    const total = path.getTotalLength();
-
-    const flightLength = flightPath.getTotalLength();
-
-    let width = container.clientWidth;
-
-    let height = container.clientHeight;
-
-    let frame;
-
-    let start = null;
-
-    let finished = false;
-
-    const duration = 14200;
-
-    function resize() {
-      width = container.clientWidth;
-      height = container.clientHeight;
-    }
-
-    const observer =
-      typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
-
-    observer?.observe(container);
-
-    window.addEventListener("resize", resize);
-
-    const samples = Array.from({ length: 401 }, (_, index) =>
-      path.getPointAtLength((index / 400) * total),
-    );
-
-    function pointAt(progress) {
-      const amount = clamp(progress) * 400;
-
-      const index = Math.floor(amount);
-
-      const a = samples[index];
-
-      const b = samples[Math.min(400, index + 1)];
-
-      const mix = amount - index;
-
-      return {
-        x: a.x + (b.x - a.x) * mix,
-        y: a.y + (b.y - a.y) * mix,
-      };
-    }
-
-    function draw(now) {
-      if (start === null) {
-        start = now;
-      }
-
-      const elapsed = now - start;
-
-      const t = elapsed / 1000;
-
-      const scaleX = width / 400;
-      const scaleY = height / 400;
-
-      if (intro.current) {
-        const opacity = windowOpacity(t, 0, 3.4, 0.55);
-
-        const leave = smooth((t - 2.7) / 0.7);
-
-        intro.current.style.opacity = opacity;
-
-        intro.current.style.transform =
-          "translate(-50%,-50%) translateY(" +
-          (1 - opacity) * 12 +
-          "px) scale(" +
-          (1 - leave * 0.25) +
-          ")";
-      }
-
-      if (trail.current) {
-        const opacity = windowOpacity(t, 2.8, 9.2, 0.7);
-
-        trail.current.style.opacity = opacity * 0.42;
-
-        trail.current.style.strokeDashoffset = String(-t * 23);
-      }
-
-      icons.current.forEach((node, index) => {
-        if (!node) return;
-
-        const delay = index * 0.37;
-
-        const progress = (t - 2.8 - delay) / 4.65;
-
-        if (progress <= 0 || progress >= 1) {
-          node.style.opacity = "0";
-          return;
-        }
-
-        const p = pointAt(progress);
-
-        const x = p.x * scaleX;
-        const y = p.y * scaleY;
-
-        const enter = smooth(progress / 0.09);
-
-        const merge = smooth((progress - 0.83) / 0.17);
-
-        const opacity = enter * (1 - merge);
-
-        const size = (0.72 + enter * 0.28) * (1 - merge * 0.78);
-
-        const rotation = Math.sin(progress * Math.PI * 4) * 7;
-
-        node.style.opacity = String(opacity);
-
-        node.style.transform =
-          "translate3d(" +
-          x +
-          "px," +
-          y +
-          "px,0) translate(-50%,-50%) scale(" +
-          size +
-          ") rotate(" +
-          rotation +
-          "deg)";
-      });
-
-      if (core.current) {
-        const opacity = windowOpacity(t, 6.9, 10.25, 0.5);
-
-        const grow = smooth((t - 7) / 2.4);
-
-        core.current.style.opacity = opacity;
-
-        core.current.style.transform =
-          "translate(-50%,-50%) scale(" +
-          (0.45 + grow * 0.65) +
-          ") rotate(" +
-          (1 - grow) * -35 +
-          "deg)";
-      }
-
-      if (notification.current) {
-        const opacity = windowOpacity(t, 3.2, 8.7, 0.55);
-
-        notification.current.style.opacity = opacity;
-      }
-
-      if (address.current) {
-        const opacity = windowOpacity(t, 9.75, 12.3, 0.42);
-
-        address.current.style.opacity = opacity;
-
-        address.current.style.transform =
-          "translate(-50%,-50%) scale(" + (0.83 + opacity * 0.17) + ")";
-      }
-
-      if (plane.current) {
-        const progress = clamp((t - 11.85) / 1.75);
-
-        const p = flightPath.getPointAtLength(progress * flightLength);
-
-        const opacity = windowOpacity(t, 11.85, 13.65, 0.27);
-
-        plane.current.style.opacity = opacity;
-
-        plane.current.style.transform =
-          "translate3d(" +
-          p.x * scaleX +
-          "px," +
-          p.y * scaleY +
-          "px,0) translate(-50%,-50%) rotate(" +
-          (-12 + progress * 18) +
-          "deg) scale(" +
-          (0.8 + opacity * 0.2) +
-          ")";
-      }
-
-      if (destination.current) {
-        const opacity = windowOpacity(t, 12.65, 14.2, 0.35);
-
-        destination.current.style.opacity = opacity;
-
-        destination.current.style.transform =
-          "translate(-50%,-50%) translateY(" + (1 - opacity) * 12 + "px)";
-      }
-
-      if (elapsed >= duration) {
-        if (!finished) {
-          finished = true;
-          finish();
-        }
-
-        return;
-      }
-
-      frame = requestAnimationFrame(draw);
-    }
-
-    frame = requestAnimationFrame(draw);
-
-    return () => {
-      cancelAnimationFrame(frame);
-
-      observer?.disconnect();
-
-      window.removeEventListener("resize", resize);
-    };
-  }, [profile, finish]);
-
-  return (
-    <div className="movingStory" ref={stage} aria-hidden="true">
-      <svg
-        className="storyPaths"
-        viewBox="0 0 400 400"
-        preserveAspectRatio="none"
-        fill="none"
-      >
-        <path
-          ref={route}
-          d="
-            M -35 82
-            C 54 4, 136 18, 186 79
-            C 244 146, 368 27, 363 116
-            C 359 194, 229 137, 116 156
-            C 5 174, 16 270, 127 275
-            C 218 279, 335 235, 344 304
-            C 353 380, 157 396, 108 321
-            C 54 238, 151 202, 200 200
-          "
-        />
-
-        <path
-          ref={trail}
-          d="
-            M -35 82
-            C 54 4, 136 18, 186 79
-            C 244 146, 368 27, 363 116
-            C 359 194, 229 137, 116 156
-            C 5 174, 16 270, 127 275
-            C 218 279, 335 235, 344 304
-            C 353 380, 157 396, 108 321
-            C 54 238, 151 202, 200 200
-          "
-          stroke={profile.color}
-          strokeWidth="1"
-          strokeDasharray="3 9"
-          strokeLinecap="round"
-          opacity="0"
-        />
-
-        <path
-          ref={flight}
-          d="
-            M 185 218
-            C 255 300, 350 220, 276 165
-            C 196 105, 290 57, 405 13
-          "
-        />
-      </svg>
-
-      <div className="storyIntro" ref={intro}>
-        <div
-          className="storyAvatar"
-          style={{
-            color: profile.color,
-            background: profile.background,
-          }}
-        >
-          <Portrait epic={profile.username === "epic"} />
-        </div>
-
-        <h3>{profile.name}</h3>
-
-        <div
-          className="storyBadge"
-          style={{
-            color: profile.color,
-            borderColor: profile.color,
-          }}
-        >
-          {profile.role}
-        </div>
-
-        <p>{profile.bio}</p>
-      </div>
-
-      {profile.items.map(([icon, color, label], i) => (
-        <div
-          key={icon + i}
-          ref={(element) => {
-            icons.current[i] = element;
-          }}
-          className="travellingIcon"
-          style={{ color }}
-        >
-          <i className={icon} />
-          <small>{label}</small>
-        </div>
-      ))}
-
-      <div className="storyNote" ref={notification}>
-        {profile.role}
-      </div>
-
-      <div className="storyCore" ref={core} style={{ color: profile.color }}>
-        <i className="fas fa-link" />
-      </div>
-
-      <div className="storyAddress" ref={address}>
-        <span>linkitin.site/</span>
-
-        <strong>{profile.username}</strong>
-
-        <div className="storyUnderline" style={{ background: profile.color }} />
-      </div>
-
-      <div className="storyPlane" ref={plane} style={{ color: profile.color }}>
-        <i className="fas fa-paper-plane" />
-      </div>
-
-      <div className="storyDestination" ref={destination}>
-        <i className="fab fa-instagram" style={{ color: "#d94678" }} />
-
-        <i className="fab fa-whatsapp" style={{ color: "#25955c" }} />
-
-        <i className="fab fa-telegram" style={{ color: "#229ed9" }} />
-
-        <i className="fab fa-snapchat" />
-
-        <i className="fas fa-qrcode" />
-      </div>
-    </div>
-  );
-}
-
 function MeetLinkitin({ paused }) {
-  const [ref, visible] = useVisible(0.28);
-
-  const [index, setIndex] = useState(0);
-
-  const [replay, setReplay] = useState(0);
-
-  const [pageVisible, setPageVisible] = useState(true);
-
-  const finish = useRef(() => {
-    setIndex((previous) => (previous + 1) % PROFILES.length);
-  }).current;
-
-  useEffect(() => {
-    function visibility() {
-      setPageVisible(!document.hidden);
-    }
-
-    visibility();
-
-    document.addEventListener("visibilitychange", visibility);
-
-    return () => {
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, []);
-
-  const profile = PROFILES[index];
-
+  const [ref, visible] = useVisible(0.32);
+  const [current, setCurrent] = useState(0);
+  const [cycle, replay] = useState(0);
+  const person = PROFILES[current];
+  const play = visible && !paused;
   return (
-    <section className="meet" id="how">
+    <section id="how" className="meet">
       <p className="kicker">Meet Linkitin</p>
-
       <h2>What is Linkitin?</h2>
-
       <p className="meetText">
-        Linkitin is a personal page you can share with one short link. Start
-        with your name, a few words and a photo.
+        One page for your bio, your favourite song and the things you make.
+        Share it once and friends can follow you, shop your work or book an
+        edit.
       </p>
-
-      <p className="meetText">
-        Friends can follow your socials, play your favourite song or book an
-        edit. See how Muse and Epic put their pages together.
-      </p>
-
-      <div className="story" ref={ref}>
-        {visible && pageVisible && !paused ? (
-          <MovingStory
-            key={profile.username + "-" + replay}
-            profile={profile}
-            finish={finish}
+      <div
+        ref={ref}
+        className="weave"
+        style={{ "--tone": person.color, "--wash": person.background }}
+      >
+        <div
+          key={cycle + "-" + current}
+          className={play ? "strand running" : "strand"}
+        >
+          <div className="weavePerson">
+            <div>
+              <Portrait epic={current === 1} />
+            </div>
+            <h3>{person.name}</h3>
+            <p>{person.bio}</p>
+          </div>
+          <div className="stream" aria-hidden="true">
+            <svg viewBox="0 0 360 168" preserveAspectRatio="none">
+              <path
+                d="M-30 80 Q60 -16 175 64 T390 52"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeDasharray="2 7"
+                strokeLinecap="round"
+              />
+            </svg>
+            {person.items.map(([icon, color, action], i) => (
+              <span key={action} style={{ "--i": i, color }}>
+                <i className={icon} />
+                <b>{action}</b>
+              </span>
+            ))}
+          </div>
+          <div className="resolve">
+            <i className="fas fa-link" />
+            <span>
+              linkitin.site/<b>{person.username}</b>
+            </span>
+          </div>
+          <i aria-hidden="true" className="fas fa-paper-plane sendIt" />
+          <div
+            className="tickLine"
+            onAnimationIteration={() => setCurrent((x) => 1 - x)}
           />
-        ) : (
-          <div className="staticStory">
-            <div
-              className="storyAvatar"
-              style={{
-                background: profile.background,
-                color: profile.color,
+        </div>
+        <div className="weaveControls">
+          {PROFILES.map((item, i) => (
+            <button
+              key={item.name}
+              aria-pressed={i === current}
+              onClick={() => {
+                setCurrent(i);
+                replay((c) => c + 1);
               }}
             >
-              <Portrait epic={profile.username === "epic"} />
-            </div>
-
-            <h3>{profile.name}</h3>
-
-            <p>{profile.role}</p>
-
-            <div className="staticSocials">
-              {profile.items.slice(0, 5).map(([icon, color], i) => (
-                <i key={i} className={icon} style={{ color }} />
-              ))}
-            </div>
-
-            <strong>linkitin.site/{profile.username}</strong>
-          </div>
-        )}
+              {item.name}
+            </button>
+          ))}
+          <button disabled={paused} onClick={() => replay((c) => c + 1)}>
+            <i className="fas fa-rotate-right" /> Replay
+          </button>
+        </div>
       </div>
-
-      <button
-        className="replay"
-        disabled={paused}
-        onClick={() => {
-          setIndex(0);
-          setReplay((previous) => previous + 1);
-        }}
-      >
-        <i className="fas fa-rotate-right" />
-
-        {paused ? "Animations paused" : "Replay animation"}
-      </button>
     </section>
   );
 }
-
 function Feature({ id, label, title, description, children, paused }) {
   const [ref, visible] = useVisible(0.15);
 
@@ -4433,4 +4049,49 @@ body{
 .moodDemo nav button{width:clamp(30px,9vw,42px);height:auto;aspect-ratio:1;border:none;border-radius:50%;cursor:pointer}
 .moodDemo nav button[aria-pressed=true]{outline:1px solid;outline-offset:3px}
 .sharingDemo .shareIcons{flex-wrap:wrap}
+.weave{max-width:620px;width:100%;margin:26px auto 0;text-align:center;isolation:isolate}
+.strand{height:366px;position:relative;overflow:hidden;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:30px;background:radial-gradient(ellipse 52% 48% at 50% 46%,var(--wash),transparent)}
+.weavePerson{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:9px}
+.weavePerson>div{width:84px;height:84px;border:3px solid white;box-shadow:0 9px 24px #29143712;border-radius:50%}
+.weavePerson h3{font:800 33px/1 var(--heading);letter-spacing:-.065em}
+.weavePerson p{padding:0 12px;font-size:16px;line-height:1.5;color:#49414e;text-wrap:balance}
+.stream{position:absolute;inset:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,black 12% 88%,transparent);pointer-events:none}
+.stream svg{position:absolute;top:40%;left:0;width:100%;height:46%;color:var(--tone);opacity:0}
+.stream>span{display:grid;place-items:center;gap:6px;position:absolute;left:0;top:0;width:90px;opacity:0;transform:translate(-50%,-50%)}
+.stream i{font-size:29px;text-shadow:0 3px 10px white}
+.stream b{font-size:13px;white-space:nowrap;color:#312937}
+.resolve{font-size:clamp(21px,5vw,32px);font-weight:500;color:#695f6d;letter-spacing:-.045em;display:flex;align-items:center;gap:10px}
+.resolve b,.resolve i,.sendIt{color:var(--tone)}
+.strand>.sendIt{position:absolute;top:46%;left:45%;font-size:36px;opacity:0}
+.tickLine{position:absolute;bottom:0;width:100%;height:2px;background:var(--tone);opacity:0;transform-origin:left}
+.weaveControls{display:flex;align-items:center;justify-content:center;gap:10px;padding-top:15px}
+.weaveControls button{padding:10px 14px;font-weight:600;font-size:14px;background:transparent;border:0;border-radius:30px;color:#655d69;cursor:pointer}
+.weaveControls button[aria-pressed=true]{background:var(--wash);color:var(--tone)}
+.weaveControls button:last-child{margin-left:12px}
+.running .tickLine{opacity:.28;animation:passTime 12s linear infinite}
+.running .weavePerson{animation:foldIn 12s both}
+.running .weavePerson>*{animation:weaveIn .58s both}
+.running .weavePerson p{animation-delay:.38s}
+.running .weavePerson>div{animation-delay:.86s}
+.running .stream svg{animation:thinLine 12s both}
+.running .stream>span{animation:weavePath 3.9s linear calc(2.25s + var(--i)*.68s) both}
+.running .resolve{position:absolute;top:44%;animation:joinName 12s both}
+.running .sendIt{animation:flyOut 12s both}
+@keyframes passTime{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes weaveIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes foldIn{0%,15%{transform:none}26%,52%{transform:translateY(-89px) scale(.84);opacity:1}66%,100%{transform:translateY(2px) scale(.15);opacity:0}}
+@keyframes thinLine{0%,18%,73%,100%{opacity:0}30%,60%{opacity:.29;stroke-dashoffset:-45}}
+@keyframes weavePath{
+ 0%{left:-15%;top:65%;opacity:0}
+ 12%{left:5%;top:57%;opacity:1}
+ 24%{left:23%;top:52%}
+ 35%{left:40%;top:54%}
+ 50%{left:62%;top:62%}
+ 61%{left:80%;top:66%}
+ 70%{left:89%;top:63%;opacity:1}
+ 80%{left:85%;top:52%;opacity:.7;transform:translate(-50%,-50%) scale(.64)}
+ 100%{left:50%;top:48%;opacity:0;transform:translate(-50%,-50%) scale(.05)}
+}
+@keyframes joinName{0%,65%{opacity:0;transform:scale(.45)}73%,89%{opacity:1;transform:none}93%,100%{opacity:0;transform:scale(.15)}}
+@keyframes flyOut{0%,89%{opacity:0;transform:scale(.2)}93%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(190px,-135px) rotate(12deg)}}
 `;
