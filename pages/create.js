@@ -1,5 +1,9 @@
 import Head from "next/head";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+
+/* =========================================
+   CONFIGURATION
+   ========================================= */
 
 const KEY = "mws_v6";
 const DRAFT = "linkitin_draft";
@@ -18,6 +22,7 @@ const EMPTY = {
   favArtist: "",
   favSongUrl: "",
   favSongTrackId: "",
+  favSongImage: "",
   interests: {
     role: "",
     hobbies: [],
@@ -36,11 +41,11 @@ const EMPTY_LINK = {
 };
 
 const STEPS = [
-  ["Profile", "user"],
-  ["Identity", "certificate"],
-  ["Socials", "at"],
-  ["Links", "link"],
-  ["Publish", "paper-plane"],
+  ["Profile", "id-card"],
+  ["Identity", "wand-magic-sparkles"],
+  ["Socials", "share-nodes"],
+  ["Links", "layer-group"],
+  ["Publish", "globe"],
 ];
 
 const SOCIALS = [
@@ -70,10 +75,10 @@ const SOCIALS = [
 const ROLES =
   "Student,Coder,Software Dev,web_dev:Web Developer,app_dev:App Developer,data_sci:Data Scientist,ai_eng:AI Engineer,DevOps,cybersec:Cyber Security,Trader,Investor,Crypto,Banker,Accountant,fin_analyst:Fin. Analyst,Designer,ui_ux:UI/UX Designer,Creator,Artist,Photographer,Filmmaker,Musician,Writer,Blogger,Influencer,Podcaster,Streamer,Entrepreneur,Business,Manager,Consultant,Marketer,Sales,Lawyer,Architect,Engineer,Researcher,Doctor,Nurse,Pharmacist,Psychologist,Teacher,Professor,Lecturer,Scientist,Athlete,Traveler,Foodie,Chef,Farmer,Gamer,Parent,Volunteer,Model,Editor,Animator,Illustrator,Copywriter,Journalist,Actor,Dancer,Comedian,Life Coach,Nutritionist,Real Estate,event_mgr:Event Manager,Pilot,Electrician,Mechanic,Other"
     .split(",")
-    .map((s) =>
-      s.includes(":")
-        ? s.split(":")
-        : [s.toLowerCase().replace(/ /g, "_"), s]
+    .map((item) =>
+      item.includes(":")
+        ? item.split(":")
+        : [item.toLowerCase().replace(/ /g, "_"), item]
     );
 
 const INTERESTS = {
@@ -102,9 +107,9 @@ const TEMPLATES = [
   ["Custom link", "fas fa-link"],
 ];
 
-/* ========================================
-   STORAGE AND REQUESTS
-   ======================================== */
+/* =========================================
+   STORAGE
+   ========================================= */
 
 function read(key) {
   try {
@@ -152,7 +157,7 @@ async function post(url, body) {
 
   if (!response.ok || data.success === false) {
     const error = new Error(
-      data.error || data.message || `Request failed (${response.status}).`
+      data.error || data.message || "Something went wrong."
     );
 
     error.status = response.status;
@@ -163,9 +168,9 @@ async function post(url, body) {
   return data;
 }
 
-/* ========================================
+/* =========================================
    IMAGE OPTIMISATION
-   ======================================== */
+   ========================================= */
 
 function shrink(file, size) {
   return new Promise((resolve, reject) => {
@@ -194,7 +199,6 @@ function shrink(file, size) {
         const context = canvas.getContext("2d");
 
         context.fillStyle = "#ffffff";
-
         context.fillRect(0, 0, size, size);
 
         context.drawImage(
@@ -211,7 +215,7 @@ function shrink(file, size) {
 
         resolve(canvas.toDataURL("image/jpeg", 0.84));
       } catch {
-        reject(new Error("Couldn’t process this image."));
+        reject(new Error("Couldn’t process the image."));
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -234,9 +238,7 @@ function validAddress(value) {
   if (
     /^[a-z][a-z0-9+.-]*:/i.test(raw) &&
     !/^https?:\/\//i.test(raw)
-  ) {
-    return "";
-  }
+  ) return "";
 
   try {
     const url = new URL(
@@ -257,15 +259,67 @@ function Icon({ name }) {
   return <i aria-hidden="true" className={`fas fa-${name}`} />;
 }
 
-/* ========================================
+/* =========================================
+   SPOTIFY ARTWORK
+   ========================================= */
+
+function SongArtwork({ src, alt }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div className="song-fallback">
+        <i className="fab fa-spotify" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      className="song-artwork"
+      src={src}
+      alt={alt || "Album artwork"}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/* =========================================
    SPOTIFY SEARCH
-   ======================================== */
+   ========================================= */
 
 function Songs({ form, set }) {
   const [query, setQuery] = useState("");
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  function artwork(track) {
+    const values = [
+      track?.image,
+      track?.imageUrl,
+      track?.cover,
+      track?.coverUrl,
+      track?.albumImage,
+      track?.thumbnail,
+      track?.album?.images?.[1]?.url,
+      track?.album?.images?.[0]?.url,
+      track?.images?.[0]?.url,
+    ];
+
+    return (
+      values.find(
+        (value) =>
+          typeof value === "string" &&
+          /^https:\/\//i.test(value)
+      ) || ""
+    );
+  }
 
   useEffect(() => {
     const q = query.trim();
@@ -287,7 +341,10 @@ function Songs({ form, set }) {
       try {
         const response = await fetch(
           `/api/spotify-search?q=${encodeURIComponent(q)}`,
-          { signal: controller.signal }
+          {
+            signal: controller.signal,
+            cache: "no-store",
+          }
         );
 
         if (!response.ok) throw new Error();
@@ -303,11 +360,11 @@ function Songs({ form, set }) {
         setList(tracks);
 
         if (!tracks.length) {
-          setMessage("No songs found.");
+          setMessage("No matching songs found.");
         }
       } catch (error) {
         if (error.name !== "AbortError") {
-          setMessage("Spotify search is unavailable. Try again.");
+          setMessage("Couldn’t search Spotify. Try again.");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -325,50 +382,88 @@ function Songs({ form, set }) {
   function pick(track) {
     set({
       favSong: track?.name || "",
-      favArtist: track?.artist || "",
+      favArtist:
+        track?.artist ||
+        track?.artists?.map((artist) => artist.name).join(", ") ||
+        "",
       favSongTrackId: track?.id || "",
-      favSongUrl: track?.url || "",
+      favSongUrl:
+        track?.url ||
+        track?.external_urls?.spotify ||
+        "",
+      favSongImage: track ? artwork(track) : "",
     });
 
     setQuery("");
     setList([]);
+    setMessage("");
   }
 
   return (
     <div className="song-picker">
-      <h3>
+      <div className="spotify-heading">
         <i className="fab fa-spotify" />
-        Favourite song
-      </h3>
+
+        <div>
+          <h3>Favourite song</h3>
+          <p>Share what you’re listening to.</p>
+        </div>
+      </div>
 
       {form.favSongTrackId ? (
         <div className="selected-song">
-          <i className="fab fa-spotify" />
+          <SongArtwork
+            src={form.favSongImage}
+            alt={form.favSong}
+          />
 
-          <div>
+          <div className="track-info">
             <strong>{form.favSong}</strong>
+
             <small>{form.favArtist}</small>
+
+            <a
+              href={`https://open.spotify.com/track/${encodeURIComponent(
+                form.favSongTrackId
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open Spotify
+            </a>
           </div>
 
           <button
-            className="text-button"
+            className="remove-song"
+            aria-label="Remove selected song"
             onClick={() => pick(null)}
           >
-            Change
+            <Icon name="xmark" />
           </button>
         </div>
       ) : (
         <>
-          <input
-            aria-label="Search Spotify"
-            placeholder="Search Spotify for a song"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="search-field">
+            <Icon name="magnifying-glass" />
 
-          {loading && <p className="hint">Searching Spotify…</p>}
+            <input
+              value={query}
+              aria-label="Search Spotify"
+              placeholder="Search songs or artists"
+              autoComplete="off"
+              onChange={(e) => setQuery(e.target.value)}
+            />
 
-          {message && <p className="hint">{message}</p>}
+            {loading && (
+              <i className="fas fa-circle-notch fa-spin" />
+            )}
+          </div>
+
+          {message && (
+            <p className="hint" role="status">
+              {message}
+            </p>
+          )}
 
           <div className="song-results">
             {list.map((track) => (
@@ -376,11 +471,20 @@ function Songs({ form, set }) {
                 key={track.id}
                 onClick={() => pick(track)}
               >
-                <i className="fab fa-spotify" />
+                <SongArtwork
+                  src={artwork(track)}
+                  alt={track.name}
+                />
 
-                <div>
+                <div className="track-info">
                   <strong>{track.name}</strong>
-                  <small>{track.artist}</small>
+
+                  <small>
+                    {track.artist ||
+                      track.artists
+                        ?.map((artist) => artist.name)
+                        .join(", ")}
+                  </small>
                 </div>
 
                 <Icon name="plus" />
@@ -393,9 +497,9 @@ function Songs({ form, set }) {
   );
 }
 
-/* ========================================
-   INTEREST PICKER
-   ======================================== */
+/* =========================================
+   INTERESTS
+   ========================================= */
 
 function Picker({ title, options, picked, toggle }) {
   const [custom, setCustom] = useState("");
@@ -414,6 +518,7 @@ function Picker({ title, options, picked, toggle }) {
     <details className="interest-picker">
       <summary>
         <span>{title}</span>
+
         <small>{picked.length} selected</small>
       </summary>
 
@@ -434,8 +539,8 @@ function Picker({ title, options, picked, toggle }) {
         <input
           value={custom}
           maxLength={40}
-          aria-label={`Add your own ${title}`}
           placeholder="Add your own"
+          aria-label={`Add your own ${title}`}
           onChange={(e) => setCustom(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -453,17 +558,16 @@ function Picker({ title, options, picked, toggle }) {
   );
 }
 
-/* ========================================
+/* =========================================
    SOCIAL EDITOR
-   ======================================== */
+   ========================================= */
 
 function SocialEditor({ form, set }) {
   const [search, setSearch] = useState("");
 
   const [open, setOpen] = useState(() =>
-    SOCIALS.filter(([key]) => form.socialProfiles[key]).map(
-      ([key]) => key
-    )
+    SOCIALS.filter(([key]) => form.socialProfiles[key])
+      .map(([key]) => key)
   );
 
   const filtered = SOCIALS.filter(([key, title]) =>
@@ -473,24 +577,25 @@ function SocialEditor({ form, set }) {
   function update(key, value) {
     const profiles = { ...form.socialProfiles };
 
-    if (value) {
-      profiles[key] = value;
-    } else {
-      delete profiles[key];
-    }
+    if (value) profiles[key] = value;
+    else delete profiles[key];
 
     set({ socialProfiles: profiles });
   }
 
   return (
     <>
-      <input
-        type="search"
-        placeholder="Search social platforms"
-        value={search}
-        aria-label="Search social platforms"
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div className="search-field">
+        <Icon name="magnifying-glass" />
+
+        <input
+          type="search"
+          placeholder="Search social platforms"
+          value={search}
+          aria-label="Search social platforms"
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
 
       <div className="social-list">
         {filtered.map(([key, label, icon, color]) => {
@@ -501,13 +606,13 @@ function SocialEditor({ form, set }) {
               <button
                 className="social-heading"
                 aria-expanded={active}
-                onClick={() => {
+                onClick={() =>
                   setOpen(
                     active
                       ? open.filter((item) => item !== key)
                       : [...open, key]
-                  );
-                }}
+                  )
+                }
               >
                 <i className={icon} style={{ color }} />
 
@@ -555,15 +660,15 @@ function SocialEditor({ form, set }) {
       </div>
 
       {!filtered.length && (
-        <p className="hint">No matching platform.</p>
+        <p className="hint">No matching platforms.</p>
       )}
     </>
   );
 }
 
-/* ========================================
+/* =========================================
    MAIN CREATE PAGE
-   ======================================== */
+   ========================================= */
 
 export default function Create() {
   const [view, setView] = useState("loading");
@@ -589,8 +694,7 @@ export default function Create() {
   const [storageWarning, setStorageWarning] = useState(false);
 
   const [roleSearch, setRoleSearch] = useState("");
-
-  const top = useRef(null);
+  const [showAllRoles, setShowAllRoles] = useState(false);
 
   const editing = Boolean(saved);
 
@@ -602,7 +706,8 @@ export default function Create() {
     ([key]) => key === form.interests.role
   )?.[1];
 
-  const address = saved?.publishedUrl ||
+  const address =
+    saved?.publishedUrl ||
     `https://linkitin.site/${saved?.username || ""}`;
 
   const encoded = encodeURIComponent(address);
@@ -625,11 +730,11 @@ export default function Create() {
     complete.filter(Boolean).length / complete.length * 100
   );
 
-  const validUsername = /^[a-z0-9_-]{3,24}$/.test(form.username);
+  const ready =
+    /^[a-z0-9_-]{3,24}$/.test(form.username) &&
+    Boolean(form.name.trim());
 
-  const ready = validUsername && Boolean(form.name.trim());
-
-  /* LOAD EXISTING PAGE OR DRAFT */
+  /* LOAD PROFILE OR DRAFT */
 
   useEffect(() => {
     const existing = read(KEY);
@@ -672,7 +777,7 @@ export default function Create() {
     setView("form");
   }, []);
 
-  /* AUTO SAVE DRAFT */
+  /* AUTO SAVE */
 
   useEffect(() => {
     if (view !== "form" || editing) return;
@@ -680,7 +785,7 @@ export default function Create() {
     setDraftError(!write(DRAFT, form));
   }, [form, editing, view]);
 
-  /* LOAD ANALYTICS */
+  /* ANALYTICS */
 
   useEffect(() => {
     if (view !== "home" || !saved) return;
@@ -699,7 +804,6 @@ export default function Create() {
     )
       .then((response) => {
         if (!response.ok) throw new Error();
-
         return response.json();
       })
       .then((data) => {
@@ -722,6 +826,15 @@ export default function Create() {
       return;
     }
 
+    if (
+      step === 3 &&
+      next > step &&
+      (link.title.trim() || link.url.trim())
+    ) {
+      setError("Save or cancel your current link before continuing.");
+      return;
+    }
+
     setError("");
     setStep(next);
 
@@ -733,7 +846,7 @@ export default function Create() {
     });
   }
 
-  /* PHOTO */
+  /* UPLOAD */
 
   async function upload(file, isLink = false) {
     if (!file || busy) return;
@@ -790,13 +903,13 @@ export default function Create() {
       });
 
       if (!result.bio || typeof result.bio !== "string") {
-        throw new Error("No bio was returned.");
+        throw new Error();
       }
 
       set({ aboutme: result.bio.slice(0, 300) });
     } catch {
       setError(
-        "Couldn’t generate a bio. Try again or write your own."
+        "Couldn’t generate your bio. Try again or write your own."
       );
     } finally {
       setBusy("");
@@ -873,22 +986,21 @@ export default function Create() {
         _isEditing: editing,
       });
 
-      const fallback = `${window.location.origin}/${encodeURIComponent(
-        data.username
-      )}`;
+      const fallback =
+        `${window.location.origin}/${encodeURIComponent(data.username)}`;
 
       let publishedUrl = fallback;
 
       if (result.url) {
         try {
-          const candidate = new URL(result.url, window.location.origin);
+          const candidate = new URL(
+            result.url,
+            window.location.origin
+          );
 
           if (
-            ["http:", "https:"].includes(candidate.protocol) &&
-            (
-              candidate.origin === window.location.origin ||
-              candidate.origin === "https://linkitin.site"
-            )
+            candidate.origin === window.location.origin ||
+            candidate.origin === "https://linkitin.site"
           ) {
             publishedUrl = candidate.href;
           }
@@ -903,9 +1015,7 @@ export default function Create() {
 
       const stored = write(KEY, profile);
 
-      if (stored) {
-        write(DRAFT, null);
-      }
+      if (stored) write(DRAFT, null);
 
       setStorageWarning(!stored);
       setSaved(profile);
@@ -936,7 +1046,7 @@ export default function Create() {
     }
   }
 
-  /* SHARING */
+  /* SHARE */
 
   function track() {
     if (!saved) return;
@@ -950,7 +1060,9 @@ export default function Create() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(address);
+
       setNote("Link copied successfully.");
+
       track();
     } catch {
       setNote(`Copy this address — ${address}`);
@@ -958,10 +1070,7 @@ export default function Create() {
   }
 
   async function share() {
-    if (!navigator.share) {
-      await copy();
-      return;
-    }
+    if (!navigator.share) return copy();
 
     try {
       await navigator.share({
@@ -1037,16 +1146,24 @@ export default function Create() {
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
 
-      <main className="create-page" ref={top}>
+      <main className="create-page">
         <div className="background" aria-hidden="true" />
 
         <div className="shell">
           <header className="create-header">
-            <a className="logo" href="/">Linkitin</a>
+            <a className="logo" href="/">
+              Linkitin
+            </a>
 
             {view === "form" && (
               <span className="save-status">
-                <Icon name={draftError ? "triangle-exclamation" : "check"} />
+                <Icon
+                  name={
+                    draftError
+                      ? "triangle-exclamation"
+                      : "check"
+                  }
+                />
 
                 {editing
                   ? "Editing"
@@ -1064,9 +1181,7 @@ export default function Create() {
             </div>
           )}
 
-          {/* =====================================
-              OWNER DASHBOARD
-              ===================================== */}
+          {/* OWNER DASHBOARD */}
 
           {view === "home" && saved && (
             <div className="dashboard">
@@ -1075,7 +1190,7 @@ export default function Create() {
                   <img
                     className="profile-image"
                     src={saved.avatar}
-                    alt=""
+                    alt="Your profile"
                   />
                 ) : (
                   <div className="profile-image initial">
@@ -1138,7 +1253,7 @@ export default function Create() {
                     onClick={() => setQr((old) => !old)}
                   >
                     <Icon name="qrcode" />
-                    QR
+                    QR code
                   </button>
                 </div>
               </div>
@@ -1220,8 +1335,7 @@ export default function Create() {
                 <h2>Page settings</h2>
 
                 <p className="hint">
-                  Keep this browser’s data to retain your editing
-                  access.
+                  Keep this browser’s data to retain your editing access.
                 </p>
 
                 {!confirmDelete ? (
@@ -1253,14 +1367,16 @@ export default function Create() {
                         disabled={Boolean(busy)}
                         onClick={removePage}
                       >
-                        {busy === "delete" ? "Deleting…" : "Delete forever"}
+                        {busy === "delete"
+                          ? "Deleting…"
+                          : "Delete forever"}
                       </button>
                     </div>
                   </div>
                 )}
 
                 {error && (
-                  <p role="alert" className="error">
+                  <p className="error" role="alert">
                     {error}
                   </p>
                 )}
@@ -1268,29 +1384,29 @@ export default function Create() {
             </div>
           )}
 
-          {/* =====================================
-              CREATION EXPERIENCE
-              ===================================== */}
+          {/* CREATION EXPERIENCE */}
 
           {view === "form" && (
             <div className="builder">
               <div className="builder-title">
-                <small>
-                  {editing ? "YOUR LINKITIN" : "LET’S GET STARTED"}
-                </small>
-
                 <h1>
-                  {editing ? "Edit your page." : "Make it yours."}
+                  {editing
+                    ? "Update your Linkitin."
+                    : "Build your Linkitin."}
                 </h1>
 
-                <div className="chosen-address">
-                  <Icon name="link" />
+                <p className="builder-description">
+                  A personal page that brings everything together.
+                </p>
 
+                <div className="chosen-address">
                   <span>linkitin.site/{form.username}</span>
 
                   {!editing && (
                     <a
-                      href={`/?username=${encodeURIComponent(form.username)}`}
+                      href={`/?username=${encodeURIComponent(
+                        form.username
+                      )}`}
                     >
                       Change
                     </a>
@@ -1323,37 +1439,39 @@ export default function Create() {
               </div>
 
               <section className="step-content" key={step}>
-                {/* PROFILE */}
+                {/* STEP 1 */}
 
                 {step === 0 && (
                   <>
-                    <div className="section-title">
-                      <h2>Start with yourself.</h2>
+                    <div className="profile-intro">
+                      <h2>Introduce yourself.</h2>
 
-                      <p>
-                        Add the details you want visitors to see.
-                      </p>
+                      <p>Start with a photo and your name.</p>
                     </div>
 
                     <div className="photo-editor">
                       <label className="photo-button">
                         {form.avatar ? (
-                          <img src={form.avatar} alt="Your profile" />
+                          <img
+                            src={form.avatar}
+                            alt="Your profile"
+                          />
                         ) : (
                           <div className="photo-placeholder">
                             {form.name
                               ? form.name.charAt(0).toUpperCase()
-                              : <Icon name="user" />}
+                              : <Icon name="camera" />}
                           </div>
                         )}
 
                         <span className="camera">
-                          <Icon name="camera" />
+                          <Icon name={form.avatar ? "pen" : "plus"} />
                         </span>
 
                         <input
                           type="file"
                           accept="image/*"
+                          aria-label="Upload profile photo"
                           disabled={Boolean(busy)}
                           onChange={(e) => {
                             upload(e.target.files?.[0]);
@@ -1362,12 +1480,16 @@ export default function Create() {
                         />
                       </label>
 
-                      <div>
-                        <strong>Profile photo</strong>
+                      <div className="photo-text">
+                        <strong>
+                          {busy === "image"
+                            ? "Processing photo…"
+                            : form.avatar
+                            ? "Change your photo"
+                            : "Add a profile photo"}
+                        </strong>
 
-                        <p className="hint">
-                          Tap to upload a photo.
-                        </p>
+                        <p>JPG, PNG or WebP · Up to 12 MB</p>
 
                         {form.avatar && (
                           <button
@@ -1388,117 +1510,173 @@ export default function Create() {
                         maxLength={60}
                         autoComplete="name"
                         placeholder="Your name"
-                        onChange={(e) => set({ name: e.target.value })}
+                        onChange={(e) =>
+                          set({ name: e.target.value })
+                        }
                       />
                     </label>
 
-                    <div className="field-grid">
-                      <label className="field">
-                        Location
+                    <label className="field">
+                      Location
 
-                        <input
-                          value={form.location}
-                          maxLength={60}
-                          placeholder="Sagara, Karnataka"
-                          onChange={(e) =>
-                            set({ location: e.target.value })
-                          }
-                        />
-                      </label>
+                      <input
+                        value={form.location}
+                        maxLength={60}
+                        placeholder="Sagara, Karnataka"
+                        onChange={(e) =>
+                          set({ location: e.target.value })
+                        }
+                      />
+                    </label>
 
-                      <label className="field">
-                        Birthday (optional)
+                    <label className="field">
+                      <span>
+                        Birthday <small>Optional</small>
+                      </span>
 
-                        <input
-                          type="date"
-                          value={form.dob}
-                          max={new Date().toISOString().slice(0, 10)}
-                          onChange={(e) => set({ dob: e.target.value })}
-                        />
-                      </label>
-                    </div>
-
-                    <p className="hint">
-                      Only enter personal details you’re comfortable
-                      sharing with the service.
-                    </p>
+                      <input
+                        type="date"
+                        value={form.dob}
+                        max={new Date().toISOString().slice(0, 10)}
+                        onChange={(e) =>
+                          set({ dob: e.target.value })
+                        }
+                      />
+                    </label>
 
                     <Songs form={form} set={set} />
                   </>
                 )}
 
-                {/* IDENTITY */}
+                {/* STEP 2 */}
 
                 {step === 1 && (
                   <>
                     <div className="section-title">
-                      <h2>What makes you, you?</h2>
+                      <h2>Tell your story.</h2>
 
                       <p>
-                        Choose a badge and tell your story.
+                        Choose a badge, write your introduction
+                        and share a few things you love.
                       </p>
                     </div>
 
-                    <h3>Claim your badge</h3>
+                    <div className="badge-editor">
+                      <div className="subheading">
+                        <h3>Choose your badge</h3>
 
-                    {role && (
-                      <div className="chosen-badge">
-                        <Icon name="certificate" />
-
-                        {role}
-
-                        <button
-                          aria-label="Remove badge"
-                          onClick={() =>
-                            set({
-                              interests: {
-                                ...form.interests,
-                                role: "",
-                              },
-                            })
-                          }
-                        >
-                          <Icon name="xmark" />
-                        </button>
+                        <small>{ROLES.length} badges</small>
                       </div>
-                    )}
 
-                    <input
-                      type="search"
-                      value={roleSearch}
-                      placeholder="Search badges"
-                      aria-label="Search badges"
-                      onChange={(e) => setRoleSearch(e.target.value)}
-                    />
+                      <p className="sub-description">
+                        Pick the one that describes you best.
+                      </p>
 
-                    <div className="chips role-options">
-                      {filteredRoles.map(([key, title]) => (
+                      {role && (
+                        <div className="chosen-badge">
+                          <Icon name="certificate" />
+
+                          {role}
+
+                          <button
+                            aria-label="Remove badge"
+                            onClick={() =>
+                              set({
+                                interests: {
+                                  ...form.interests,
+                                  role: "",
+                                },
+                              })
+                            }
+                          >
+                            <Icon name="xmark" />
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="search-field">
+                        <Icon name="magnifying-glass" />
+
+                        <input
+                          type="search"
+                          value={roleSearch}
+                          placeholder="Search badges"
+                          aria-label="Search badges"
+                          onChange={(e) =>
+                            setRoleSearch(e.target.value)
+                          }
+                        />
+                      </div>
+
+                      <div className="chips role-options">
+                        {(showAllRoles || roleSearch
+                          ? filteredRoles
+                          : filteredRoles.slice(0, 12)
+                        ).map(([key, title]) => (
+                          <button
+                            key={key}
+                            className={`chip ${
+                              form.interests.role === key
+                                ? "selected"
+                                : ""
+                            }`}
+                            aria-pressed={form.interests.role === key}
+                            onClick={() =>
+                              set({
+                                interests: {
+                                  ...form.interests,
+                                  role:
+                                    form.interests.role === key
+                                      ? ""
+                                      : key,
+                                },
+                              })
+                            }
+                          >
+                            {form.interests.role === key && (
+                              <Icon name="check" />
+                            )}
+
+                            {title}
+                          </button>
+                        ))}
+                      </div>
+
+                      {!roleSearch && filteredRoles.length > 12 && (
                         <button
-                          key={key}
-                          className={`chip ${
-                            form.interests.role === key ? "selected" : ""
-                          }`}
-                          aria-pressed={form.interests.role === key}
+                          className="show-badges"
                           onClick={() =>
-                            set({
-                              interests: {
-                                ...form.interests,
-                                role:
-                                  form.interests.role === key
-                                    ? ""
-                                    : key,
-                              },
-                            })
+                            setShowAllRoles((old) => !old)
                           }
                         >
-                          {title}
+                          {showAllRoles
+                            ? "Show fewer badges"
+                            : `Explore ${filteredRoles.length - 12} more badges`}
+
+                          <Icon
+                            name={
+                              showAllRoles
+                                ? "chevron-up"
+                                : "chevron-down"
+                            }
+                          />
                         </button>
-                      ))}
+                      )}
+
+                      {!filteredRoles.length && (
+                        <p className="hint">
+                          No matching badges. Try another search.
+                        </p>
+                      )}
                     </div>
 
                     <div className="divider" />
 
-                    <h3>Write your introduction</h3>
+                    <h3>Your introduction</h3>
+
+                    <p className="sub-description">
+                      Write your own bio or let AI help you get started.
+                    </p>
 
                     <label className="field">
                       A little about you
@@ -1506,8 +1684,10 @@ export default function Create() {
                       <input
                         value={form.bio}
                         maxLength={160}
-                        placeholder="I love coding, singing and travelling"
-                        onChange={(e) => set({ bio: e.target.value })}
+                        placeholder="I love coding, music and travelling"
+                        onChange={(e) =>
+                          set({ bio: e.target.value })
+                        }
                       />
                     </label>
 
@@ -1516,11 +1696,17 @@ export default function Create() {
                       disabled={Boolean(busy) || !form.bio.trim()}
                       onClick={writeBio}
                     >
-                      <Icon name="wand-magic-sparkles" />
+                      <i
+                        className={
+                          busy === "bio"
+                            ? "fas fa-circle-notch fa-spin"
+                            : "fas fa-wand-magic-sparkles"
+                        }
+                      />
 
                       {busy === "bio"
-                        ? "Writing your bio…"
-                        : "Write my bio with AI"}
+                        ? "Writing your introduction…"
+                        : "Generate my bio"}
                     </button>
 
                     <label className="field">
@@ -1530,8 +1716,10 @@ export default function Create() {
                         rows={5}
                         maxLength={300}
                         value={form.aboutme}
-                        placeholder="Write your own introduction or generate one above."
-                        onChange={(e) => set({ aboutme: e.target.value })}
+                        placeholder="Tell people something about yourself."
+                        onChange={(e) =>
+                          set({ aboutme: e.target.value })
+                        }
                       />
 
                       <small className="counter">
@@ -1543,8 +1731,8 @@ export default function Create() {
 
                     <h3>Things you love</h3>
 
-                    <p className="hint">
-                      Select your interests or add something new.
+                    <p className="sub-description">
+                      Choose your interests or add your own.
                     </p>
 
                     {Object.entries(INTERESTS).map(([key, values]) => (
@@ -1553,22 +1741,24 @@ export default function Create() {
                         title={key}
                         options={values.split(",")}
                         picked={form.interests[key] || []}
-                        toggle={(value) => toggleInterest(key, value)}
+                        toggle={(value) =>
+                          toggleInterest(key, value)
+                        }
                       />
                     ))}
                   </>
                 )}
 
-                {/* SOCIALS */}
+                {/* STEP 3 */}
 
                 {step === 2 && (
                   <>
                     <div className="section-title">
-                      <h2>Where can people find you?</h2>
+                      <h2>Connect your world.</h2>
 
                       <p>
-                        Select a platform to add your account.
-                        You’ve added {socialCount}.
+                        Choose the platforms where people can
+                        find you. You’ve added {socialCount}.
                       </p>
                     </div>
 
@@ -1576,12 +1766,12 @@ export default function Create() {
                   </>
                 )}
 
-                {/* LINKS */}
+                {/* STEP 4 */}
 
                 {step === 3 && (
                   <>
                     <div className="section-title">
-                      <h2>Give visitors somewhere to go.</h2>
+                      <h2>Share what you do.</h2>
 
                       <p>
                         Promote your shop, portfolio, videos,
@@ -1666,12 +1856,15 @@ export default function Create() {
                         {editIndex !== null ? "Save link" : "Add link"}
                       </button>
 
-                      {editIndex !== null && (
+                      {(editIndex !== null ||
+                        link.title ||
+                        link.url) && (
                         <button
                           className="secondary"
                           onClick={() => {
                             setLink(EMPTY_LINK);
                             setEditIndex(null);
+                            setError("");
                           }}
                         >
                           Cancel
@@ -1744,16 +1937,14 @@ export default function Create() {
                   </>
                 )}
 
-                {/* PUBLISH */}
+                {/* STEP 5 */}
 
                 {step === 4 && (
                   <>
                     <div className="section-title">
                       <h2>Ready to meet the world?</h2>
 
-                      <p>
-                        Review your details before publishing.
-                      </p>
+                      <p>Review your details before publishing.</p>
                     </div>
 
                     <div className="publish-summary">
@@ -1761,7 +1952,7 @@ export default function Create() {
                         <img
                           className="profile-image"
                           src={form.avatar}
-                          alt=""
+                          alt="Your profile"
                         />
                       ) : (
                         <div className="profile-image initial">
@@ -1783,6 +1974,20 @@ export default function Create() {
                       <p className="summary-bio">
                         {form.aboutme || form.bio}
                       </p>
+
+                      {form.favSongTrackId && (
+                        <div className="summary-song">
+                          <SongArtwork
+                            src={form.favSongImage}
+                            alt={form.favSong}
+                          />
+
+                          <div>
+                            <strong>{form.favSong}</strong>
+                            <small>{form.favArtist}</small>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="completion">
@@ -1823,8 +2028,8 @@ export default function Create() {
                     <p className="access-note">
                       <Icon name="shield-halved" />
 
-                      Your page will be public. Keep your
-                      current browser’s data to retain editing access.
+                      Your page will be public. Keep your current
+                      browser’s data to retain editing access.
                     </p>
 
                     {!ready && (
@@ -1838,7 +2043,13 @@ export default function Create() {
                       disabled={!ready || Boolean(busy)}
                       onClick={publish}
                     >
-                      <Icon name={busy ? "circle-notch" : "paper-plane"} />
+                      <i
+                        className={
+                          busy === "publish"
+                            ? "fas fa-circle-notch fa-spin"
+                            : "fas fa-globe"
+                        }
+                      />
 
                       {busy === "publish"
                         ? "Publishing…"
@@ -1911,6 +2122,8 @@ export default function Create() {
                     setView("home");
                     setError("");
                     setStep(0);
+                    setEditIndex(null);
+                    setLink(EMPTY_LINK);
                   }}
                 >
                   Cancel editing
@@ -1936,20 +2149,20 @@ export default function Create() {
   );
 }
 
-/* ========================================
-   CREATE PAGE STYLES
-   ======================================== */
+/* =========================================
+   COMPLETE CREATE PAGE CSS
+   ========================================= */
 
 const CSS = `
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
-.create-page{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;font:400 16px/1.6 'DM Sans',sans-serif;--heading:'Plus Jakarta Sans',sans-serif;--purple:#8654b7;--line:#e9e9e9;--muted:#717171}
+.create-page{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;font:400 16px/1.6 'DM Sans',sans-serif;--heading:'Plus Jakarta Sans',sans-serif;--purple:#8658b5;--line:#ebebeb;--muted:#737373}
 .create-page h1,.create-page h2,.create-page h3,.create-page p{margin:0}
-.create-page h1,.create-page h2,.create-page h3{font-family:var(--heading);letter-spacing:-.05em;line-height:1.2}
-.create-page h1{font-size:clamp(38px,5vw,58px);font-weight:800;letter-spacing:-.065em}
-.create-page h2{font-size:clamp(27px,3vw,34px);font-weight:800}
-.create-page h3{font-size:19px;font-weight:700}
+.create-page h1,.create-page h2,.create-page h3{font-family:var(--heading);letter-spacing:-.035em;line-height:1.23}
+.create-page h1{font-size:clamp(35px,5vw,52px);font-weight:800;letter-spacing:-.048em}
+.create-page h2{font-size:clamp(27px,3.6vw,34px);font-weight:800}
+.create-page h3{font-size:20px;font-weight:700}
 .create-page a{color:inherit;text-decoration:none}
 .create-page button,.create-page input,.create-page textarea{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 .create-page button{cursor:pointer;background:none;border:0;padding:0}
@@ -1957,62 +2170,70 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .create-page small{font-size:13px;color:#888}
 .create-page :focus-visible{outline:3px solid #ac8ccb;outline-offset:4px}
 .create-page ::selection{background:#eadff7}
-.create-page .background{position:absolute;z-index:-1;inset:0 0 auto;height:480px;background:radial-gradient(ellipse at 75% 0%,#f7ddd1,transparent 58%),radial-gradient(ellipse at 18% 0%,#e7daf4,transparent 60%);mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
-.shell{max-width:760px;margin:auto;padding:0 28px}
-.create-header{display:flex;align-items:center;justify-content:space-between;padding:30px 0}
-.logo{font-family:var(--heading);font-size:27px;font-weight:800;letter-spacing:-.085em}
-.save-status{display:flex;align-items:center;gap:7px;font-size:13px;color:#707070}
+
+.background{position:absolute;z-index:-1;inset:0 0 auto;height:420px;background:radial-gradient(ellipse at 77% 0%,#f7ded2,transparent 57%),radial-gradient(ellipse at 18% 0%,#e7dcf3,transparent 60%);mask-image:linear-gradient(#000,transparent);-webkit-mask-image:linear-gradient(#000,transparent)}
+.shell{width:100%;max-width:720px;margin:auto;padding:0 26px}
+.create-header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:30px 0 22px}
+.logo{display:inline-block;font-family:var(--heading);font-size:32px;font-weight:800;line-height:1.3;letter-spacing:-.062em;color:#111!important;padding:2px 3px 5px 0;overflow:visible}
+.save-status{display:flex;align-items:center;gap:6px;font-size:13px;color:#777}
 .save-status i{color:#8d62b7;font-size:12px}
 
 .loading{min-height:55vh;display:flex;justify-content:center;align-items:center;gap:12px;color:#777}
 .builder,.dashboard{animation:rise .5s ease both}
-.builder-title{text-align:center;margin:48px 0 40px}
-.builder-title>small{font-size:11px;font-weight:700;letter-spacing:.15em;color:#8b60ad;display:block;margin-bottom:12px}
-.chosen-address{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:17px;font-size:15px;color:#666;overflow-wrap:anywhere}
-.chosen-address>i{color:#8958b8}
-.chosen-address>a{font-size:13px;font-weight:600;color:#8859b6}
+.builder-title{text-align:center;margin:32px 0 34px}
+.builder-description{color:#737373;font-size:16px;line-height:1.6;margin:12px auto 0!important;max-width:380px;text-wrap:balance}
+.chosen-address{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:17px;font-size:15px;color:#666;overflow-wrap:anywhere}
+.chosen-address>a{font-size:13px;font-weight:700;color:#8859b6}
 .chosen-address span{min-width:0;overflow-wrap:anywhere}
 
 .steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:#919191;font-size:13px;font-weight:500;padding:12px 4px;transition:color .25s,transform .25s}
-.steps button>i{font-size:19px}
-.steps button.active{color:#171717;font-weight:700;transform:translateY(-2px)}
-.steps button.active>i{color:#8958b8}
+.steps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#8b8b8b;font-size:13px;font-weight:500;padding:13px 2px;transition:color .25s}
+.steps button>i{font-size:20px;height:24px;display:grid;place-items:center;transition:transform .3s,color .3s}
+.steps button.active{color:#171717;font-weight:700}
+.steps button.active>i{color:#8958b8;transform:scale(1.12)}
 .step-progress{height:3px;background:#eee;width:100%;border-radius:10px;overflow:hidden;margin-top:7px}
-.step-progress span{display:block;height:100%;background:#a982c8;border-radius:10px;transition:width .4s ease}
+.step-progress span{display:block;height:100%;background:#ab86ca;border-radius:10px;transition:width .45s cubic-bezier(.2,.75,.3,1)}
 
-.step-content{padding:38px 0 20px;animation:rise .4s ease both}
-.section-title{margin-bottom:30px}
-.section-title p{color:#737373;margin-top:10px;font-size:16px;line-height:1.6}
-.field{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600;margin:20px 0}
-.create-page input:not([type=file]),.create-page textarea{display:block;width:100%;min-width:0;padding:14px 16px;border:1px solid #dedede;background:#fff;border-radius:15px;outline:none;font-size:16px;font-weight:400;transition:border-color .25s,box-shadow .25s}
-.create-page input:not([type=file]){min-height:52px}
-.create-page textarea{resize:vertical;min-height:125px;line-height:1.65}
+.step-content{padding:37px 0 23px;animation:rise .4s ease both}
+.section-title{margin-bottom:32px}
+.section-title p{color:#737373;margin-top:12px;font-size:16px;line-height:1.6}
+.profile-intro{text-align:center;margin-bottom:25px}
+.profile-intro p{margin-top:10px;font-size:16px;color:#777}
+
+.field{display:flex;flex-direction:column;gap:10px;font-size:15px;font-weight:600;margin:23px 0;letter-spacing:-.01em}
+.field>span{display:flex;align-items:center;justify-content:space-between}
+.field>span small{font-weight:400}
+.create-page input:not([type=file]),.create-page textarea{display:block;width:100%;min-width:0;padding:14px 16px;border:1px solid #dedede;border-radius:15px;background:#fff;outline:none;font-size:16px;font-weight:400;transition:border-color .25s,box-shadow .25s}
+.create-page input:not([type=file]){min-height:53px}
+.create-page textarea{resize:vertical;min-height:145px;line-height:1.7}
 .create-page input:focus,.create-page textarea:focus{border-color:#b9a2ce;box-shadow:0 0 0 4px #f3eef8}
 .create-page input::placeholder,.create-page textarea::placeholder{color:#aaa}
-.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
-.field-grid .field{margin:0}
+.create-page input[type=date]{appearance:none;-webkit-appearance:none;display:block;width:100%;min-width:0}
+.create-page input[type=date]::-webkit-date-and-time-value{text-align:left}
 .hint{font-size:13px!important;color:#777;margin-top:8px!important;line-height:1.55}
 .error{color:#b73746;font-size:14px;margin-top:15px!important;font-weight:500;overflow-wrap:anywhere}
 .success{color:#8054ae;font-size:14px;margin-top:12px!important;overflow-wrap:anywhere}
 .counter{text-align:right;font-weight:400}
-.divider{height:1px;background:#eee;margin:30px 0}
+.divider{height:1px;background:#eee;margin:37px 0}
 
-.photo-editor{display:flex;align-items:center;gap:20px;margin:26px 0}
-.photo-button{position:relative;cursor:pointer;flex-shrink:0}
-.photo-button>img,.photo-placeholder,.profile-image{display:grid;place-items:center;width:100px;height:100px;border-radius:50%;object-fit:cover;background:#eee5f8;color:#8458b0;font-size:35px;font-weight:800;border:3px solid #fff;box-shadow:0 0 0 1px #e9e9e9}
+.photo-editor{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:17px;margin:30px auto 36px;text-align:center}
+.photo-button{position:relative;display:block;width:135px;height:135px;cursor:pointer;transition:transform .3s}
+.photo-button:hover{transform:scale(1.035)}
+.photo-button>img,.photo-placeholder,.profile-image{display:grid;place-items:center;width:135px;height:135px;border-radius:50%;object-fit:cover;background:#f0e9f8;color:#895bb6;font-size:47px;font-weight:800;border:4px solid #fff;box-shadow:0 0 0 1px #e9e3ed,0 7px 20px #24112c08}
+.photo-placeholder>i{font-size:32px}
 .photo-button input,.image-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .photo-button:focus-within,.image-upload:focus-within{outline:2px solid #a583c6;outline-offset:5px}
-.camera{position:absolute;bottom:1px;right:0;border:3px solid #fff;background:#171717;color:#fff;width:35px;height:35px;display:grid;place-items:center;border-radius:50%;font-size:13px}
-.photo-editor strong{font-size:17px;font-weight:600}
+.camera{position:absolute;bottom:3px;right:3px;border:3px solid #fff;background:#171717;color:#fff;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;font-size:15px}
+.photo-text strong{font-size:17px;font-weight:600}
+.photo-text p{font-size:13px;color:#888;margin-top:5px}
 
-.primary,.secondary,.ai-button,.delete-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:49px;padding:0 20px!important;border-radius:14px;font-size:15px!important;font-weight:600!important;transition:transform .2s,background .2s}
+.primary,.secondary,.ai-button,.delete-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 20px!important;border-radius:15px;font-size:15px!important;font-weight:600!important;transition:transform .2s,background .2s}
 .primary{background:#171717!important;color:white!important}
 .secondary{background:#fff!important;border:1px solid #e1e1e1!important}
 .primary:hover,.secondary:hover,.ai-button:hover{transform:translateY(-2px)}
 .primary:active,.secondary:active,.ai-button:active{transform:scale(.97)}
 .primary i,.secondary i{font-size:13px}
-.ai-button{color:#8251b3!important;background:#f3edf9!important;border:1px solid #e5d8f4!important}
+.ai-button{width:100%;min-height:51px;color:#8251b3!important;background:#f3edf9!important;border:1px solid #e5d8f4!important}
 .text-button,.danger-text{font-size:13px!important;font-weight:600!important;padding:7px 0!important}
 .text-button{color:#8555b9!important}
 .danger-text{color:#b33b49!important}
@@ -2020,45 +2241,68 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .inline>input{flex:1;min-width:110px!important}
 
-.song-picker{border-top:1px solid #eee;margin-top:31px;padding-top:26px}
-.song-picker h3{display:flex;align-items:center;gap:10px;margin-bottom:16px}
-.song-picker .fa-spotify{color:#199d50;font-size:23px}
-.selected-song,.song-results button{display:flex;align-items:center;gap:13px;width:100%;padding:15px 0;border-bottom:1px solid #eee;text-align:left}
-.selected-song>div,.song-results button>div{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}
-.song-results{max-height:340px;overflow-y:auto}
+.search-field{position:relative;display:flex;align-items:center;width:100%}
+.search-field>i:first-child{position:absolute;left:17px;color:#999;font-size:15px;z-index:1}
+.create-page .search-field input{padding-left:44px!important;padding-right:40px!important}
+.search-field>.fa-spin{position:absolute;right:16px;color:#8757b8}
+
+.song-picker{border-top:1px solid #ededed;margin-top:34px;padding-top:28px}
+.spotify-heading{display:flex;align-items:center;gap:14px;margin-bottom:19px}
+.spotify-heading>i{color:#199d50;font-size:32px}
+.spotify-heading h3{font-size:19px}
+.spotify-heading p{font-size:14px;color:#777;margin-top:4px}
+.song-results{margin-top:12px;max-height:420px;overflow-y:auto;scrollbar-width:thin}
+.selected-song,.song-results button{display:flex;align-items:center;gap:14px;width:100%;padding:15px 0;border-bottom:1px solid #eee;text-align:left}
+.song-artwork{width:58px;height:58px;flex-shrink:0;display:block;object-fit:contain;background:#f7f7f7}
+.song-fallback{width:58px;height:58px;flex-shrink:0;display:grid;place-items:center;background:#f4f4f4}
+.song-fallback i{color:#199d50;font-size:25px}
+.selected-song .song-artwork,.selected-song .song-fallback{width:72px;height:72px}
+.track-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.track-info strong{font-size:16px;font-weight:600;line-height:1.4}
+.track-info small{font-size:14px;color:#777}
+.track-info a{color:#25834c;font-size:13px;font-weight:600}
+.remove-song{width:40px;height:40px;display:grid;place-items:center;flex-shrink:0;color:#888!important;border-radius:50%;background:#f6f6f6!important}
 .song-results button>i:last-child{color:#888;font-size:13px}
 
-.chosen-badge{display:inline-flex;align-items:center;gap:10px;padding:8px 15px;color:#8351b3;background:#f3edf9;border:1px solid #decced;border-radius:50px;font-size:14px;font-weight:700;margin:15px 0}
+.subheading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.subheading small{flex-shrink:0;color:#8b64b3;font-size:13px;font-weight:600}
+.sub-description{font-size:15px;line-height:1.6;color:#777;margin:9px 0 20px!important}
+.chosen-badge{display:inline-flex;align-items:center;gap:11px;padding:10px 16px;color:#8351b3;background:#f3edf9;border:1px solid #decced;border-radius:50px;font-size:14px;font-weight:700;margin:0 0 18px;animation:rise .35s ease both}
 .chosen-badge button{margin-left:5px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
-.chip{padding:8px 13px!important;border:1px solid #e5e5e5!important;border-radius:30px;font-size:13px!important;font-weight:500!important;background:#fff!important;transition:background .2s,border-color .2s}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin:17px 0}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 14px!important;border:1px solid #e4e4e4!important;border-radius:40px;font-size:14px!important;font-weight:500!important;background:#fff!important;transition:background .2s,border-color .2s,transform .2s}
+.chip:hover{transform:translateY(-2px)}
 .chip.selected{background:#f2ebfa!important;border-color:#cbb3e4!important;color:#8051ae!important;font-weight:700!important}
-.role-options{max-height:220px;overflow-y:auto;padding:3px}
+.chip i{font-size:11px}
+.role-options{max-height:none;overflow:visible;height:auto;margin:20px 0 16px}
+.show-badges{display:flex;align-items:center;justify-content:center;gap:9px;margin:17px auto 0;font-size:14px!important;color:#8454b3!important;font-weight:600!important;padding:10px!important}
+.show-badges i{font-size:11px}
+
 .interest-picker{padding:17px 0;border-bottom:1px solid #eee}
 .interest-picker summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;text-transform:capitalize;font-weight:600;list-style:none}
 .interest-picker summary::-webkit-details-marker{display:none}
 .interest-picker summary small{font-weight:400;text-transform:none}
 .interest-picker[open] summary{color:#8757b8}
 
-.social-list{margin-top:20px}
+.social-list{margin-top:15px}
 .social-entry{border-bottom:1px solid #ededed}
-.social-heading{width:100%;display:flex;align-items:center;gap:15px;text-align:left;padding:19px 3px!important}
-.social-heading>i:first-child{width:26px;text-align:center;font-size:23px}
+.social-heading{width:100%;display:flex;align-items:center;gap:15px;text-align:left;padding:20px 3px!important}
+.social-heading>i:first-child{width:26px;text-align:center;font-size:25px}
 .social-heading>span{flex:1;font-size:16px;font-weight:600}
 .social-heading>i:last-child{font-size:13px;color:#888}
 .connected{color:#8b5db6;font-size:13px}
-.social-fields{padding-bottom:17px;animation:rise .3s both}
+.social-fields{padding-bottom:18px;animation:rise .3s both}
 .social-fields .danger-text{margin-top:7px}
 
-.templates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:24px}
-.templates button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e8e8e8;border-radius:13px;padding:14px!important;font-size:14px;font-weight:500;transition:background .2s}
-.templates button:hover{background:#f7f3fb}
+.templates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:25px 0}
+.templates button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e8e8e8;border-radius:15px;padding:14px!important;min-height:54px;font-size:14px;font-weight:500;transition:background .2s,transform .2s}
+.templates button:hover{background:#f7f3fb;transform:translateY(-2px)}
 .templates button i{color:#8856b7;font-size:16px;width:20px}
 .image-upload{display:flex;align-items:center;gap:12px;position:relative;cursor:pointer;margin:18px 0 23px;font-size:14px;font-weight:600;color:#8054b0}
 .image-upload img,.link-main img{width:42px;height:42px;border-radius:12px;object-fit:cover}
 .image-upload>i{font-size:19px}
 .added-links{margin-top:32px}
-.added-link{padding:17px 0;border-bottom:1px solid #eee}
+.added-link{padding:20px 0;border-bottom:1px solid #eee}
 .link-main{display:flex;align-items:center;gap:14px}
 .link-main>div{display:flex;flex:1;min-width:0;flex-direction:column;overflow-wrap:anywhere}
 .link-main>i{width:35px;text-align:center;color:#8856b7;font-size:20px}
@@ -2067,10 +2311,13 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .link-controls button:hover{background:#f4f4f4}
 
 .publish-summary{text-align:center;padding:15px 0}
-.publish-summary .profile-image{margin:0 auto 15px}
+.publish-summary .profile-image{width:105px;height:105px;margin:0 auto 15px}
 .publish-summary h3{font-size:27px;overflow-wrap:anywhere}
 .publish-summary>p{color:#777;font-size:15px;margin-top:6px;overflow-wrap:anywhere}
+.publish-summary .chosen-badge{margin:15px auto}
 .summary-bio{max-width:480px;margin-inline:auto!important;line-height:1.7}
+.summary-song{display:flex;align-items:center;justify-content:center;gap:13px;margin:22px auto;text-align:left}
+.summary-song>div{display:flex;flex-direction:column}
 .completion{margin:30px 0}
 .completion>div:first-child{display:flex;justify-content:space-between;font-size:14px}
 .completion-bar{height:7px;background:#eee;border-radius:10px;margin:12px 0 6px;overflow:hidden}
@@ -2084,24 +2331,24 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .publish-button{width:100%;min-height:55px}
 .change-username,.cancel-edit{display:block;text-align:center;font-size:14px!important;color:#777!important;margin:17px auto!important}
 
-.step-navigation{display:flex;align-items:center;justify-content:space-between;gap:13px;padding:22px 0;border-top:1px solid #eee}
+.step-navigation{display:flex;align-items:center;justify-content:space-between;gap:13px;padding:22px 0;border-top:1px solid #eee;margin-top:12px}
 .step-number{color:#888;font-size:13px}
 
-.dashboard-head{text-align:center;margin:35px 0}
-.dashboard-head .profile-image{margin:0 auto 18px}
-.dashboard-head h1{overflow-wrap:anywhere}
+.dashboard-head{text-align:center;margin:36px 0 40px}
+.dashboard-head .profile-image{width:116px;height:116px;margin:0 auto 23px}
+.dashboard-head h1{overflow-wrap:anywhere;line-height:1.25}
 .published-url{display:inline-flex;align-items:center;gap:9px;margin-top:12px;color:#8555b8!important;font-size:16px;overflow-wrap:anywhere}
 .published-url i{font-size:12px}
 .dashboard-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:25px}
-.dashboard-section{border-top:1px solid #e9e9e9;padding:30px 0}
+.dashboard-section{border-top:1px solid #e9e9e9;padding:32px 0}
 .dashboard-section h2{font-size:25px;margin-bottom:17px}
 .share-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .share-list a{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:#707070;padding:12px 0}
 .share-list i{font-size:24px;color:#252525}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.stats>div{display:flex;flex-direction:column;gap:5px;padding:17px;border:1px solid #e9e9e9;border-radius:17px}
+.stats>div{display:flex;flex-direction:column;gap:5px;padding:19px;border:1px solid #e9e9e9;border-radius:18px}
 .stats i{color:#8c61b7;font-size:17px}
-.stats strong{font-size:27px;font-weight:800;letter-spacing:-.055em}
+.stats strong{font-size:27px;font-weight:800;letter-spacing:-.035em}
 .stats span{font-size:13px;color:#777}
 .qr{text-align:center;padding:20px 0 30px}
 .qr img{display:block;margin:15px auto}
@@ -2110,50 +2357,75 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .delete-confirm p{font-size:15px;margin-bottom:13px}
 .delete-button{background:#b33b49!important;color:#fff!important}
 
-.create-footer{display:flex;justify-content:space-between;align-items:center;gap:15px;font-size:13px;color:#888;border-top:1px solid #eee;padding:23px 0 35px;margin-top:20px}
+.create-footer{display:flex;justify-content:space-between;align-items:center;gap:15px;font-size:13px;color:#888;border-top:1px solid #eee;padding:23px 0 38px;margin-top:18px}
 
-@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes rise{
+  from{opacity:0;transform:translateY(12px)}
+  to{opacity:1;transform:translateY(0)}
+}
 
 @media(max-width:600px){
-  .shell{padding:0 20px}
-  .create-header{padding:21px 0}
-  .logo{font-size:25px}
+  .shell{padding:0 21px}
+  .create-header{padding:23px 0 17px}
+  .logo{font-size:29px;letter-spacing:-.055em}
   .save-status{font-size:12px}
-  .builder-title{margin:32px 0 28px}
-  .create-page h1{font-size:39px}
-  .create-page h2{font-size:28px}
-  .chosen-address{font-size:14px;gap:7px}
+  .builder-title{margin:27px 0 30px}
+  .create-page h1{font-size:clamp(32px,8.5vw,40px);line-height:1.22;letter-spacing:-.043em}
+  .builder-description{font-size:15px;max-width:290px;margin-top:11px!important}
+  .chosen-address{margin-top:15px;font-size:14px;gap:9px}
   .chosen-address>a{font-size:12px}
-  .steps{gap:2px}
-  .steps button{font-size:11px;gap:6px;padding:10px 0}
-  .steps button>i{font-size:17px}
-  .step-content{padding:30px 0 18px}
-  .section-title{margin-bottom:24px}
-  .section-title p{font-size:15px}
-  .field-grid{grid-template-columns:1fr;gap:17px}
-  .field{margin:18px 0}
-  .photo-editor{gap:17px}
-  .photo-button>img,.photo-placeholder,.profile-image{width:86px;height:86px}
-  .camera{width:32px;height:32px;font-size:12px}
-  .create-page input:not([type=file]),.create-page textarea{padding:13px 14px;border-radius:14px}
-  .primary,.secondary,.ai-button,.delete-button{padding:0 17px!important;font-size:14px!important}
-  .templates{gap:8px}
-  .templates button{padding:12px 10px!important;font-size:13px;gap:8px}
+  .create-page h2{font-size:28px;letter-spacing:-.036em;line-height:1.25}
+  .create-page h3{font-size:19px;letter-spacing:-.025em;line-height:1.35}
+  .steps{gap:3px}
+  .steps button{font-size:11px;gap:7px;padding:11px 0}
+  .steps button>i{font-size:18px;height:22px}
+  .step-progress{margin-top:5px}
+  .step-content{padding:32px 0 18px}
+  .section-title{margin-bottom:29px}
+  .section-title p{font-size:15px;margin-top:11px}
+  .profile-intro p{font-size:15px}
+  .photo-editor{margin:27px auto 32px;gap:15px}
+  .photo-button{width:124px;height:124px}
+  .photo-button>img,.photo-placeholder{width:124px;height:124px;font-size:43px}
+  .photo-placeholder>i{font-size:30px}
+  .camera{width:37px;height:37px;font-size:14px}
+  .photo-text strong{font-size:16px}
+  .photo-text p{font-size:12px}
+  .field{margin:21px 0;gap:9px;font-size:14px}
+  .create-page input:not([type=file]),.create-page textarea{font-size:16px;padding:14px;border-radius:14px}
+  .create-page input:not([type=file]){min-height:51px}
+  .sub-description{font-size:14px;margin:9px 0 18px!important}
+  .subheading small{font-size:12px}
+  .role-options{gap:8px;margin-top:17px;overflow:visible;max-height:none}
+  .chip{font-size:13px!important;padding:8px 13px!important}
+  .show-badges{margin-top:12px;font-size:13px!important}
+  .divider{margin:32px 0}
+  .song-picker{margin-top:30px;padding-top:25px}
+  .spotify-heading>i{font-size:29px}
+  .song-artwork,.song-fallback{width:54px;height:54px}
+  .selected-song .song-artwork,.selected-song .song-fallback{width:66px;height:66px}
+  .track-info strong{font-size:15px}
+  .track-info small{font-size:13px}
+  .templates{gap:9px}
+  .templates button{padding:12px!important;font-size:13px;gap:8px}
   .templates button i{width:16px;font-size:14px}
-  .chip{font-size:13px!important}
+  .primary,.secondary,.ai-button,.delete-button{padding:0 17px!important;font-size:14px!important}
   .dashboard-actions{display:grid;grid-template-columns:1fr 1fr}
   .share-list{grid-template-columns:repeat(3,minmax(0,1fr))}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stats strong{font-size:25px}
   .dashboard-head{margin:25px 0 30px}
   .dashboard-section{padding:25px 0}
-  .create-footer{font-size:12px;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  .create-footer{font-size:12px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 }
 
 @media(max-width:360px){
   .shell{padding:0 16px}
   .steps button{font-size:10px}
-  .create-page h1{font-size:35px}
+  .create-page h1{font-size:31px}
+  .create-page h2{font-size:26px}
+  .logo{font-size:27px}
+  .chip{font-size:12px!important;padding:8px 11px!important}
   .templates button{font-size:12px}
   .primary,.secondary{padding:0 14px!important}
 }
