@@ -1,44 +1,23 @@
+import { publicUser } from "../lib/publicUser";
 import Head from "next/head";
 import { useEffect, useState } from "react";
 import clientPromise from "../lib/mongodb";
 import ItinScoreBadge from "../components/ItinScoreBadge";
 
-// key: [icon, color, url prefix, label]
-const PLAT = {
-  email: ["fas fa-envelope", "#EA4335", "mailto:", "Email"],
-  whatsapp: ["fab fa-whatsapp", "#1FAF54", "https://wa.me/", "WhatsApp"],
-  instagram: ["fab fa-instagram", "#E4405F", "https://instagram.com/", "Instagram"],
-  facebook: ["fab fa-facebook-f", "#1877F2", "https://facebook.com/", "Facebook"],
-  github: ["fab fa-github", "#181717", "https://github.com/", "GitHub"],
-  snapchat: ["fab fa-snapchat", "#B89B00", "https://snapchat.com/add/", "Snapchat"],
-  youtube: ["fab fa-youtube", "#FF0000", "https://youtube.com/", "YouTube"],
-  twitter: ["fab fa-x-twitter", "#111111", "https://twitter.com/", "Twitter"],
-  linkedin: ["fab fa-linkedin-in", "#0A66C2", "https://linkedin.com/in/", "LinkedIn"],
-  tiktok: ["fab fa-tiktok", "#111111", "https://tiktok.com/@", "TikTok"],
-  discord: ["fab fa-discord", "#5865F2", "https://discord.com/users/", "Discord"],
-  telegram: ["fab fa-telegram", "#1E96C8", "https://t.me/", "Telegram"],
-  twitch: ["fab fa-twitch", "#9146FF", "https://twitch.tv/", "Twitch"],
-  spotify: ["fab fa-spotify", "#169C46", "https://open.spotify.com/user/", "Spotify"],
-  pinterest: ["fab fa-pinterest", "#E60023", "https://pinterest.com/", "Pinterest"],
-  reddit: ["fab fa-reddit-alien", "#FF4500", "https://reddit.com/user/", "Reddit"],
-  medium: ["fab fa-medium", "#111111", "https://medium.com/@", "Medium"],
-  codepen: ["fab fa-codepen", "#111111", "https://codepen.io/", "CodePen"],
-  behance: ["fab fa-behance", "#1769FF", "https://behance.net/", "Behance"],
-  dribbble: ["fab fa-dribbble", "#ea4c89", "https://dribbble.com/", "Dribbble"],
-  stackoverflow: ["fab fa-stack-overflow", "#F58025", "https://stackoverflow.com/users/", "Stack Overflow"],
-};
-
-const socialUrl = (key, v) => {
-  const value = key === "whatsapp" ? v.replace(/\D/g, "") : v.trim().replace(/^@|^u\//, "");
-  return PLAT[key][2] + value;
-};
+import { PLAT, socialUrl, roleInfo, moods, visibleLink } from "../lib/design";
+import QR from "../components/QR";
 const safeUrl = (u = "") => (/^(https?:|mailto:|tel:)/i.test(u) ? u : "#");
 
 function calcAge(dob) {
   if (!dob) return null;
-  const t = new Date(), b = new Date(dob);
+  const t = new Date(),
+    b = new Date(dob + "T00:00:00");
   let a = t.getFullYear() - b.getFullYear();
-  if (t.getMonth() < b.getMonth() || (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())) a--;
+  if (
+    t.getMonth() < b.getMonth() ||
+    (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())
+  )
+    a--;
   return a > 0 ? a : null;
 }
 
@@ -51,7 +30,7 @@ const track = (username, event) =>
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{background:#fff;color:#111;font-family:'Sora',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:#fff;color:#111;font-family:'Sora Variable',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;cursor:pointer}
 main{padding-bottom:56px;text-align:center}
@@ -127,6 +106,23 @@ main{max-width:600px;margin:32px auto;background:#fff;border-radius:32px;overflo
 @keyframes fade{from{opacity:0}}
 @keyframes out{to{opacity:0;visibility:hidden}}
 @keyframes dot{40%{opacity:.2;transform:translateY(-6px)}}
+.profile{background:linear-gradient(180deg,white 40%,color-mix(in srgb,var(--a) 40%,white));min-height:100svh;overflow-wrap:anywhere}
+.profile .photo{background:linear-gradient(125deg,var(--a),var(--b));color:var(--ink)}
+.profile .photo.noPhoto{height:34vh;min-height:215px;font-size:94px;letter-spacing:-.07em}
+.profile h1{letter-spacing:-.05em;text-wrap:balance}
+.hello{color:var(--ink);font-size:14px;font-weight:600;margin-bottom:18px}
+.profile .role{background:white;color:var(--ink);border-color:var(--ink)}
+.profile .role i{color:var(--ink)}
+.profile .pills{padding-inline:18px}
+.profile .link,.profile .soc{background:#fff;box-shadow:0 5px 20px #26203408}
+.profile .soc{border-radius:16px}
+.profile .link{border-radius:21px;text-align:left}
+.profile .sheet{overflow:auto;max-height:88svh}
+.profile .favs{text-align:left;margin-top:36px}
+.favs h2{font-size:23px;letter-spacing:-.05em;margin:0 0 14px}
+.favs div{display:grid;grid-template-columns:28% 1fr;padding:15px 0;border-top:1px solid #34215718;font-size:14px;line-height:1.65}
+.favs b{color:var(--ink)}
+.favs span{color:#48454e}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}.ld{display:none!important}}
 `;
 
@@ -143,25 +139,110 @@ export default function ProfilePage({ user, pageUrl }) {
   }, [user?.username]);
 
   const name = user?.name || "Profile not found";
-  const title = user ? `${user.name} (@${user.username}) | Linkitin` : "Not Found | Linkitin";
+  const title = user
+    ? `${user.name} (@${user.username}) | Linkitin`
+    : "Not Found | Linkitin";
   const bio = user?.aboutme || user?.bio || "";
   const desc = bio.slice(0, 150) || `${name} on Linkitin`;
-  const age = calcAge(user?.dob);
-  const role = user?.interests?.role?.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
-  const socials = Object.entries(user?.socialProfiles || {}).filter(([k, v]) => PLAT[k] && v?.trim());
 
-  const copy = () =>
-    navigator.clipboard?.writeText(pageUrl).then(() => setCopied(true)).catch(() => {});
+  const [, role, badgeIcon] = roleInfo(user?.interests?.role);
+  const [clock, setClock] = useState(null);
+  const age = clock && calcAge(user?.dob);
+  const [showQR, setShowQR] = useState(false);
+  const [a, b, ink] = moods[user?.mood] || moods.Dawn;
+  useEffect(() => {
+    const size = window.matchMedia("(max-width:767px)");
+    const update = () => setClock({ date: new Date(), small: size.matches });
+    update();
+    size.addEventListener("change", update);
+    document.addEventListener("visibilitychange", update);
+    const timer = setInterval(update, 15000);
+    return () => {
+      clearInterval(timer);
+      size.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const hour = clock?.date.getHours();
+  const hello =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const selected = Object.entries(user?.interests || {}).filter(
+    ([k, v]) => Array.isArray(v) && v.length,
+  );
+  const labels = {
+    food: "Food",
+    games: "Games",
+    movies: "Movies",
+    colours: "Colours",
+    places: "Places",
+    skills: "Skills",
+    hobbies: "Hobbies",
+    music: "Music",
+    passions: "Passions",
+    sports: "Sports",
+    vibes: "Vibes",
+  };
+  const socials = Object.entries(user?.socialProfiles || {}).filter(
+    ([k, v]) => PLAT[k] && v?.trim(),
+  );
+
+  const [manual, setManual] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(pageUrl);
+      setCopied(true);
+    } catch {
+      setManual(true);
+    }
+  };
+  useEffect(() => {
+    if (!share) return;
+    const key = (e) => {
+      if (e.key === "Escape") setShare(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [share]);
   const u = encodeURIComponent(pageUrl || "");
   const shares = [
     ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`, "#25D366"],
-    ["Instagram", "fab fa-instagram", `https://www.instagram.com/?url=${u}`, "#E4405F"],
-    ["Snapchat", "fab fa-snapchat", `https://www.snapchat.com/scan?attachmentUrl=${u}`, "#B89B00"],
-    ["Telegram", "fab fa-telegram", `https://t.me/share/url?url=${u}`, "#26A5E4"],
-    ["Twitter", "fab fa-x-twitter", `https://twitter.com/intent/tweet?url=${u}`, "#111"],
-    ["Facebook", "fab fa-facebook-f", `https://facebook.com/sharer/sharer.php?u=${u}`, "#1877F2"],
-    ["LinkedIn", "fab fa-linkedin-in", `https://linkedin.com/sharing/share-offsite/?url=${u}`, "#0A66C2"],
-    ["Reddit", "fab fa-reddit-alien", `https://reddit.com/submit?url=${u}`, "#FF4500"],
+
+    [
+      "Snapchat",
+      "fab fa-snapchat",
+      `https://www.snapchat.com/scan?attachmentUrl=${u}`,
+      "#B89B00",
+    ],
+    [
+      "Telegram",
+      "fab fa-telegram",
+      `https://t.me/share/url?url=${u}`,
+      "#26A5E4",
+    ],
+    [
+      "Twitter",
+      "fab fa-x-twitter",
+      `https://twitter.com/intent/tweet?url=${u}`,
+      "#111",
+    ],
+    [
+      "Facebook",
+      "fab fa-facebook-f",
+      `https://facebook.com/sharer/sharer.php?u=${u}`,
+      "#1877F2",
+    ],
+    [
+      "LinkedIn",
+      "fab fa-linkedin-in",
+      `https://linkedin.com/sharing/share-offsite/?url=${u}`,
+      "#0A66C2",
+    ],
+    [
+      "Reddit",
+      "fab fa-reddit-alien",
+      `https://reddit.com/submit?url=${u}`,
+      "#FF4500",
+    ],
     ["Email", "fas fa-envelope", `mailto:?body=${u}`, "#EA4335"],
     ["SMS", "fas fa-comment-sms", `sms:?body=${u}`, "#1DB954"],
   ];
@@ -173,10 +254,18 @@ export default function ProfilePage({ user, pageUrl }) {
     mainEntity: {
       "@type": "Person",
       name: user.name,
-      description: bio,
       image: user.avatar || undefined,
-      jobTitle: role,
-      sameAs: socials.filter(([k]) => k !== "email").map(([k, v]) => socialUrl(k, v)),
+      alternateName: "@" + user.username,
+      knowsAbout: user.interests?.skills,
+      description: bio,
+      sameAs: socials
+        .filter(
+          ([k]) =>
+            k !== "email" &&
+            k !== "whatsapp" &&
+            socialUrl(k, user.socialProfiles[k]) !== "#",
+        )
+        .map(([k, v]) => socialUrl(k, v)),
     },
   };
 
@@ -185,7 +274,10 @@ export default function ProfilePage({ user, pageUrl }) {
       <Head>
         <title>{title}</title>
         <meta name="description" content={desc} />
-        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+        <meta
+          name="viewport"
+          content="width=device-width,initial-scale=1,viewport-fit=cover"
+        />
         <meta name="theme-color" content="#ffffff" />
         <meta name="robots" content={user ? "index, follow" : "noindex"} />
         <link rel="canonical" href={pageUrl} />
@@ -197,10 +289,14 @@ export default function ProfilePage({ user, pageUrl }) {
         {user?.avatar && <meta property="og:image" content={user.avatar} />}
         <meta name="twitter:card" content="summary_large_image" />
         {jsonLd && (
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+            }}
+          />
         )}
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" />
+
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
 
@@ -208,55 +304,115 @@ export default function ProfilePage({ user, pageUrl }) {
         <main>
           <h1>Profile not found</h1>
           <p className="bio">This username doesn't exist yet.</p>
-          <a className="foot" href="/create">Create your profile</a>
+          <a className="foot" href="/create">
+            Create your profile
+          </a>
         </main>
       ) : (
-        <main>
-          <div className="ld"><i /><i /><i /></div>
-          <div className="photo">
-            {user.avatar ? <img src={user.avatar} alt={name} /> : name.charAt(0)}
-            <button className="share" onClick={() => { setShare(true); track(user.username, "share"); }} aria-label="Share">
+        <main className="profile" style={{ "--a": a, "--b": b, "--ink": ink }}>
+          <div className={"photo" + (!user.avatar ? " noPhoto" : "")}>
+            {user.avatar ? (
+              <img src={user.avatar} alt={name} />
+            ) : (
+              name.charAt(0)
+            )}
+            <button
+              className="share"
+              onClick={() => {
+                setShare(true);
+                track(user.username, "share");
+              }}
+              aria-label="Share"
+            >
               <i className="fas fa-share-nodes" />
             </button>
           </div>
 
-          <h1 className="up" style={delay(1)}>{name}</h1>
+          <h1 className="up" style={delay(1)}>
+            {name}
+          </h1>
+          <p className="hello">
+            {user.greeting && clock ? hello + " · " : ""}@{user.username}
+          </p>
           <div className="pills">
+            {user.location && (
+              <span className="pill">
+                <i className="fas fa-location-dot" /> {user.location}
+              </span>
+            )}
             {age && (
               <button className="pill" onClick={() => setBirthday(!birthday)}>
-                {birthday
-                  ? new Date(user.dob + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
-                  : <><i className="fas fa-user" /> {age} y/o</>}
+                {birthday ? (
+                  new Date(user.dob + "T00:00:00").toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })
+                ) : (
+                  <>
+                    <i className="fas fa-user" /> {age} y/o
+                  </>
+                )}
               </button>
             )}
             {role && (
               <span className="pill role">
-                <i className={/coder|developer|engineer/i.test(role) ? "fas fa-bolt-lightning" : "fas fa-star"} />
+                <i className={"fas fa-" + badgeIcon} />
                 <span>{role}</span>
               </span>
             )}
             <ItinScoreBadge username={user.username} />
           </div>
-          {bio && <p className="bio up" style={delay(3)}>{bio}</p>}
+          {bio && (
+            <p className="bio up" style={delay(3)}>
+              {bio}
+            </p>
+          )}
 
           <div className="socials up" style={delay(5)}>
             {socials.map(([k, v]) => (
-              <a key={k} className="soc" href={socialUrl(k, v)} target="_blank" rel="noopener noreferrer" aria-label={PLAT[k][3]} style={{ color: PLAT[k][1] }}>
+              <a
+                key={k}
+                className="soc"
+                href={socialUrl(k, v)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={PLAT[k][3]}
+                style={{ color: PLAT[k][1] }}
+              >
                 <i className={PLAT[k][0]} />
               </a>
             ))}
           </div>
 
           <div className="links">
-            {(user.links || []).map((l, i) => (
-              <a key={l.id || i} className="link up" style={delay(6 + i)} href={safeUrl(l.url)} target="_blank" rel="noopener noreferrer" onClick={() => track(user.username, "link_click")}>
-                <span className="ic">
-                  {/^(https:|data:)/.test(l.icon || "") ? <img src={l.icon} alt="" /> : <i className={/^fa[sb] /.test(l.icon || "") ? l.icon : "fas fa-link"} />}
-                </span>
-                <span className="grow">{l.title}</span>
-                <i className="fas fa-arrow-up-right-from-square" />
-              </a>
-            ))}
+            {(user.links || [])
+              .filter((l) => visibleLink(l, clock?.date, clock?.small))
+              .map((l, i) => (
+                <a
+                  key={l.id || i}
+                  className="link up"
+                  style={delay(6 + i)}
+                  href={safeUrl(l.url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => track(user.username, "link_click")}
+                >
+                  <span className="ic">
+                    {/^(https:|data:)/.test(l.icon || "") ? (
+                      <img src={l.icon} alt="" />
+                    ) : (
+                      <i
+                        className={
+                          /^fa[sb] /.test(l.icon || "") ? l.icon : "fas fa-link"
+                        }
+                      />
+                    )}
+                  </span>
+                  <span className="grow">{l.title}</span>
+                  <i className="fas fa-arrow-up-right-from-square" />
+                </a>
+              ))}
           </div>
 
           {user.favSongTrackId && (
@@ -269,13 +425,23 @@ export default function ProfilePage({ user, pageUrl }) {
                   setPlaying(!playing);
                 }}
               >
-                <span className="ic"><i className="fas fa-music" /></span>
+                <span className="ic">
+                  {user.favSongImage ? (
+                    <img src={user.favSongImage} alt="" />
+                  ) : (
+                    <i className="fab fa-spotify" />
+                  )}
+                </span>
                 <span className="grow">
-                  <em>FAVOURITE ONE</em>
+                  <em>ON REPEAT</em>
                   {user.favSong || "My favourite song"}
                   <small>{user.favArtist}</small>
                 </span>
-                <span className="play"><i className={playing ? "fas fa-chevron-up" : "fas fa-play"} /></span>
+                <span className="play">
+                  <i
+                    className={playing ? "fas fa-chevron-up" : "fas fa-play"}
+                  />
+                </span>
               </button>
               {playing && (
                 <div className="up">
@@ -286,33 +452,86 @@ export default function ProfilePage({ user, pageUrl }) {
                     allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                     title={user.favSong || "Favourite song"}
                   />
-                  <a className="open" href={`https://open.spotify.com/track/${user.favSongTrackId}`} target="_blank" rel="noopener noreferrer">Open in Spotify</a>
+                  <a
+                    className="open"
+                    href={`https://open.spotify.com/track/${user.favSongTrackId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open in Spotify
+                  </a>
                 </div>
               )}
             </div>
           )}
 
-          <a href="/" className="foot">Create your own profile — it's free</a>
+          {!!selected.length && (
+            <section className="favs">
+              <h2>Things I love</h2>
+              {selected.map(([k, v]) => (
+                <div key={k}>
+                  <b>{labels[k] || k}</b>
+                  <span>{v.join(" · ")}</span>
+                </div>
+              ))}
+            </section>
+          )}
+          <a href="/" className="foot">
+            Create your own profile — it's free
+          </a>
 
           {share && (
             <div className="back" onClick={() => setShare(false)}>
-              <div className="sheet" role="dialog" aria-modal="true" aria-label="Share" onClick={(e) => e.stopPropagation()}>
+              <div
+                className="sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Share"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="handle" />
                 <div className="head">
-                  <div className="grow"><b>Share</b><small>{pageUrl}</small></div>
-                  <button className="x" onClick={() => setShare(false)} aria-label="Close">×</button>
+                  <div className="grow">
+                    <b>Share</b>
+                    <small>{pageUrl}</small>
+                  </div>
+                  <button
+                    autoFocus
+                    className="x"
+                    onClick={() => setShare(false)}
+                    aria-label="Close"
+                  >
+                    ×
+                  </button>
                 </div>
                 <div className="grid">
+                  <button
+                    onClick={() => setShowQR(!showQR)}
+                    aria-expanded={showQR}
+                  >
+                    <i className="fas fa-qrcode" />
+                    QR code
+                  </button>
                   <button onClick={copy}>
-                    <i className={copied ? "fas fa-check" : "fas fa-copy"} style={{ color: "#7c5ce0" }} />
+                    <i
+                      className={copied ? "fas fa-check" : "fas fa-copy"}
+                      style={{ color: "#7c5ce0" }}
+                    />
                     {copied ? "Copied!" : "Copy Link"}
                   </button>
                   {shares.map(([label, icon, href, color]) => (
-                    <a key={label} href={href} target="_blank" rel="noopener noreferrer">
-                      <i className={icon} style={{ color }} />{label}
+                    <a
+                      key={label}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <i className={icon} style={{ color }} />
+                      {label}
                     </a>
                   ))}
                 </div>
+                {showQR && <QR url={pageUrl} mood={user.mood} />}
               </div>
             </div>
           )}
@@ -322,52 +541,27 @@ export default function ProfilePage({ user, pageUrl }) {
   );
 }
 
-// Move an old base64 image to Cloudinary. On failure, keep the original.
-async function migrate(value, folder) {
-  if (!value?.startsWith("data:image/")) return value || "";
-  try {
-    const { createHash } = await import("crypto");
-    const { CLOUDINARY_CLOUD_NAME: cloud, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const form = new FormData();
-    form.append("file", value);
-    form.append("folder", folder);
-    form.append("timestamp", timestamp);
-    form.append("api_key", key);
-    form.append("signature", createHash("sha1").update(`folder=${folder}&timestamp=${timestamp}${secret}`).digest("hex"));
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form });
-    const json = await res.json();
-    return json.secure_url || value;
-  } catch (e) {
-    console.error("[cloudinary]", e.message);
-    return value;
-  }
-}
-
-export async function getServerSideProps({ params, req }) {
+export async function getServerSideProps({ params }) {
   const username = params.username.toLowerCase();
-  const host = req.headers.host || "linkitin.site";
-  const pageUrl = `${host.startsWith("localhost") ? "http" : "https"}://${host}/${username}`;
-  try {
-    const db = (await clientPromise).db(process.env.DB_NAME);
-    const raw = await db.collection("users").findOne({ username }, { projection: { _id: 0 } });
-    if (!raw) return { props: { user: null, pageUrl } };
-
-    const avatar = await migrate(raw.avatar, "linkitin/avatars");
-    const links = await Promise.all(
-      (raw.links || []).map(async (l) =>
-        l.icon?.startsWith("data:image/") ? { ...l, icon: await migrate(l.icon, "linkitin/link-icons") } : l
-      )
+  const pageUrl =
+    (process.env.NEXT_PUBLIC_BASE_URL || "https://linkitin.site").replace(
+      /\/$/,
+      "",
+    ) +
+    "/" +
+    username;
+  const db = (await clientPromise).db(process.env.DB_NAME);
+  const fields =
+    "username name location dob bio aboutme socialProfiles interests favSong favArtist favSongImage favSongTrackId links avatar greeting mood".split(
+      " ",
     );
-    const changed = avatar !== (raw.avatar || "") || links.some((l, i) => l.icon !== raw.links[i].icon);
-    if (changed) await db.collection("users").updateOne({ username }, { $set: { avatar, links, updatedAt: new Date() } });
-
-    const fields = ["username", "name", "dob", "bio", "aboutme", "socialProfiles", "interests", "favSong", "favArtist", "favSongTrackId"];
-    const user = { avatar, links };
-    fields.forEach((f) => { if (raw[f] !== undefined) user[f] = raw[f]; });
-    return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
-  } catch (e) {
-    console.error("[username page]", e);
-    return { props: { user: null, pageUrl } };
-  }
+  const projection = {
+    _id: 0,
+    ...Object.fromEntries(fields.map((f) => [f, 1])),
+  };
+  const user = await db
+    .collection("users")
+    .findOne(publicUser(username), { projection });
+  if (!user) return { notFound: true };
+  return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
 }
