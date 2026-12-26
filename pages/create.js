@@ -1,10 +1,6 @@
 import Head from "next/head";
 import { useEffect, useState } from "react";
 
-/* =========================================
-   CONFIGURATION
-   ========================================= */
-
 const KEY = "mws_v6";
 const DRAFT = "linkitin_draft";
 
@@ -104,12 +100,12 @@ const TEMPLATES = [
   ["My portfolio", "fas fa-briefcase"],
   ["Work with me", "fas fa-handshake"],
   ["Contact me", "fas fa-envelope"],
+  ["My latest project", "fas fa-code"],
+  ["Join my community", "fas fa-users"],
   ["Custom link", "fas fa-link"],
 ];
 
-/* =========================================
-   STORAGE
-   ========================================= */
+/* STORAGE */
 
 function read(key) {
   try {
@@ -121,11 +117,8 @@ function read(key) {
 
 function write(key, value) {
   try {
-    if (value == null) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, JSON.stringify(value));
-    }
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
 
     return true;
   } catch {
@@ -137,8 +130,8 @@ function normalize(data = {}) {
   return {
     ...EMPTY,
     ...data,
-    socialProfiles: { ...(data.socialProfiles || {}) },
     links: Array.isArray(data.links) ? data.links : [],
+    socialProfiles: { ...(data.socialProfiles || {}) },
     interests: {
       ...EMPTY.interests,
       ...(data.interests || {}),
@@ -168,9 +161,11 @@ async function post(url, body) {
   return data;
 }
 
-/* =========================================
-   IMAGE OPTIMISATION
-   ========================================= */
+function Icon({ name }) {
+  return <i aria-hidden="true" className={`fas fa-${name}`} />;
+}
+
+/* IMAGE PROCESSING */
 
 function shrink(file, size) {
   return new Promise((resolve, reject) => {
@@ -184,27 +179,26 @@ function shrink(file, size) {
       return;
     }
 
-    const image = new Image();
+    const img = new Image();
     const url = URL.createObjectURL(file);
 
-    image.onload = () => {
+    img.onload = () => {
       try {
         const canvas = document.createElement("canvas");
-
-        const side = Math.min(image.width, image.height);
+        const side = Math.min(img.width, img.height);
 
         canvas.width = size;
         canvas.height = size;
 
-        const context = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d");
 
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
 
-        context.drawImage(
-          image,
-          (image.width - side) / 2,
-          (image.height - side) / 2,
+        ctx.drawImage(
+          img,
+          (img.width - side) / 2,
+          (img.height - side) / 2,
           side,
           side,
           0,
@@ -215,18 +209,18 @@ function shrink(file, size) {
 
         resolve(canvas.toDataURL("image/jpeg", 0.84));
       } catch {
-        reject(new Error("Couldn’t process the image."));
+        reject(new Error("Couldn’t process this image."));
       } finally {
         URL.revokeObjectURL(url);
       }
     };
 
-    image.onerror = () => {
+    img.onerror = () => {
       URL.revokeObjectURL(url);
       reject(new Error("Couldn’t read this image."));
     };
 
-    image.src = url;
+    img.src = url;
   });
 }
 
@@ -255,13 +249,7 @@ function validAddress(value) {
   }
 }
 
-function Icon({ name }) {
-  return <i aria-hidden="true" className={`fas fa-${name}`} />;
-}
-
-/* =========================================
-   SPOTIFY ARTWORK
-   ========================================= */
+/* SPOTIFY COVER ART */
 
 function SongArtwork({ src, alt }) {
   const [failed, setFailed] = useState(false);
@@ -283,15 +271,13 @@ function SongArtwork({ src, alt }) {
       className="song-artwork"
       src={src}
       alt={alt || "Album artwork"}
-      loading="lazy"
       onError={() => setFailed(true)}
+      loading="lazy"
     />
   );
 }
 
-/* =========================================
-   SPOTIFY SEARCH
-   ========================================= */
+/* SPOTIFY SEARCH */
 
 function Songs({ form, set }) {
   const [query, setQuery] = useState("");
@@ -412,14 +398,10 @@ function Songs({ form, set }) {
 
       {form.favSongTrackId ? (
         <div className="selected-song">
-          <SongArtwork
-            src={form.favSongImage}
-            alt={form.favSong}
-          />
+          <SongArtwork src={form.favSongImage} alt={form.favSong} />
 
           <div className="track-info">
             <strong>{form.favSong}</strong>
-
             <small>{form.favArtist}</small>
 
             <a
@@ -448,8 +430,8 @@ function Songs({ form, set }) {
 
             <input
               value={query}
-              aria-label="Search Spotify"
               placeholder="Search songs or artists"
+              aria-label="Search Spotify"
               autoComplete="off"
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -459,22 +441,12 @@ function Songs({ form, set }) {
             )}
           </div>
 
-          {message && (
-            <p className="hint" role="status">
-              {message}
-            </p>
-          )}
+          {message && <p className="hint">{message}</p>}
 
           <div className="song-results">
             {list.map((track) => (
-              <button
-                key={track.id}
-                onClick={() => pick(track)}
-              >
-                <SongArtwork
-                  src={artwork(track)}
-                  alt={track.name}
-                />
+              <button key={track.id} onClick={() => pick(track)}>
+                <SongArtwork src={artwork(track)} alt={track.name} />
 
                 <div className="track-info">
                   <strong>{track.name}</strong>
@@ -497,9 +469,7 @@ function Songs({ form, set }) {
   );
 }
 
-/* =========================================
-   INTERESTS
-   ========================================= */
+/* INTERESTS */
 
 function Picker({ title, options, picked, toggle }) {
   const [custom, setCustom] = useState("");
@@ -507,9 +477,7 @@ function Picker({ title, options, picked, toggle }) {
   function add() {
     const value = custom.trim();
 
-    if (value && !picked.includes(value)) {
-      toggle(value);
-    }
+    if (value && !picked.includes(value)) toggle(value);
 
     setCustom("");
   }
@@ -518,7 +486,6 @@ function Picker({ title, options, picked, toggle }) {
     <details className="interest-picker">
       <summary>
         <span>{title}</span>
-
         <small>{picked.length} selected</small>
       </summary>
 
@@ -558,9 +525,7 @@ function Picker({ title, options, picked, toggle }) {
   );
 }
 
-/* =========================================
-   SOCIAL EDITOR
-   ========================================= */
+/* SOCIAL EDITOR */
 
 function SocialEditor({ form, set }) {
   const [search, setSearch] = useState("");
@@ -667,12 +632,11 @@ function SocialEditor({ form, set }) {
 }
 
 /* =========================================
-   MAIN CREATE PAGE
+   CREATE PAGE
    ========================================= */
 
 export default function Create() {
   const [view, setView] = useState("loading");
-
   const [form, setForm] = useState(EMPTY);
   const [saved, setSaved] = useState(null);
   const [step, setStep] = useState(0);
@@ -683,6 +647,7 @@ export default function Create() {
 
   const [stats, setStats] = useState(null);
   const [statsError, setStatsError] = useState(false);
+  const [refreshStats, setRefreshStats] = useState(0);
 
   const [qr, setQr] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -734,7 +699,7 @@ export default function Create() {
     /^[a-z0-9_-]{3,24}$/.test(form.username) &&
     Boolean(form.name.trim());
 
-  /* LOAD PROFILE OR DRAFT */
+  /* LOAD PROFILE */
 
   useEffect(() => {
     const existing = read(KEY);
@@ -748,7 +713,6 @@ export default function Create() {
       setSaved(profile);
       setForm(profile);
       setView("home");
-
       return;
     }
 
@@ -777,7 +741,7 @@ export default function Create() {
     setView("form");
   }, []);
 
-  /* AUTO SAVE */
+  /* DRAFT SAVING */
 
   useEffect(() => {
     if (view !== "form" || editing) return;
@@ -793,7 +757,6 @@ export default function Create() {
     const controller = new AbortController();
 
     setStatsError(false);
-    setStats(null);
 
     fetch(
       `/api/analytics?username=${encodeURIComponent(saved.username)}`,
@@ -814,9 +777,9 @@ export default function Create() {
       });
 
     return () => controller.abort();
-  }, [view, saved]);
+  }, [view, saved, refreshStats]);
 
-  /* NAVIGATION */
+  /* STEP NAVIGATION */
 
   function go(next) {
     if (busy) return;
@@ -828,7 +791,7 @@ export default function Create() {
 
     if (
       step === 3 &&
-      next > step &&
+      next !== step &&
       (link.title.trim() || link.url.trim())
     ) {
       setError("Save or cancel your current link before continuing.");
@@ -869,8 +832,6 @@ export default function Create() {
     }
   }
 
-  /* INTERESTS */
-
   function toggleInterest(key, value) {
     setForm((old) => {
       const items = old.interests[key] || [];
@@ -908,9 +869,7 @@ export default function Create() {
 
       set({ aboutme: result.bio.slice(0, 300) });
     } catch {
-      setError(
-        "Couldn’t generate your bio. Try again or write your own."
-      );
+      setError("Couldn’t generate your bio. Try again.");
     } finally {
       setBusy("");
     }
@@ -936,11 +895,8 @@ export default function Create() {
       id: link.id || Date.now(),
     };
 
-    if (editIndex !== null) {
-      links[editIndex] = item;
-    } else {
-      links.push(item);
-    }
+    if (editIndex !== null) links[editIndex] = item;
+    else links.push(item);
 
     set({ links });
     setEditIndex(null);
@@ -958,12 +914,6 @@ export default function Create() {
     [links[index], links[next]] = [links[next], links[index]];
 
     set({ links });
-  }
-
-  function removeLink(index) {
-    set({
-      links: form.links.filter((_, i) => i !== index),
-    });
   }
 
   /* PUBLISH */
@@ -986,17 +936,12 @@ export default function Create() {
         _isEditing: editing,
       });
 
-      const fallback =
+      let publishedUrl =
         `${window.location.origin}/${encodeURIComponent(data.username)}`;
-
-      let publishedUrl = fallback;
 
       if (result.url) {
         try {
-          const candidate = new URL(
-            result.url,
-            window.location.origin
-          );
+          const candidate = new URL(result.url, window.location.origin);
 
           if (
             candidate.origin === window.location.origin ||
@@ -1021,11 +966,7 @@ export default function Create() {
       setSaved(profile);
       setForm(profile);
 
-      setNote(
-        editing
-          ? "Your changes are live."
-          : "Your page is live."
-      );
+      setNote(editing ? "Your changes are live." : "Your page is live.");
 
       setView("home");
       setQr(false);
@@ -1033,11 +974,12 @@ export default function Create() {
       window.history.replaceState(null, "", "/create");
 
       window.scrollTo(0, 0);
+
+      // MongoDB Atlas insert trigger handles the counter.
+      // No frontend increment is required.
     } catch (err) {
       if (err.status === 409 && !editing) {
-        setError(
-          "This username is no longer available. Choose another on the homepage."
-        );
+        setError("Username taken. Choose another on the homepage.");
       } else {
         setError(err.message || "Couldn’t publish your page.");
       }
@@ -1060,9 +1002,7 @@ export default function Create() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(address);
-
       setNote("Link copied successfully.");
-
       track();
     } catch {
       setNote(`Copy this address — ${address}`);
@@ -1147,23 +1087,15 @@ export default function Create() {
       </Head>
 
       <main className="create-page">
-        <div className="background" aria-hidden="true" />
+        <div className="background" />
 
         <div className="shell">
           <header className="create-header">
-            <a className="logo" href="/">
-              Linkitin
-            </a>
+            <a className="logo" href="/">Linkitin</a>
 
             {view === "form" && (
               <span className="save-status">
-                <Icon
-                  name={
-                    draftError
-                      ? "triangle-exclamation"
-                      : "check"
-                  }
-                />
+                <Icon name={draftError ? "triangle-exclamation" : "check"} />
 
                 {editing
                   ? "Editing"
@@ -1181,19 +1113,15 @@ export default function Create() {
             </div>
           )}
 
-          {/* OWNER DASHBOARD */}
+          {/* DASHBOARD */}
 
           {view === "home" && saved && (
             <div className="dashboard">
               <div className="dashboard-head">
                 {saved.avatar ? (
-                  <img
-                    className="profile-image"
-                    src={saved.avatar}
-                    alt="Your profile"
-                  />
+                  <img className="profile-image" src={saved.avatar} alt="" />
                 ) : (
-                  <div className="profile-image initial">
+                  <div className="profile-image">
                     {saved.name?.charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -1206,17 +1134,12 @@ export default function Create() {
                   <Icon name="arrow-up-right-from-square" />
                 </a>
 
-                {note && (
-                  <p className="success" role="status">
-                    {note}
-                  </p>
-                )}
+                {note && <p className="success" role="status">{note}</p>}
 
                 {storageWarning && (
-                  <p className="error" role="alert">
-                    Your page was published, but this browser
-                    couldn’t save editing access. Keep this page
-                    open and make space in browser storage.
+                  <p className="error">
+                    Published, but editing access couldn’t be saved.
+                    Keep this page open and check browser storage.
                   </p>
                 )}
 
@@ -1245,7 +1168,7 @@ export default function Create() {
 
                   <button className="secondary" onClick={copy}>
                     <Icon name="copy" />
-                    Copy
+                    Copy link
                   </button>
 
                   <button
@@ -1300,12 +1223,19 @@ export default function Create() {
               </section>
 
               <section className="dashboard-section">
-                <h2>Your activity</h2>
+                <div className="subheading">
+                  <h2>Your activity</h2>
+
+                  <button
+                    className="text-button"
+                    onClick={() => setRefreshStats((old) => old + 1)}
+                  >
+                    <Icon name="rotate" /> Refresh
+                  </button>
+                </div>
 
                 {statsError && (
-                  <p className="hint">
-                    Analytics are temporarily unavailable.
-                  </p>
+                  <p className="hint">Analytics temporarily unavailable.</p>
                 )}
 
                 <div className="stats">
@@ -1348,10 +1278,7 @@ export default function Create() {
                   </button>
                 ) : (
                   <div className="delete-confirm">
-                    <p>
-                      Permanently delete your profile and its
-                      published content?
-                    </p>
+                    <p>Permanently delete your profile?</p>
 
                     <div className="inline">
                       <button
@@ -1367,24 +1294,18 @@ export default function Create() {
                         disabled={Boolean(busy)}
                         onClick={removePage}
                       >
-                        {busy === "delete"
-                          ? "Deleting…"
-                          : "Delete forever"}
+                        {busy === "delete" ? "Deleting…" : "Delete forever"}
                       </button>
                     </div>
                   </div>
                 )}
 
-                {error && (
-                  <p className="error" role="alert">
-                    {error}
-                  </p>
-                )}
+                {error && <p className="error" role="alert">{error}</p>}
               </section>
             </div>
           )}
 
-          {/* CREATION EXPERIENCE */}
+          {/* CREATION FORM */}
 
           {view === "form" && (
             <div className="builder">
@@ -1403,11 +1324,7 @@ export default function Create() {
                   <span>linkitin.site/{form.username}</span>
 
                   {!editing && (
-                    <a
-                      href={`/?username=${encodeURIComponent(
-                        form.username
-                      )}`}
-                    >
+                    <a href={`/?username=${encodeURIComponent(form.username)}`}>
                       Change
                     </a>
                   )}
@@ -1424,38 +1341,29 @@ export default function Create() {
                     onClick={() => go(i)}
                   >
                     <Icon name={icon} />
-
                     <span>{label}</span>
                   </button>
                 ))}
               </nav>
 
               <div className="step-progress">
-                <span
-                  style={{
-                    width: `${((step + 1) / STEPS.length) * 100}%`,
-                  }}
-                />
+                <span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
               </div>
 
               <section className="step-content" key={step}>
-                {/* STEP 1 */}
+                {/* PROFILE */}
 
                 {step === 0 && (
                   <>
                     <div className="profile-intro">
                       <h2>Introduce yourself.</h2>
-
                       <p>Start with a photo and your name.</p>
                     </div>
 
                     <div className="photo-editor">
                       <label className="photo-button">
                         {form.avatar ? (
-                          <img
-                            src={form.avatar}
-                            alt="Your profile"
-                          />
+                          <img src={form.avatar} alt="Your profile" />
                         ) : (
                           <div className="photo-placeholder">
                             {form.name
@@ -1504,43 +1412,33 @@ export default function Create() {
 
                     <label className="field">
                       Full name
-
                       <input
                         value={form.name}
                         maxLength={60}
                         autoComplete="name"
                         placeholder="Your name"
-                        onChange={(e) =>
-                          set({ name: e.target.value })
-                        }
+                        onChange={(e) => set({ name: e.target.value })}
                       />
                     </label>
 
                     <label className="field">
                       Location
-
                       <input
-                        value={form.location}
                         maxLength={60}
+                        value={form.location}
                         placeholder="Sagara, Karnataka"
-                        onChange={(e) =>
-                          set({ location: e.target.value })
-                        }
+                        onChange={(e) => set({ location: e.target.value })}
                       />
                     </label>
 
                     <label className="field">
-                      <span>
-                        Birthday <small>Optional</small>
-                      </span>
+                      <span>Birthday <small>Optional</small></span>
 
                       <input
                         type="date"
                         value={form.dob}
                         max={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) =>
-                          set({ dob: e.target.value })
-                        }
+                        onChange={(e) => set({ dob: e.target.value })}
                       />
                     </label>
 
@@ -1548,7 +1446,7 @@ export default function Create() {
                   </>
                 )}
 
-                {/* STEP 2 */}
+                {/* IDENTITY */}
 
                 {step === 1 && (
                   <>
@@ -1561,114 +1459,91 @@ export default function Create() {
                       </p>
                     </div>
 
-                    <div className="badge-editor">
-                      <div className="subheading">
-                        <h3>Choose your badge</h3>
+                    <div className="subheading">
+                      <h3>Choose your badge</h3>
+                      <small>{ROLES.length} badges</small>
+                    </div>
 
-                        <small>{ROLES.length} badges</small>
-                      </div>
+                    <p className="sub-description">
+                      Pick the one that describes you best.
+                    </p>
 
-                      <p className="sub-description">
-                        Pick the one that describes you best.
-                      </p>
+                    {role && (
+                      <div className="chosen-badge">
+                        <Icon name="certificate" />
 
-                      {role && (
-                        <div className="chosen-badge">
-                          <Icon name="certificate" />
+                        {role}
 
-                          {role}
-
-                          <button
-                            aria-label="Remove badge"
-                            onClick={() =>
-                              set({
-                                interests: {
-                                  ...form.interests,
-                                  role: "",
-                                },
-                              })
-                            }
-                          >
-                            <Icon name="xmark" />
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="search-field">
-                        <Icon name="magnifying-glass" />
-
-                        <input
-                          type="search"
-                          value={roleSearch}
-                          placeholder="Search badges"
-                          aria-label="Search badges"
-                          onChange={(e) =>
-                            setRoleSearch(e.target.value)
-                          }
-                        />
-                      </div>
-
-                      <div className="chips role-options">
-                        {(showAllRoles || roleSearch
-                          ? filteredRoles
-                          : filteredRoles.slice(0, 12)
-                        ).map(([key, title]) => (
-                          <button
-                            key={key}
-                            className={`chip ${
-                              form.interests.role === key
-                                ? "selected"
-                                : ""
-                            }`}
-                            aria-pressed={form.interests.role === key}
-                            onClick={() =>
-                              set({
-                                interests: {
-                                  ...form.interests,
-                                  role:
-                                    form.interests.role === key
-                                      ? ""
-                                      : key,
-                                },
-                              })
-                            }
-                          >
-                            {form.interests.role === key && (
-                              <Icon name="check" />
-                            )}
-
-                            {title}
-                          </button>
-                        ))}
-                      </div>
-
-                      {!roleSearch && filteredRoles.length > 12 && (
                         <button
-                          className="show-badges"
+                          aria-label="Remove badge"
                           onClick={() =>
-                            setShowAllRoles((old) => !old)
+                            set({
+                              interests: {
+                                ...form.interests,
+                                role: "",
+                              },
+                            })
                           }
                         >
-                          {showAllRoles
-                            ? "Show fewer badges"
-                            : `Explore ${filteredRoles.length - 12} more badges`}
-
-                          <Icon
-                            name={
-                              showAllRoles
-                                ? "chevron-up"
-                                : "chevron-down"
-                            }
-                          />
+                          <Icon name="xmark" />
                         </button>
-                      )}
+                      </div>
+                    )}
 
-                      {!filteredRoles.length && (
-                        <p className="hint">
-                          No matching badges. Try another search.
-                        </p>
-                      )}
+                    <div className="search-field">
+                      <Icon name="magnifying-glass" />
+
+                      <input
+                        type="search"
+                        value={roleSearch}
+                        placeholder="Search badges"
+                        aria-label="Search badges"
+                        onChange={(e) => setRoleSearch(e.target.value)}
+                      />
                     </div>
+
+                    <div className="chips role-options">
+                      {(showAllRoles || roleSearch
+                        ? filteredRoles
+                        : filteredRoles.slice(0, 12)
+                      ).map(([key, title]) => (
+                        <button
+                          key={key}
+                          className={`chip ${
+                            form.interests.role === key ? "selected" : ""
+                          }`}
+                          aria-pressed={form.interests.role === key}
+                          onClick={() =>
+                            set({
+                              interests: {
+                                ...form.interests,
+                                role: form.interests.role === key ? "" : key,
+                              },
+                            })
+                          }
+                        >
+                          {form.interests.role === key && <Icon name="check" />}
+                          {title}
+                        </button>
+                      ))}
+                    </div>
+
+                    {!roleSearch && filteredRoles.length > 12 && (
+                      <button
+                        className="show-badges"
+                        onClick={() => setShowAllRoles((old) => !old)}
+                      >
+                        {showAllRoles
+                          ? "Show fewer badges"
+                          : `Explore ${filteredRoles.length - 12} more badges`}
+
+                        <Icon name={showAllRoles ? "chevron-up" : "chevron-down"} />
+                      </button>
+                    )}
+
+                    {!filteredRoles.length && (
+                      <p className="hint">No matching badges.</p>
+                    )}
 
                     <div className="divider" />
 
@@ -1685,9 +1560,7 @@ export default function Create() {
                         value={form.bio}
                         maxLength={160}
                         placeholder="I love coding, music and travelling"
-                        onChange={(e) =>
-                          set({ bio: e.target.value })
-                        }
+                        onChange={(e) => set({ bio: e.target.value })}
                       />
                     </label>
 
@@ -1706,6 +1579,8 @@ export default function Create() {
 
                       {busy === "bio"
                         ? "Writing your introduction…"
+                        : form.aboutme
+                        ? "Generate another bio"
                         : "Generate my bio"}
                     </button>
 
@@ -1717,9 +1592,7 @@ export default function Create() {
                         maxLength={300}
                         value={form.aboutme}
                         placeholder="Tell people something about yourself."
-                        onChange={(e) =>
-                          set({ aboutme: e.target.value })
-                        }
+                        onChange={(e) => set({ aboutme: e.target.value })}
                       />
 
                       <small className="counter">
@@ -1741,15 +1614,13 @@ export default function Create() {
                         title={key}
                         options={values.split(",")}
                         picked={form.interests[key] || []}
-                        toggle={(value) =>
-                          toggleInterest(key, value)
-                        }
+                        toggle={(value) => toggleInterest(key, value)}
                       />
                     ))}
                   </>
                 )}
 
-                {/* STEP 3 */}
+                {/* SOCIALS */}
 
                 {step === 2 && (
                   <>
@@ -1757,8 +1628,8 @@ export default function Create() {
                       <h2>Connect your world.</h2>
 
                       <p>
-                        Choose the platforms where people can
-                        find you. You’ve added {socialCount}.
+                        Add your favourite social platforms.
+                        You’ve connected {socialCount}.
                       </p>
                     </div>
 
@@ -1766,7 +1637,7 @@ export default function Create() {
                   </>
                 )}
 
-                {/* STEP 4 */}
+                {/* LINKS */}
 
                 {step === 3 && (
                   <>
@@ -1775,7 +1646,7 @@ export default function Create() {
 
                       <p>
                         Promote your shop, portfolio, videos,
-                        services or upcoming events.
+                        services and upcoming events.
                       </p>
                     </div>
 
@@ -1801,8 +1672,8 @@ export default function Create() {
                       Link title
 
                       <input
-                        maxLength={60}
                         value={link.title}
+                        maxLength={60}
                         placeholder="Shop my collection"
                         onChange={(e) =>
                           setLink({ ...link, title: e.target.value })
@@ -1856,9 +1727,7 @@ export default function Create() {
                         {editIndex !== null ? "Save link" : "Add link"}
                       </button>
 
-                      {(editIndex !== null ||
-                        link.title ||
-                        link.url) && (
+                      {(editIndex !== null || link.title || link.url) && (
                         <button
                           className="secondary"
                           onClick={() => {
@@ -1925,7 +1794,13 @@ export default function Create() {
                               <button
                                 aria-label="Remove link"
                                 disabled={editIndex !== null}
-                                onClick={() => removeLink(i)}
+                                onClick={() =>
+                                  set({
+                                    links: form.links.filter(
+                                      (_, index) => index !== i
+                                    ),
+                                  })
+                                }
                               >
                                 <Icon name="trash" />
                               </button>
@@ -1937,7 +1812,7 @@ export default function Create() {
                   </>
                 )}
 
-                {/* STEP 5 */}
+                {/* PUBLISH */}
 
                 {step === 4 && (
                   <>
@@ -1955,7 +1830,7 @@ export default function Create() {
                           alt="Your profile"
                         />
                       ) : (
-                        <div className="profile-image initial">
+                        <div className="profile-image">
                           {form.name.charAt(0).toUpperCase() || "L"}
                         </div>
                       )}
@@ -2000,9 +1875,7 @@ export default function Create() {
                         <span style={{ width: `${done}%` }} />
                       </div>
 
-                      <small>
-                        Optional details can be added later.
-                      </small>
+                      <small>Optional details can be added later.</small>
                     </div>
 
                     <div className="review-list">
@@ -2014,10 +1887,7 @@ export default function Create() {
                         ["Social accounts", socialCount, 2],
                         ["Custom links", form.links.length, 3],
                       ].map(([label, value, target]) => (
-                        <button
-                          key={label}
-                          onClick={() => go(target)}
-                        >
+                        <button key={label} onClick={() => go(target)}>
                           <span>{label}</span>
                           <strong>{value}</strong>
                           <Icon name="pen" />
@@ -2031,12 +1901,6 @@ export default function Create() {
                       Your page will be public. Keep your current
                       browser’s data to retain editing access.
                     </p>
-
-                    {!ready && (
-                      <p className="error">
-                        Add your name and a valid username.
-                      </p>
-                    )}
 
                     <button
                       className="primary publish-button"
@@ -2061,9 +1925,7 @@ export default function Create() {
                     {!editing && (
                       <a
                         className="change-username"
-                        href={`/?username=${encodeURIComponent(
-                          form.username
-                        )}`}
+                        href={`/?username=${encodeURIComponent(form.username)}`}
                       >
                         Change username
                       </a>
@@ -2072,9 +1934,7 @@ export default function Create() {
                 )}
 
                 {error && (
-                  <p className="error" role="alert">
-                    {error}
-                  </p>
+                  <p className="error" role="alert">{error}</p>
                 )}
 
                 {draftError && (
@@ -2135,11 +1995,7 @@ export default function Create() {
           <footer className="create-footer">
             <a href="/">Linkitin</a>
 
-            <a
-              href="https://samarthags.in"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href="https://samarthags.in">
               Built by Samartha GS
             </a>
           </footer>
@@ -2150,14 +2006,14 @@ export default function Create() {
 }
 
 /* =========================================
-   COMPLETE CREATE PAGE CSS
+   CREATE PAGE CSS
    ========================================= */
 
 const CSS = `
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
-.create-page{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;font:400 16px/1.6 'DM Sans',sans-serif;--heading:'Plus Jakarta Sans',sans-serif;--purple:#8658b5;--line:#ebebeb;--muted:#737373}
+.create-page{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;font:400 16px/1.6 'DM Sans',sans-serif;--heading:'Plus Jakarta Sans',sans-serif;--purple:#8658b5}
 .create-page h1,.create-page h2,.create-page h3,.create-page p{margin:0}
 .create-page h1,.create-page h2,.create-page h3{font-family:var(--heading);letter-spacing:-.035em;line-height:1.23}
 .create-page h1{font-size:clamp(35px,5vw,52px);font-weight:800;letter-spacing:-.048em}
@@ -2177,7 +2033,6 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .logo{display:inline-block;font-family:var(--heading);font-size:32px;font-weight:800;line-height:1.3;letter-spacing:-.062em;color:#111!important;padding:2px 3px 5px 0;overflow:visible}
 .save-status{display:flex;align-items:center;gap:6px;font-size:13px;color:#777}
 .save-status i{color:#8d62b7;font-size:12px}
-
 .loading{min-height:55vh;display:flex;justify-content:center;align-items:center;gap:12px;color:#777}
 .builder,.dashboard{animation:rise .5s ease both}
 .builder-title{text-align:center;margin:32px 0 34px}
@@ -2199,10 +2054,10 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .section-title p{color:#737373;margin-top:12px;font-size:16px;line-height:1.6}
 .profile-intro{text-align:center;margin-bottom:25px}
 .profile-intro p{margin-top:10px;font-size:16px;color:#777}
-
 .field{display:flex;flex-direction:column;gap:10px;font-size:15px;font-weight:600;margin:23px 0;letter-spacing:-.01em}
 .field>span{display:flex;align-items:center;justify-content:space-between}
 .field>span small{font-weight:400}
+
 .create-page input:not([type=file]),.create-page textarea{display:block;width:100%;min-width:0;padding:14px 16px;border:1px solid #dedede;border-radius:15px;background:#fff;outline:none;font-size:16px;font-weight:400;transition:border-color .25s,box-shadow .25s}
 .create-page input:not([type=file]){min-height:53px}
 .create-page textarea{resize:vertical;min-height:145px;line-height:1.7}
@@ -2345,7 +2200,7 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .share-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .share-list a{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:#707070;padding:12px 0}
 .share-list i{font-size:24px;color:#252525}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
 .stats>div{display:flex;flex-direction:column;gap:5px;padding:19px;border:1px solid #e9e9e9;border-radius:18px}
 .stats i{color:#8c61b7;font-size:17px}
 .stats strong{font-size:27px;font-weight:800;letter-spacing:-.035em}
@@ -2360,78 +2215,78 @@ body{margin:0;background:#fff;color:#151515;-webkit-font-smoothing:antialiased}
 .create-footer{display:flex;justify-content:space-between;align-items:center;gap:15px;font-size:13px;color:#888;border-top:1px solid #eee;padding:23px 0 38px;margin-top:18px}
 
 @keyframes rise{
-  from{opacity:0;transform:translateY(12px)}
-  to{opacity:1;transform:translateY(0)}
+from{opacity:0;transform:translateY(12px)}
+to{opacity:1;transform:translateY(0)}
 }
 
 @media(max-width:600px){
-  .shell{padding:0 21px}
-  .create-header{padding:23px 0 17px}
-  .logo{font-size:29px;letter-spacing:-.055em}
-  .save-status{font-size:12px}
-  .builder-title{margin:27px 0 30px}
-  .create-page h1{font-size:clamp(32px,8.5vw,40px);line-height:1.22;letter-spacing:-.043em}
-  .builder-description{font-size:15px;max-width:290px;margin-top:11px!important}
-  .chosen-address{margin-top:15px;font-size:14px;gap:9px}
-  .chosen-address>a{font-size:12px}
-  .create-page h2{font-size:28px;letter-spacing:-.036em;line-height:1.25}
-  .create-page h3{font-size:19px;letter-spacing:-.025em;line-height:1.35}
-  .steps{gap:3px}
-  .steps button{font-size:11px;gap:7px;padding:11px 0}
-  .steps button>i{font-size:18px;height:22px}
-  .step-progress{margin-top:5px}
-  .step-content{padding:32px 0 18px}
-  .section-title{margin-bottom:29px}
-  .section-title p{font-size:15px;margin-top:11px}
-  .profile-intro p{font-size:15px}
-  .photo-editor{margin:27px auto 32px;gap:15px}
-  .photo-button{width:124px;height:124px}
-  .photo-button>img,.photo-placeholder{width:124px;height:124px;font-size:43px}
-  .photo-placeholder>i{font-size:30px}
-  .camera{width:37px;height:37px;font-size:14px}
-  .photo-text strong{font-size:16px}
-  .photo-text p{font-size:12px}
-  .field{margin:21px 0;gap:9px;font-size:14px}
-  .create-page input:not([type=file]),.create-page textarea{font-size:16px;padding:14px;border-radius:14px}
-  .create-page input:not([type=file]){min-height:51px}
-  .sub-description{font-size:14px;margin:9px 0 18px!important}
-  .subheading small{font-size:12px}
-  .role-options{gap:8px;margin-top:17px;overflow:visible;max-height:none}
-  .chip{font-size:13px!important;padding:8px 13px!important}
-  .show-badges{margin-top:12px;font-size:13px!important}
-  .divider{margin:32px 0}
-  .song-picker{margin-top:30px;padding-top:25px}
-  .spotify-heading>i{font-size:29px}
-  .song-artwork,.song-fallback{width:54px;height:54px}
-  .selected-song .song-artwork,.selected-song .song-fallback{width:66px;height:66px}
-  .track-info strong{font-size:15px}
-  .track-info small{font-size:13px}
-  .templates{gap:9px}
-  .templates button{padding:12px!important;font-size:13px;gap:8px}
-  .templates button i{width:16px;font-size:14px}
-  .primary,.secondary,.ai-button,.delete-button{padding:0 17px!important;font-size:14px!important}
-  .dashboard-actions{display:grid;grid-template-columns:1fr 1fr}
-  .share-list{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .stats strong{font-size:25px}
-  .dashboard-head{margin:25px 0 30px}
-  .dashboard-section{padding:25px 0}
-  .create-footer{font-size:12px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+.shell{padding:0 21px}
+.create-header{padding:23px 0 17px}
+.logo{font-size:29px;letter-spacing:-.055em}
+.save-status{font-size:12px}
+.builder-title{margin:27px 0 30px}
+.create-page h1{font-size:clamp(32px,8.5vw,40px);line-height:1.22;letter-spacing:-.043em}
+.builder-description{font-size:15px;max-width:290px;margin-top:11px!important}
+.chosen-address{margin-top:15px;font-size:14px;gap:9px}
+.chosen-address>a{font-size:12px}
+.create-page h2{font-size:28px;letter-spacing:-.036em;line-height:1.25}
+.create-page h3{font-size:19px;letter-spacing:-.025em;line-height:1.35}
+.steps{gap:3px}
+.steps button{font-size:11px;gap:7px;padding:11px 0}
+.steps button>i{font-size:18px;height:22px}
+.step-progress{margin-top:5px}
+.step-content{padding:32px 0 18px}
+.section-title{margin-bottom:29px}
+.section-title p{font-size:15px;margin-top:11px}
+.profile-intro p{font-size:15px}
+.photo-editor{margin:27px auto 32px;gap:15px}
+.photo-button{width:124px;height:124px}
+.photo-button>img,.photo-placeholder{width:124px;height:124px;font-size:43px}
+.photo-placeholder>i{font-size:30px}
+.camera{width:37px;height:37px;font-size:14px}
+.photo-text strong{font-size:16px}
+.photo-text p{font-size:12px}
+.field{margin:21px 0;gap:9px;font-size:14px}
+.create-page input:not([type=file]),.create-page textarea{font-size:16px;padding:14px;border-radius:14px}
+.create-page input:not([type=file]){min-height:51px}
+.sub-description{font-size:14px;margin:9px 0 18px!important}
+.subheading small{font-size:12px}
+.role-options{gap:8px;margin-top:17px;overflow:visible;max-height:none}
+.chip{font-size:13px!important;padding:8px 13px!important}
+.show-badges{margin-top:12px;font-size:13px!important}
+.divider{margin:32px 0}
+.song-picker{margin-top:30px;padding-top:25px}
+.spotify-heading>i{font-size:29px}
+.song-artwork,.song-fallback{width:54px;height:54px}
+.selected-song .song-artwork,.selected-song .song-fallback{width:66px;height:66px}
+.track-info strong{font-size:15px}
+.track-info small{font-size:13px}
+.templates{gap:9px}
+.templates button{padding:12px!important;font-size:13px;gap:8px}
+.templates button i{width:16px;font-size:14px}
+.primary,.secondary,.ai-button,.delete-button{padding:0 17px!important;font-size:14px!important}
+.dashboard-actions{display:grid;grid-template-columns:1fr 1fr}
+.share-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stats strong{font-size:25px}
+.dashboard-head{margin:25px 0 30px}
+.dashboard-section{padding:25px 0}
+.create-footer{font-size:12px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 }
 
 @media(max-width:360px){
-  .shell{padding:0 16px}
-  .steps button{font-size:10px}
-  .create-page h1{font-size:31px}
-  .create-page h2{font-size:26px}
-  .logo{font-size:27px}
-  .chip{font-size:12px!important;padding:8px 11px!important}
-  .templates button{font-size:12px}
-  .primary,.secondary{padding:0 14px!important}
+.shell{padding:0 16px}
+.steps button{font-size:10px}
+.create-page h1{font-size:31px}
+.create-page h2{font-size:26px}
+.logo{font-size:27px}
+.chip{font-size:12px!important;padding:8px 11px!important}
+.templates button{font-size:12px}
+.primary,.secondary{padding:0 14px!important}
 }
 
 @media(prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  .create-page *{animation:none!important;transition:none!important}
+html{scroll-behavior:auto}
+.create-page *{animation:none!important;transition:none!important}
 }
 `;
