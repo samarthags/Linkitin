@@ -1,5 +1,5 @@
 // components/ItinScoreBadge.jsx
-// Standalone badge — NOT linked to Duo. Shows a user's Itin Score, which
+// Standalone badge — NOT linked to Duo. Shows a user's Fraame Score, which
 // goes up +10 per interaction (see pages/api/track.js).
 //
 // Animates itself in the instant its score actually arrives (it fetches
@@ -111,7 +111,7 @@ export default function ItinScoreBadge({ username }) {
           padding: "3px 10px", fontSize: 9, fontWeight: 800, letterSpacing: ".08em",
           textTransform: "uppercase", marginBottom: 14,
         }}>
-          Itin Score
+          Fraame Score
         </div>
 
         <div style={{ textAlign: "center", margin: "2px 0 10px", animation: "itinCountIn .3s .05s both" }}>
@@ -119,7 +119,7 @@ export default function ItinScoreBadge({ username }) {
         </div>
 
         <div style={{ textAlign: "center", fontSize: 14, lineHeight: 1.6, color: "#2e2e28", marginBottom: 14 }}>
-          <strong>{username}</strong> has an Itin Score of <strong>{score}</strong>, ranked{" "}
+          <strong>{username}</strong> has an Fraame Score of <strong>{score}</strong>, ranked{" "}
           <span style={{
             display: "inline-block", background: style.bg, color: style.text,
             border: `1.5px solid ${style.border}`, borderRadius: 999,
@@ -130,7 +130,7 @@ export default function ItinScoreBadge({ username }) {
         </div>
 
         <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a8a80", lineHeight: 1.6 }}>
-          The Itin Score goes up whenever anyone interacts with this profile — a view, a share, or a click on any link or social icon.
+          The Fraame Score goes up whenever anyone interacts with this profile — a view, a share, or a click on any link or social icon.
         </div>
       </div>
     </div>
@@ -142,8 +142,8 @@ export default function ItinScoreBadge({ username }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Itin Score ${score}, ${tier.label} rank`}
-        title={`Itin Score — ${tier.label}`}
+        aria-label={`Fraame Score ${score}, ${tier.label} rank`}
+        title={`Fraame Score — ${tier.label}`}
         style={{
           display: "inline-flex", alignItems: "center", gap: 6,
           background: style.bg, color: style.text, border: `1.5px solid ${style.border}`,
