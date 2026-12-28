@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { moods } from "../lib/design";
-export default function QR({ url, mood }) {
-  const [tone, setTone] = useState(mood || "Classic");
+
+export default function QR({ url }) {
   const [image, setImage] = useState("");
   useEffect(() => {
     let live = true;
     setImage("");
     (async () => {
       const qr = await import("qrcode");
-      const ink = (moods[tone] || moods.Classic)[2];
+      const ink = "#16191d";
       const symbol = await qr.default.toCanvas(url, {
         width: 720,
         margin: 5,
@@ -35,7 +34,7 @@ export default function QR({ url, mood }) {
     return () => {
       live = false;
     };
-  }, [tone, url]);
+  }, [url]);
   return (
     <div
       style={{
@@ -45,16 +44,6 @@ export default function QR({ url, mood }) {
         padding: "18px 0",
       }}
     >
-      <select
-        aria-label="QR ink"
-        value={tone}
-        onChange={(e) => setTone(e.target.value)}
-        style={{ font: "inherit", borderRadius: 16, padding: 10 }}
-      >
-        {Object.keys(moods).map((k) => (
-          <option key={k}>{k}</option>
-        ))}
-      </select>
       {!image ? (
         "Drawing code…"
       ) : image === "error" ? (
@@ -69,9 +58,20 @@ export default function QR({ url, mood }) {
           <a
             href={image}
             download="Linkitin.png"
-            style={{ fontWeight: 700, textDecoration: "underline" }}
+            style={{
+              fontWeight: 650,
+              display: "inline-flex",
+              gap: 10,
+              alignItems: "center",
+              background: "#1b2028",
+              borderRadius: 32,
+              color: "white",
+              padding: "14px 22px",
+              fontSize: 14,
+              textDecoration: "none",
+            }}
           >
-            Save QR as PNG
+            <i className="fas fa-download" /> Download QR · PNG
           </a>
         </>
       )}
