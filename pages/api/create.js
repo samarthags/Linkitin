@@ -319,7 +319,15 @@ async function prepareLinks(value) {
    3. Leave counter unchanged
    ========================================================= */
 
-async function saveProfile(client, db, profile, editing, tokenHash, login) {
+async function saveProfile(
+  client,
+  db,
+  profile,
+  editing,
+  tokenHash,
+  login,
+  sponsor,
+) {
   const users = db.collection(USERS);
 
   const owners = db.collection("profileOwners");
@@ -369,6 +377,12 @@ async function saveProfile(client, db, profile, editing, tokenHash, login) {
           );
         }
 
+        if (sponsor !== undefined)
+          await owners.updateOne(
+            { _id: user._id },
+            sponsor ? { $set: { sponsor } } : { $unset: { sponsor: "" } },
+            options,
+          );
         await users.updateOne(
           {
             _id: user._id,
@@ -409,6 +423,7 @@ async function saveProfile(client, db, profile, editing, tokenHash, login) {
         {
           _id: result.insertedId,
           ...login,
+          ...(sponsor ? { sponsor } : {}),
 
           tokenHash,
         },
@@ -500,8 +515,30 @@ export default async function handler(req, res) {
     const editing = _isEditing === true;
 
     validateUsername(uname);
+    const skip =
+      req.body.skipPassword === true && !req.body.password && !req.body.confirm;
+    const id = req.body.upiId;
+    let sponsor;
+    if (id !== undefined) {
+      if (typeof id !== "string") throw new ApiError(400, "Invalid UPI ID.");
+      sponsor = null;
+      if (id.trim()) {
+        if (!/^[a-z0-9._-]{2,128}@[a-z0-9]{2,64}$/i.test(id.trim()))
+          throw new ApiError(400, "Check your UPI ID.");
+        const amount = Number(req.body.upiAmount);
+        if (
+          !["number", "string"].includes(typeof req.body.upiAmount) ||
+          !Number.isInteger(amount) ||
+          amount < 10 ||
+          amount > 1000
+        )
+          throw new ApiError(400, "Choose a whole amount from ₹10 to ₹1,000.");
+        sponsor = { id: id.trim(), amount };
+      }
+    }
     if (
       !editing &&
+      !skip &&
       (!valid(req.body.password) || req.body.confirm !== req.body.password)
     )
       throw new ApiError(400, "Enter a password and repeat it to confirm.");
@@ -615,6 +652,7 @@ export default async function handler(req, res) {
     ----------------------- */
 
     const profile = {
+      ...(sponsor !== undefined ? { sponsorAmount: sponsor?.amount || 0 } : {}),
       username: uname,
 
       name: fullName,
@@ -673,7 +711,8 @@ export default async function handler(req, res) {
       editing,
       hashToken(token),
 
-      editing ? null : await credentials(req.body.password),
+      editing || skip ? null : await credentials(req.body.password),
+      sponsor,
     );
     res.setHeader("Cache-Control", "private, no-store");
 
