@@ -1,15 +1,3 @@
-// components/ItinScoreBadge.jsx
-// Standalone badge — NOT linked to Duo. Shows a user's Fraame Score, which
-// goes up +10 per interaction (see pages/api/track.js).
-//
-// Animates itself in the instant its score actually arrives (it fetches
-// after mount, so tying its animation to page-load timing made it look
-// "late" — fixed by animating on its own real mount instead).
-//
-// Rank shows as a fully outlined pill in the rank's own color — same
-// pill language as the TeenStore site's BOYS/GIRLS toggle — rather than a
-// tiny dot. Platinum flips to solid black + lime, like an active/selected
-// tab, since it's the top rank.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -55,10 +43,13 @@ export default function ItinScoreBadge({ username }) {
 
   useEffect(() => {
     if (!username) return;
-    fetch(`/api/itin-score?username=${username}`)
-      .then(r => r.json())
-      .then(d => setScore(typeof d?.score === "number" ? d.score : 0))
-      .catch(() => setScore(0));
+    const controller = new AbortController();
+    setScore(null);
+    fetch("/api/itin-score?username=" + encodeURIComponent(username), {signal: controller.signal, cache:"no-store"})
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (!controller.signal.aborted && Number.isFinite(d?.score)) setScore(d.score); })
+      .catch(() => {});
+    return () => controller.abort();
   }, [username]);
 
   useEffect(() => {
@@ -88,17 +79,17 @@ export default function ItinScoreBadge({ username }) {
       }}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog" aria-modal="true" aria-label="Itin Score" onClick={(e) => e.stopPropagation()}
         style={{
           background: CREAM, borderRadius: 20, border: `2px solid ${BLACK}`,
           boxShadow: "0 20px 50px rgba(0,0,0,.35)",
-          width: "100%", maxWidth: 300, padding: 20, position: "relative",
-          fontFamily: "'Sora', sans-serif",
+          width: "100%", maxWidth: 300, overflowWrap:"anywhere", boxSizing:"border-box", maxHeight:"90dvh",overflow:"auto", padding: 20, position: "relative",
+          fontFamily: "'Sora Variable', sans-serif",
           animation: "itinCardIn .22s cubic-bezier(.2,.9,.3,1.15) both",
         }}
       >
         <button
-          type="button" onClick={() => setOpen(false)} aria-label="Close"
+          type="button" onClick={() => setOpen(false)} autoFocus aria-label="Close"
           style={{
             position: "absolute", top: 12, right: 12, width: 26, height: 26,
             borderRadius: "50%", background: BLACK, color: "#fff", border: "none",
@@ -111,7 +102,7 @@ export default function ItinScoreBadge({ username }) {
           padding: "3px 10px", fontSize: 9, fontWeight: 800, letterSpacing: ".08em",
           textTransform: "uppercase", marginBottom: 14,
         }}>
-          Fraame Score
+          Itin Score
         </div>
 
         <div style={{ textAlign: "center", margin: "2px 0 10px", animation: "itinCountIn .3s .05s both" }}>
@@ -119,7 +110,7 @@ export default function ItinScoreBadge({ username }) {
         </div>
 
         <div style={{ textAlign: "center", fontSize: 14, lineHeight: 1.6, color: "#2e2e28", marginBottom: 14 }}>
-          <strong>{username}</strong> has an Fraame Score of <strong>{score}</strong>, ranked{" "}
+          <strong>{username}</strong> has an Itin Score of <strong>{score}</strong>, ranked{" "}
           <span style={{
             display: "inline-block", background: style.bg, color: style.text,
             border: `1.5px solid ${style.border}`, borderRadius: 999,
@@ -130,7 +121,7 @@ export default function ItinScoreBadge({ username }) {
         </div>
 
         <div style={{ textAlign: "center", fontSize: 11.5, color: "#8a8a80", lineHeight: 1.6 }}>
-          The Fraame Score goes up whenever anyone interacts with this profile — a view, a share, or a click on any link or social icon.
+          Each unique profile view adds 10 points to the Itin Score.
         </div>
       </div>
     </div>
@@ -142,13 +133,13 @@ export default function ItinScoreBadge({ username }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Fraame Score ${score}, ${tier.label} rank`}
-        title={`Fraame Score — ${tier.label}`}
+        aria-label={`Itin Score ${score}, ${tier.label} rank`}
+        title={`Itin Score — ${tier.label}`}
         style={{
           display: "inline-flex", alignItems: "center", gap: 6,
           background: style.bg, color: style.text, border: `1.5px solid ${style.border}`,
           borderRadius: 999, padding: "6px 13px", fontSize: 12, fontWeight: 700,
-          fontFamily: "'Sora', sans-serif", cursor: "pointer",
+          fontFamily: "'Sora Variable', sans-serif", cursor: "pointer",
           WebkitTapHighlightColor: "transparent",
           boxShadow: "0 1px 2px rgba(10,10,10,.03)",
           transition: "transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .2s",
