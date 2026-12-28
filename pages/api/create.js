@@ -319,15 +319,7 @@ async function prepareLinks(value) {
    3. Leave counter unchanged
    ========================================================= */
 
-async function saveProfile(
-  client,
-  db,
-  profile,
-  editing,
-  tokenHash,
-  recoveryHash,
-  login,
-) {
+async function saveProfile(client, db, profile, editing, tokenHash, login) {
   const users = db.collection(USERS);
 
   const owners = db.collection("profileOwners");
@@ -416,7 +408,6 @@ async function saveProfile(
       await owners.insertOne(
         {
           _id: result.insertedId,
-          recoveryHash,
           ...login,
 
           tokenHash,
@@ -513,7 +504,7 @@ export default async function handler(req, res) {
       !editing &&
       (!valid(req.body.password) || req.body.confirm !== req.body.password)
     )
-      throw new ApiError(400, "Enter matching passwords of 12–128 characters.");
+      throw new ApiError(400, "Enter a password and repeat it to confirm.");
     if (dob) {
       const date = new Date(String(dob) + "T00:00:00Z");
       if (
@@ -630,7 +621,7 @@ export default async function handler(req, res) {
       mood: Object.hasOwn(moods, req.body.mood)
         ? String(req.body.mood)
         : "Dawn",
-      greeting: req.body.greeting === true,
+      greeting: true,
 
       dob: text(dob, 10) || null,
 
@@ -652,6 +643,14 @@ export default async function handler(req, res) {
 
       favArtist: text(favArtist, 200),
       favouriteArtist: text(req.body.favouriteArtist, 100),
+      artistId: /^[a-zA-Z0-9]{22}$/.test(req.body.artistId || "")
+        ? String(req.body.artistId)
+        : "",
+      artistImage: /^https:\/\/i\.scdn\.co\/image\/[a-z0-9]+$/i.test(
+        req.body.artistImage || "",
+      )
+        ? String(req.body.artistImage)
+        : "",
 
       favSongUrl: safeSongUrl,
 
@@ -666,15 +665,15 @@ export default async function handler(req, res) {
 
     if (!editing && (await limited(db, req, "create", 15)))
       throw new ApiError(429, "Too many profiles. Try again later.");
-    const recoveryKey = editing ? null : randomBytes(24).toString("hex");
+
     await saveProfile(
       client,
       db,
       profile,
       editing,
       hashToken(token),
-      recoveryKey ? hashToken(recoveryKey) : null,
-      editing ? null : await credentials(req, req.body.password),
+
+      editing ? null : await credentials(req.body.password),
     );
     res.setHeader("Cache-Control", "private, no-store");
 
@@ -698,7 +697,7 @@ export default async function handler(req, res) {
 
     return res.status(editing ? 200 : 201).json({
       success: true,
-      recoveryKey,
+
       profile,
 
       created: !editing,
