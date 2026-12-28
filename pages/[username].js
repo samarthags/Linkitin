@@ -36,6 +36,109 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
+function Music({ user }) {
+  const [open, show] = useState("");
+  const song = /^[a-zA-Z0-9]{22}$/.test(user.favSongTrackId || "");
+  const artist = /^[a-zA-Z0-9]{22}$/.test(user.artistId || "");
+  const rows = [
+    ...(song
+      ? [
+          [
+            "track",
+            user.favSongTrackId,
+            user.favSong || "Favourite song",
+            user.favSongImage,
+            user.favArtist,
+          ],
+        ]
+      : []),
+    ...(user.favouriteArtist
+      ? [
+          [
+            "artist",
+            artist ? user.artistId : "",
+            user.favouriteArtist,
+            user.artistImage,
+            "",
+          ],
+        ]
+      : []),
+  ];
+  if (!rows.length) return null;
+  return (
+    <section aria-label="Music" className="musicSet">
+      {rows.map(([type, id, name, image, subtitle]) => {
+        const isTrack = type === "track",
+          expanded = open === type;
+        const url =
+          "https://open.spotify.com/" +
+          (id
+            ? type + "/" + id
+            : "search/" + encodeURIComponent(name) + "/artists");
+        return (
+          <div className="musicItem" key={type}>
+            <div className="record">
+              <div className={"art " + type}>
+                {image ? (
+                  <img alt="" src={image} />
+                ) : (
+                  <i className="fab fa-spotify" />
+                )}
+              </div>
+              <div className="grow">
+                <em>{isTrack ? "FAVOURITE SONG" : "FAVOURITE ARTIST"}</em>
+                <strong>{name}</strong>
+                {subtitle && <small>{subtitle}</small>}
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="direct"
+                  onClick={() => {
+                    if (isTrack) track(user.username, "spotify_play");
+                  }}
+                >
+                  <i className="fab fa-spotify" /> Open Spotify ↗
+                </a>
+              </div>
+              {id && (
+                <button
+                  aria-label={
+                    (expanded ? "Close " : "Show ") + type + " player"
+                  }
+                  aria-expanded={expanded}
+                  onClick={() => {
+                    show(expanded ? "" : type);
+                    if (!expanded && isTrack)
+                      track(user.username, "spotify_play");
+                  }}
+                >
+                  <i className={expanded ? "fas fa-xmark" : "fas fa-play"} />
+                </button>
+              )}
+            </div>
+            {expanded && id && (
+              <iframe
+                title={"Spotify " + type + " — " + name}
+                width="100%"
+                height={isTrack ? 152 : 352}
+                src={
+                  "https://open.spotify.com/embed/" +
+                  type +
+                  "/" +
+                  id +
+                  "?theme=0"
+                }
+                allow="encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+              />
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 const CSS = `
 *{box-sizing:border-box}
 body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variable",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -76,7 +179,7 @@ body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variab
 .out{width:21px;flex:none;transition:transform .3s var(--ease)}
 .play{width:36px;height:36px;font-size:13px;background:white}
 .song{margin-top:12px}
-.profile .onSpotify{color:#254b77;font-size:13px;font-weight:650;margin-top:6px}.artistLink{display:flex;justify-content:space-between;gap:12px;font-size:14px;align-items:center;text-align:left;padding:16px 10px}.artistLink b{text-align:right}.song iframe{border:0;border-radius:18px;margin-top:12px}
+.profile .onSpotify{color:#254b77;font-size:13px;font-weight:650;margin-top:6px}.artistLink{display:flex;justify-content:space-between;gap:12px;font-size:14px;align-items:center;text-align:left;padding:16px 10px}.artistLink b{text-align:right}.musicSet{display:grid;gap:10px;margin-top:12px}.musicItem{background:#f6f7f9;border-radius:22px;padding:14px;min-width:0}.record{display:flex;gap:12px;align-items:center;text-align:left}.record .art{width:clamp(46px,14vw,62px);aspect-ratio:1;flex:none;display:grid;place-items:center;background:#fff;border-radius:13px;overflow:hidden;font-size:23px}.record .artist{border-radius:50%}.art img{width:100%;height:100%;object-fit:cover}.record strong{font-size:17px;line-height:1.2}.profile .record button{display:grid;place-items:center;width:44px;height:44px;background:#1c2127;color:white;border-radius:50%;flex:none;font-size:14px}.profile .direct{display:inline-block;font-size:12px;color:#364b5e;font-weight:620;margin-top:4px}.musicItem iframe{display:block;background:#242424;animation:enter .26s both;border:0;border-radius:18px;margin-top:12px}
 .profile .open,.profile .foot{font-size:14px;font-weight:560;display:inline-block;padding:12px;color:var(--ink)}
 .profile .foot{margin-top:20px;color:#565c66}
 .back{position:fixed;inset:0;background:#13192259;z-index:20;display:flex;align-items:end;justify-content:center;animation:fade .22s both}
@@ -314,7 +417,7 @@ export default function ProfilePage({ user, pageUrl }) {
             >
               {name}
             </h1>
-            {user.greeting && clock && <p className="hello">{hello}</p>}
+            {clock && <p className="hello">{hello}</p>}
             <div className="pills">
               {user.location && (
                 <span className="pill">
@@ -414,51 +517,10 @@ export default function ProfilePage({ user, pageUrl }) {
                 ))}
             </div>
 
-            {/^[a-zA-Z0-9]{22}$/.test(user.favSongTrackId || "") && (
-              <div className="song up" style={delay(6)}>
-                <a
-                  className="link"
-                  href={"https://open.spotify.com/track/" + user.favSongTrackId}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => track(user.username, "spotify_play")}
-                >
-                  <span className="ic">
-                    {user.favSongImage ? (
-                      <img src={user.favSongImage} alt="" />
-                    ) : (
-                      <i className="fab fa-spotify" />
-                    )}
-                  </span>
-                  <span className="grow">
-                    <em>FAVOURITE SONG</em>
-                    {user.favSong}
-                    <small>{user.favArtist}</small>
-                    <small className="onSpotify">
-                      <i className="fab fa-spotify" /> Open in Spotify
-                    </small>
-                  </span>
-                  <span className="play">
-                    <i className="fas fa-play" />
-                  </span>
-                </a>
-              </div>
-            )}
-            {user.favouriteArtist && (
-              <a
-                className="artistLink"
-                href={
-                  "https://open.spotify.com/search/" +
-                  encodeURIComponent(user.favouriteArtist) +
-                  "/artists"
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>Favourite artist</span>
-                <b>{user.favouriteArtist} ↗</b>
-              </a>
-            )}
+            <Music
+              key={user.username + user.favSongTrackId + user.artistId}
+              user={user}
+            />
             <a href="/" className="foot">
               Create your own profile — it's free
             </a>
@@ -544,7 +606,7 @@ export async function getServerSideProps({ params }) {
     username;
   const db = (await clientPromise).db(process.env.DB_NAME);
   const fields =
-    "username name location dob aboutme socialProfiles interests.role favSong favArtist favouriteArtist favSongImage favSongTrackId links avatar greeting mood".split(
+    "username name location dob aboutme socialProfiles interests.role favSong favArtist favouriteArtist artistImage artistId favSongImage favSongTrackId links avatar greeting mood".split(
       " ",
     );
   const projection = {
