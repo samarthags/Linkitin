@@ -629,7 +629,7 @@ export default async function handler(req, res) {
 
       bio: "",
 
-      aboutme: text(aboutme, 300),
+      aboutme: text(aboutme, 500),
 
       avatar: safeAvatar,
 
