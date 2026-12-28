@@ -93,7 +93,6 @@ export default async function handler(req, res) {
       profile: {
         ...Object.fromEntries(fields.map((k) => [k, user[k]])),
         upiId: owner?.sponsor?.id || "",
-        upiAmount: owner?.sponsor?.amount || 100,
       },
     });
   } catch (e) {
