@@ -18,7 +18,7 @@ const EMPTY = {
   aboutme: "",
   avatar: "",
   upiId: "",
-  upiAmount: 100,
+
   socialProfiles: {},
   links: [],
   favSong: "",
@@ -1661,6 +1661,28 @@ export default function Create() {
                   </button>
                 </div>
               )}
+              <div className="dashSupport">
+                <i className="far fa-heart" />
+                <span>
+                  {saved.upiId ? "Sponsorships on" : "Accept support via UPI"}
+                </span>
+                <button
+                  onClick={() => {
+                    setForm(normalise(saved));
+                    setView("form");
+                    go(0);
+                    setTimeout(() => {
+                      const el = document.querySelector(".tipSettings");
+                      if (el) {
+                        el.open = true;
+                        el.scrollIntoView({ block: "center" });
+                      }
+                    }, 200);
+                  }}
+                >
+                  {saved.upiId ? "Manage" : "Set up"}
+                </button>
+              </div>
               <div className="dashboardActions">
                 <a
                   className="primary openProfile"
@@ -1921,15 +1943,19 @@ export default function Create() {
                       change={(dob) => patch({ dob })}
                       invalid={setDateError}
                     />
+                    <div className="supportIntro">
+                      <b>Let your audience chip in.</b>
+                      <span>Just one UPI ID. No platform fee.</span>
+                    </div>
                     <details className="tipSettings" open={!!form.upiId}>
                       <summary>
                         <i className="fas fa-heart" /> Accept sponsorships{" "}
                         <small>{form.upiId ? "On" : "Optional"}</small>
                       </summary>
                       <p>
-                        A little support goes a long way. Sponsors pay you
-                        directly through their UPI app. Linkitin doesn’t handle
-                        the money or take a cut.
+                        Visitors choose ₹10–₹1,000 and pay you directly through
+                        their UPI app. Linkitin doesn’t handle the money or take
+                        a cut.
                       </p>
                       <label>
                         UPI ID
@@ -1949,22 +1975,10 @@ export default function Create() {
                         payment link can see it, and their app may show your
                         registered name. Check the ID carefully.
                       </p>
-                      <label>
-                        Amount in rupees · ₹10–₹1,000
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          step="1"
-                          min="10"
-                          max="1000"
-                          value={form.upiAmount}
-                          onChange={(e) => patch({ upiAmount: e.target.value })}
-                        />
-                      </label>
                       {form.upiId && (
                         <button
                           className="textBtn"
-                          onClick={() => patch({ upiId: "", upiAmount: 100 })}
+                          onClick={() => patch({ upiId: "" })}
                         >
                           Remove sponsorships
                         </button>
@@ -2524,9 +2538,7 @@ export default function Create() {
                         ["Birthday", form.dob, 0],
                         [
                           "Sponsor",
-                          form.upiId
-                            ? "₹" + form.upiAmount + " · Direct UPI"
-                            : "Off",
+                          form.upiId ? "UPI · Supporters choose" : "Off",
                           0,
                         ],
                         ["Badge", role, 1],
@@ -2645,16 +2657,9 @@ export default function Create() {
                       if (
                         step === 0 &&
                         form.upiId &&
-                        (!/^[a-z0-9._-]{2,128}@[a-z0-9]{2,64}$/i.test(
-                          form.upiId,
-                        ) ||
-                          !Number.isInteger(+form.upiAmount) ||
-                          form.upiAmount < 10 ||
-                          form.upiAmount > 1000)
+                        !/^[a-z0-9._-]{2,128}@[a-z0-9]{2,64}$/i.test(form.upiId)
                       ) {
-                        setError(
-                          "Check your UPI ID and enter a whole amount from ₹10 to ₹1,000.",
-                        );
+                        setError("Check the UPI ID or clear it to continue.");
                         return;
                       }
                       if (step === 0 && dateError) {
@@ -3645,4 +3650,20 @@ body{
 .editor .pageCheck .checkHero{background:#f5f5f7;padding:16px;border-radius:20px;border:0;margin-bottom:8px}
 .editor .dashboard .dashboardActions{background:#f6f7f9;border:0;border-radius:20px;padding:8px}
 .editor .dashboard .dashboardActions :is(a,button){border-radius:12px!important}
+
+.editor .wrap .pictureWell{position:relative;overflow:visible;border:4px solid white;border-radius:26px;box-shadow:0 0 0 1px #dde1e6,0 12px 28px #1a233013;background:#edf0f4;transition:transform .25s}
+.pictureWell:after{content:"↑";position:absolute;right:-7px;bottom:-6px;border:3px solid white;background:#1c212b;color:white;border-radius:13px;font:500 21px/36px system-ui;width:36px}
+.editor .pictureWell img{border-radius:23px}
+.pictureWell:hover{transform:translateY(-3px)}
+.editor .supportIntro{display:grid;gap:4px;margin-top:28px;padding:19px 20px 0;background:#f9f2ed;border-radius:18px 18px 0 0;color:#472e25}
+.supportIntro b{font-size:20px;letter-spacing:-.04em}.supportIntro span{font-size:14px}
+.editor .tipSettings{margin-top:0;padding:16px 20px 20px;background:#f9f2ed;border:0;border-radius:0 0 18px 18px}
+.editor .tipSettings summary{background:white;padding:14px 12px;border-radius:11px;font-size:14px;box-shadow:0 2px 4px #4c300707}
+.tipSettings summary small:after{content:" ＋"}.tipSettings[open] summary small:after{content:" −"}
+.dashSupport{display:flex;align-items:center;gap:10px;padding:14px;background:#f9f2ed;color:#53342d;font-size:14px;border-radius:14px;margin:18px 0}
+.dashSupport button{margin-left:auto;text-decoration:underline;text-underline-offset:3px;font-weight:650}
+.editor .dashboard .dashboardActions{border-radius:14px;border:1px solid #e5e7eb;background:white;box-shadow:0 4px 14px #17213006}
+.editor .dashboard .dashboardActions i{font-size:18px}
+.editor .dashboardHead h1{font-size:clamp(30px,6vw,42px);letter-spacing:-.05em}
+@media(max-width:370px){.editor .tipSettings summary small{display:none}}
 `;
