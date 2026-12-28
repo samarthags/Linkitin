@@ -10,7 +10,7 @@ async function getToken() {
   // Return cached token if still valid
   if (_token && Date.now() < _tokenExpiry) return _token;
 
-  const clientId     = process.env.SPOTIFY_CLIENT_ID;
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
@@ -20,10 +20,10 @@ async function getToken() {
   const creds = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
 
   const res = await fetch("https://accounts.spotify.com/api/token", {
-    method:  "POST",
+    method: "POST",
     headers: {
-      "Authorization": `Basic ${creds}`,
-      "Content-Type":  "application/x-www-form-urlencoded",
+      Authorization: `Basic ${creds}`,
+      "Content-Type": "application/x-www-form-urlencoded",
     },
     body: "grant_type=client_credentials",
   });
@@ -41,7 +41,8 @@ export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
 
   const { q } = req.query;
-  if (!q || q.trim().length < 2) {
+  const kind = req.query.type === "artist" ? "artist" : "track";
+  if (typeof q !== "string" || q.length > 180 || q.trim().length < 2) {
     return res.status(200).json({ tracks: [] });
   }
 
@@ -49,26 +50,34 @@ export default async function handler(req, res) {
     const token = await getToken();
 
     const searchRes = await fetch(
-      `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=8&market=IN`,
-      { headers: { "Authorization": `Bearer ${token}` } }
+      `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=${kind}&limit=8&market=IN`,
+      { headers: { Authorization: `Bearer ${token}` } },
     );
 
-    if (!searchRes.ok) throw new Error(`Spotify search failed: ${searchRes.status}`);
+    if (!searchRes.ok)
+      throw new Error(`Spotify search failed: ${searchRes.status}`);
 
     const data = await searchRes.json();
 
-    const tracks = (data.tracks?.items || []).map(track => ({
-      id:     track.id,
-      name:   track.name,
-      artist: track.artists.map(a => a.name).join(", "),
-      album:  track.album.name,
-      image:  track.album.images?.[1]?.url || track.album.images?.[0]?.url || null,
-      url:    track.external_urls.spotify,
-      preview: track.preview_url || null,   // 30-sec preview mp3 (may be null)
+    if (kind === "artist")
+      return res.json({
+        artists: (data.artists?.items || []).map((a) => ({
+          id: a.id,
+          name: a.name,
+          image: a.images?.[1]?.url || a.images?.[0]?.url || "",
+        })),
+      });
+    const tracks = (data.tracks?.items || []).map((track) => ({
+      id: track.id,
+      name: track.name,
+      artist: track.artists.map((a) => a.name).join(", "),
+      album: track.album.name,
+      image:
+        track.album.images?.[1]?.url || track.album.images?.[0]?.url || null,
+      url: track.external_urls.spotify,
     }));
 
     return res.status(200).json({ tracks });
-
   } catch (err) {
     console.error("[/api/spotify-search]", err);
     return res.status(500).json({ tracks: [], error: err.message });
