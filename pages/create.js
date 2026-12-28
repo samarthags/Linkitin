@@ -777,7 +777,7 @@ function Activity({ stats, saved }) {
           ["Social taps", stats.socialClicks],
           ["Song taps", stats.spotifyPlays],
           ["Shares", stats.shares],
-          ["Fraame score", stats.itinScore],
+          ["Itin Score", stats.itinScore],
         ].map(([label, n]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -1831,7 +1831,7 @@ export default function Create() {
 
                 {step === 0 && (
                   <>
-                    <div className="portraitEdit"
+                    <div className="portraitEdit photoFrame"
                       onDragOver={e=>e.preventDefault()}
                       onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file&&!busy){if(!["image/jpeg","image/png","image/webp"].includes(file.type))return setError("Choose a JPG, PNG or WebP image.");upload(file)}}}>
                       <button
@@ -1839,13 +1839,14 @@ export default function Create() {
                         className="pictureWell"
                         disabled={!!busy}
                         onClick={() => photoInput.current?.click()}
-                        aria-label="Choose profile photo"
+                        aria-label={form.avatar ? "Replace profile photo" : "Choose profile photo"} aria-busy={busy === "image"}
                       >
                         {form.avatar ? (
                           <img src={form.avatar} alt="" />
                         ) : (
-                          <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.7">
-                            <path d="M5 14V7q0-2 2-2h7m12 0h7q2 0 2 2v7m0 12v7q0 2-2 2h-7m-12 0H7q-2 0-2-2v-7M20 13v14m-7-7h14"/>
+                          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" aria-hidden="true">
+                            <path d="M3 9a3 3 0 0 1 3-3h1l1.5-2h7L17 6h1a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z"/>
+                            <circle cx="12" cy="13" r="4"/><path d="M17.8 9h.1"/>
                           </svg>
                         )}
                       </button>
@@ -1861,7 +1862,7 @@ export default function Create() {
                       />
                       <div>
                         <h3>Profile photo</h3>
-                        <p>JPG, PNG or WebP<span className="dropText"> · Drop a file here</span></p>
+                        <p>JPG, PNG or WebP<span className="dropText"> · Drop a photo here</span></p>
                         <div className="picActions">
                           <button
                             type="button"
@@ -3705,4 +3706,15 @@ body{
 }
 @media(prefers-reduced-motion:reduce){.editor *{animation:none!important;transition:none!important}}
 
+
+#__next .editor .portraitEdit.photoFrame{margin:20px 0 24px;padding:16px;gap:18px;border:1px solid var(--edge);border-radius:24px;background:var(--surface);display:flex;flex-direction:row;text-align:left}
+#__next .editor .photoFrame button.pictureWell{width:clamp(100px,28vw,142px);border:1.5px dashed var(--toneAccent);background:var(--soft);border-radius:18px;color:var(--toneAccent)}
+#__next .editor .photoFrame button.pictureWell:has(img){border:0;box-shadow:0 0 0 3px white,0 4px 14px #172c4614}
+#__next .editor .photoFrame .pictureWell img{position:absolute;inset:0}
+#__next .editor .photoFrame .picActions{justify-content:flex-start;align-items:center;gap:6px}
+#__next .editor .photoFrame .picActions button{min-height:42px;padding:8px 14px;font-size:14px;border-radius:12px}
+#__next .editor .photoFrame .picActions button:first-child{background:var(--toneInk,#142d44);color:white}
+#__next .editor .photoFrame .picActions button+button{padding-inline:5px}
+#__next .editor .photoFrame button:focus-visible{outline:3px solid var(--toneAccent);outline-offset:3px}
+@media(max-width:365px){#__next .editor .portraitEdit.photoFrame{flex-direction:column;text-align:center;gap:10px}#__next .editor .photoFrame .picActions{justify-content:center}}
 `;
