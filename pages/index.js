@@ -947,7 +947,7 @@ function ProfileCount({ paused }) {
           <div className="countLine">
             <strong>{(display ?? count).toLocaleString("en-US")}</strong>
 
-            <span>profiles created</span>
+            <span>frames created</span>
           </div>
 
           <small>
@@ -976,7 +976,6 @@ function SupportDemo() {
           </button>
         ))}
       </div>
-      <a href="/create">Enable on my page</a>
     </div>
   );
 }
@@ -2053,7 +2052,7 @@ export default function Home() {
                 connects.
               </>
             }
-            description="Understand what people enjoy about your page. Follow your views, link clicks, song opens, shares and Fraame score."
+            description="Understand what people enjoy about your page. Follow your views, link clicks, song opens, shares and Itin Score."
             paused={paused}
           >
             {(active) => <AnalyticsAnimation active={active} paused={paused} />}
