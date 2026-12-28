@@ -256,64 +256,45 @@ function PrintStudio({ user, active }) {
 
 function ProfilePanel({ user, children }) {
   const enabled = user.sponsorEnabled ?? Boolean(user.sponsorAmount);
-  const [magic, toggle] = useState(false);
+  const tabs = [["Home","fa-house"],["Magic","fa-wand-magic-sparkles"]];
+  if (enabled) tabs.push(["Sponsor","fa-heart"]);
+  const [current, select] = useState(0);
   const [visited, visit] = useState(false);
   const rail = useRef(null);
-  function switchPanel(next) {
-    if (next) visit(true);
-    toggle(next);
-    if (
-      next &&
-      rail.current.getBoundingClientRect().top > window.innerHeight * 0.38
-    ) {
-      rail.current.scrollIntoView({
-        block: "start",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "instant"
-          : "smooth",
-      });
+  function switchPanel(i) {
+    select(i);
+    if (i === 1) visit(true);
+    const bar = rail.current;
+    if (bar.getBoundingClientRect().top > innerHeight * .55) {
+      bar.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
     }
+  }
+  function navigate(e) {
+    const n = tabs.length;
+    const i = {ArrowRight:(current+1)%n,ArrowLeft:(current+n-1)%n,Home:0,End:n-1}[e.key];
+    if (typeof i !== "number") return;
+    e.preventDefault();
+    rail.current.children[i].focus({preventScroll:true});
+    switchPanel(i);
   }
   return (
     <>
-      <div
-        ref={rail}
-        className={"actionRail" + (magic ? " showingMagic" : "")}
-        role="group"
-        aria-label="Profile actions"
-      >
-        {enabled ? (
-          <Sponsor key={"support:" + user.username} user={user} />
-        ) : (
-          <button
-            className="give"
-            onClick={() => switchPanel(false)}
-            aria-pressed={!magic}
-          >
-            <i className="fas fa-link" aria-hidden="true" />
-            Links
+      <div ref={rail} className="actionRail" role="tablist" aria-label="Profile sections" onKeyDown={navigate}
+        style={{"--tabs":tabs.length,"--offset":current*100+"%"}}>
+        {tabs.map(([label,icon],i)=>(
+          <button key={label} type="button" role="tab" id={"tab-"+i} aria-controls={"panel-"+i}
+            aria-selected={current===i} tabIndex={current===i?0:-1} onClick={()=>switchPanel(i)}>
+            <i className={"fas "+icon} aria-hidden="true"/>{label}
           </button>
-        )}
-        <button
-          className="magicLink"
-          aria-pressed={magic}
-          onClick={() => switchPanel(!magic)}
-        >
-          {" "}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="21"
-            height="21"
-            fill="currentColor"
-          >
-            <path d="M10 3Q11.6 11.4 20 13Q11.6 14.6 10 23Q8.4 14.6 0 13Q8.4 11.4 10 3ZM19 0Q19.8 4.2 24 5Q19.8 5.8 19 10Q18.2 5.8 14 5Q18.2 4.2 19 0Z" />
-          </svg>
-          Magic
-        </button>
+        ))}
       </div>
-      {visited && <PrintStudio user={user} active={magic} />}
-      {!magic && <div className="regularPanel">{children}</div>}
+      <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" hidden={current!==0} tabIndex={0}>{children}</div>
+      <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden={current!==1} tabIndex={0}>
+        {visited && <PrintStudio user={user} active={current===1}/>}
+      </div>
+      {enabled && <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden={current!==2} tabIndex={0}>
+        {current===2 && <Sponsor user={user}/>}
+      </div>}
     </>
   );
 }
@@ -422,16 +403,14 @@ function Sponsor({ user }) {
   const amountField = useRef(null);
   const [showQR, reveal] = useState(false);
 
-  const box = useRef(null);
-  const [open, toggle] = useState(false),
-    [amount, change] = useState(""),
+  const [amount, change] = useState(""),
     [result, set] = useState(null);
   const valid =
     /^\d{2,4}$/.test(amount) && Number(amount) >= 10 && Number(amount) <= 1000;
   const [copied, copyStatus] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
-    if (!open || !valid) return;
+    if (!valid) return;
     const stop = new AbortController();
     let alive = true;
     const limit = setTimeout(() => {
@@ -477,7 +456,7 @@ function Sponsor({ user }) {
       clearTimeout(limit);
       stop.abort();
     };
-  }, [amount, open, attempt, valid, user.username]);
+  }, [amount, attempt, valid, user.username]);
   const choose = (v) => {
     if (v !== amount) {
       set(null);
@@ -487,7 +466,7 @@ function Sponsor({ user }) {
     }
   };
   useEffect(() => {
-    if (!open || !showQR || !result?.url) return;
+    if (!showQR || !result?.url) return;
     let alive = true;
     const url = result.url;
     import("qrcode")
@@ -503,7 +482,7 @@ function Sponsor({ user }) {
     return () => {
       alive = false;
     };
-  }, [open, showQR, result?.url]);
+  }, [showQR, result?.url]);
   const link = (app) => {
     const query = result.url.slice("upi://pay?".length);
     return /Android/i.test(navigator.userAgent)
@@ -515,59 +494,7 @@ function Sponsor({ user }) {
       : app.scheme + query;
   };
   return (
-    <>
-      <button
-        className="give"
-        aria-haspopup="dialog"
-        onClick={() => {
-          toggle(true);
-          box.current.showModal();
-          amountField.current?.focus({ preventScroll: true });
-        }}
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-        >
-          <path d="M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z" />
-        </svg>
-        <span>Sponsor</span>
-      </button>
-      <dialog
-        ref={box}
-        className="supportSheet"
-        onClick={(e) => {
-          if (e.target === box.current) {
-            const b = box.current.getBoundingClientRect();
-            if (
-              e.clientX < b.left ||
-              e.clientX > b.right ||
-              e.clientY < b.top ||
-              e.clientY > b.bottom
-            )
-              box.current.close();
-          }
-        }}
-        aria-labelledby="tipHeading"
-        onClose={() => {
-          toggle(false);
-          change("");
-          reveal(false);
-          copyStatus(false);
-          set(null);
-        }}
-      >
-        <button
-          className="dismiss"
-          aria-label="Close sponsorship"
-          onClick={() => box.current.close()}
-        >
-          ×
-        </button>
+    <section className="supportSheet" aria-labelledby="tipHeading">
         <small className="via">DIRECT UPI</small>
         <h2 id="tipHeading">Support {user.name}</h2>
         <label>
@@ -680,8 +607,7 @@ function Sponsor({ user }) {
             </p>
           </>
         )}
-      </dialog>
-    </>
+      </section>
   );
 }
 function Entrance() {
@@ -726,7 +652,7 @@ body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variab
 .profile :focus-visible{outline:3px solid #2463b7;outline-offset:3px}
 .give i{display:inline-block;margin-right:10px;animation:pulseTip 3s infinite}
 .profile .supportSheet{border-radius:20px;padding:28px 20px 20px}
-.supportSheet[open]{animation:arrive .32s both}.supportSheet label{font-size:14px;color:#666}
+.supportSheet{animation:arrive .32s both}.supportSheet label{font-size:14px;color:#666}
 .profile .supportSheet .dismiss{position:absolute;top:0;right:7px;font-size:21px;margin:0}
 .supportSheet h2{padding-inline:16px}
 .rupees{display:flex;align-items:center;justify-content:center;font-size:36px;color:#191a1d;margin:9px auto}
@@ -749,7 +675,7 @@ body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variab
 .seal{display:grid;place-items:center;width:102px;height:102px;position:relative;z-index:1;border-radius:50%;background:#78382d;color:#fff3de;font:italic 62px/1 Georgia,serif;box-shadow:0 0 0 5px var(--paper),0 0 0 6px #c2a899;letter-spacing:-.055em;padding-right:4px}
 .profile .supportSheet{width:min(410px,100%);max-height:93svh;overscroll-behavior:contain;background:var(--paper);color:#211f1e;padding:25px 22px max(24px,env(safe-area-inset-bottom));border-radius:20px;overflow:auto;box-shadow:0 10px 60px #28191022}
 .profile .supportSheet::backdrop{background:#20181273;backdrop-filter:blur(5px)}
-body:has(.supportSheet[open]){overflow:hidden}
+
 .profile .supportSheet .dismiss{width:42px;height:42px;top:10px;right:10px;padding:0;border-radius:50%;background:var(--soft)}
 .via{color:var(--toneAccent);letter-spacing:.15em}
 .profile .supportSheet h2{margin:6px 0 4px;font-size:26px;line-height:1.2}
@@ -783,7 +709,7 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile.mono .identity h1{margin-top:-27px}
 .pills,.socials{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
 .pills{position:relative;margin-top:24px;padding:0 10px}
-.profile .pill,.profile .pills button[aria-label^="Fraame Score"]{max-width:100%;display:inline-flex;align-items:center;gap:5px;padding:7px 12px!important;background:var(--soft)!important;color:var(--toneInk)!important;border:1px solid #fffb!important;border-radius:26px;font:620 13px/1.25 "DM Sans Variable",system-ui,sans-serif!important;box-shadow:none!important}
+.profile .pill{max-width:100%;display:inline-flex;align-items:center;gap:5px;padding:7px 12px!important;background:var(--soft)!important;color:var(--toneInk)!important;border:1px solid #fffb!important;border-radius:26px;font:620 13px/1.25 "DM Sans Variable",system-ui,sans-serif!important;box-shadow:none!important}
 .profile .pill.role{background:var(--toneInk)!important;color:white!important}
 .content{padding:0 clamp(12px,4.2vw,22px) max(22px,env(safe-area-inset-bottom));min-width:0;container-type:inline-size}
 .profile .bio{margin:15px auto 0;font-size:clamp(15px,3.8vw,17px);line-height:1.5;white-space:pre-line;text-wrap:pretty;letter-spacing:-.015em}
@@ -791,17 +717,13 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .soc{height:44px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;background:var(--soft);color:var(--toneInk)}
 .soc{width:44px;font-size:21px}
 
-.actionRail{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;width:min(100%,clamp(278px,71vw,338px));background:var(--toneInk);border-radius:99px;margin:17px auto 0;padding:4px;color:var(--surface)}
-.actionRail:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:99px;background:var(--paper);transition:transform .29s cubic-bezier(.2,.75,.2,1);z-index:-1}
-.actionRail{scroll-margin-top:18px}
-.profile .actionRail :is(.give,.magicLink){display:flex;align-items:center;justify-content:center;gap:9px;background:none;font-size:clamp(16px,4vw,18px);font-weight:750;letter-spacing:-.035em;border-radius:99px;min-height:42px;padding:0 6px;transition:color .22s}
-.actionRail .give svg{fill:currentColor;width:17px;height:17px}
-.profile .actionRail .give{color:var(--toneInk)}
-
-.actionRail.showingMagic:before{transform:translateX(100%)}
-.profile .actionRail.showingMagic .magicLink{color:var(--toneInk)}
-.profile .actionRail.showingMagic .give{color:var(--surface)}
-.inlineMagic:not([hidden]),.regularPanel{animation:arrive .32s both}
+.actionRail{display:grid;grid-template-columns:repeat(var(--tabs),minmax(0,1fr));isolation:isolate;position:relative;background:var(--toneInk);border-radius:40px;width:min(100%,calc(var(--tabs) * 132px));padding:4px;margin:16px auto 0;scroll-margin-top:18px}
+.actionRail:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--tabs));background:var(--surface);transform:translateX(var(--offset));border-radius:32px;transition:transform .3s cubic-bezier(.22,.8,.22,1);z-index:-1}
+.profile .actionRail button{display:flex;align-items:center;justify-content:center;gap:6px;background:none;color:white;font-size:clamp(13px,3.65vw,15px);font-weight:680;letter-spacing:-.02em;min-height:44px;padding:0;border-radius:28px}
+.profile .actionRail button[aria-selected=true]{color:var(--toneInk)}
+.profile .actionRail button:focus-visible{outline:2px solid var(--toneAccent);outline-offset:-3px}
+.profile [role=tabpanel][hidden]{display:none}
+.profile [role=tabpanel]:not([hidden]){animation:driftIn .3s backwards}
 .inlineMagic{max-width:380px;margin:20px auto 0}
 .inlineMagic header,.inlineMagic .palette,.inlineMagic .buttons{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .inlineMagic header{padding:0 6px 9px;font-size:19px;letter-spacing:-.04em}
@@ -818,7 +740,7 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .inlineMagic .buttons button:last-child{background:var(--toneInk);color:white}
 .inlineMagic button:disabled{opacity:.5}
 @media(prefers-reduced-motion:reduce){.actionRail:before{transition:none}}
-@media(max-width:400px){.profile .pills{gap:5px}.profile .pills .pill,.profile .pills button[aria-label^="Fraame Score"]{padding:7px 9px!important;font-size:12px!important}}
+@media(max-width:400px){.profile .pills{gap:5px}.profile .pills .pill{padding:7px 9px!important;font-size:12px!important}}
 .links:not(:empty){display:grid;gap:9px;margin-top:13px}
 .profile .link{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:7px 16px;background:transparent;border:1px solid var(--edge);border-radius:16px;font-size:17px;font-weight:720}
 .link .grow{min-width:0}.ic{display:grid;place-items:center;flex:none}.ic img{width:36px;height:36px;object-fit:cover;border-radius:9px}
@@ -893,17 +815,36 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .supportSheet p{color:var(--sub)}
 @media(max-width:360px){.profile .supportSheet{padding-inline:12px}.profile .supportSheet .payApps :is(a,.makeQR){font-size:12px;gap:4px}}
 @media(prefers-reduced-motion:no-preference){
-.profile .supportSheet[open] :is(.via,h2,label,.payReady,.payApps>*,p,.payReady img){animation:driftIn .36s cubic-bezier(.2,.8,.3,1) backwards}
-.profile .supportSheet[open] :is(h2,.payApps>:nth-child(2)){animation-delay:.045s}
-.profile .supportSheet[open] :is(label,.payApps>:nth-child(3)){animation-delay:.085s}
-.profile .supportSheet[open] .payApps>:nth-child(4){animation-delay:.13s}
-.profile .supportSheet[open] .payApps>.payNow{animation-delay:.17s}
+.profile .supportSheet :is(.via,h2,label,.payReady,.payApps>*,p,.payReady img){animation:driftIn .36s cubic-bezier(.2,.8,.3,1) backwards}
+.profile .supportSheet :is(h2,.payApps>:nth-child(2)){animation-delay:.045s}
+.profile .supportSheet :is(label,.payApps>:nth-child(3)){animation-delay:.085s}
+.profile .supportSheet .payApps>:nth-child(4){animation-delay:.13s}
+.profile .supportSheet .payApps>.payNow{animation-delay:.17s}
 .profile .payApps img{transition:scale .2s}
 .profile .payApps a:hover img{scale:1.09}
 .profile .supportSheet label,.profile .supportSheet .via{display:block}
 .profile .identity h1.up{animation:inkIn .65s cubic-bezier(.2,.7,.3,1) backwards}
 @keyframes inkIn{from{opacity:0;translate:0 12px;letter-spacing:-.035em}}
 }
+#__next .profile .identity h1.up{font-family:"DM Sans Variable",sans-serif;font-weight:650;letter-spacing:-.058em;line-height:1.06;margin-top:-39px;-webkit-text-stroke:0;text-shadow:0 1px 9px var(--surface)}
+#__next .profile.mono .identity h1.up{margin-top:-26px}
+.profile .identity .pills{margin-top:14px;gap:7px}
+.profile .link{min-height:50px;border-radius:14px;font-size:16px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
+.profile .link:hover{background:var(--soft)}
+.profile .foot{font:500 11px/1.4 "DM Sans Variable",sans-serif;margin:16px auto 0}
+#__next .profile .foot strong{font:750 12px/1.3 "Sora Variable",sans-serif;letter-spacing:.13em}
+.profile section.supportSheet{position:static;max-height:none;width:100%;margin:14px auto 0;overflow:visible;box-shadow:none;border:1px solid var(--edge);border-radius:20px;background:var(--surface);padding:20px 12px}
+.profile .supportSheet .via,.profile .supportSheet label{display:block}
+.profile .supportSheet .rupees input{color:var(--toneInk)}
+@media(prefers-reduced-motion:no-preference){
+.profile .sheet[open]::backdrop{animation:veilIn .22s both}
+.profile .sheet[open] :is(.head,.qrCenter,.sharingActions button,.shareTip,.grid a){animation:driftIn .36s backwards}
+.profile .sheet[open] .qrCenter{animation-delay:.06s}
+.profile .sheet[open] .sharingActions button{animation-delay:.1s}
+.profile .sheet[open] .shareTip{animation-delay:.13s}
+@keyframes veilIn{from{opacity:0}}
+}
+
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
@@ -1314,9 +1255,10 @@ export default function ProfilePage({ user, pageUrl }) {
             </p>
             <div className="grid">
               {" "}
-              {shares.map(([label, icon, href]) => (
+              {shares.map(([label, icon, href], index) => (
                 <a
                   key={label}
+                  style={{animationDelay: (100 + index*24)+"ms"}}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
