@@ -169,87 +169,241 @@ function Music({ user }) {
       window.removeEventListener("blur", checkFocus);
     };
   }, [user.username]);
-  return [
-    ["track", user.favSongTrackId, user.favSong],
-    ["artist", user.artistId, user.favouriteArtist],
-  ].map(([kind, id, title]) =>
-    /^[a-z0-9]{22}$/i.test(id || "") ? (
-      <iframe
-        key={kind}
-        ref={kind === "track" ? frame : null}
-        className="spotifyOnly"
-        title={"Spotify " + kind + " · " + (title || kind)}
-        loading="lazy"
-        height="152"
-        width="100%"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-        src={"https://open.spotify.com/embed/" + kind + "/" + id + "?theme=0"}
-      />
-    ) : null,
+  const song = /^[a-z0-9]{22}$/i.test(user.favSongTrackId || "");
+  const artist = /^[a-z0-9]{22}$/i.test(user.artistId || "");
+  return (
+    <>
+      {user.favouriteArtist && (
+        <a
+          className="fave"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={
+            "https://open.spotify.com/" +
+            (artist
+              ? "artist/" + user.artistId
+              : "search/" + encodeURIComponent(user.favouriteArtist))
+          }
+        >
+          {user.artistImage ? (
+            <img alt="" src={user.artistImage} />
+          ) : (
+            <i className="fas fa-microphone" />
+          )}
+          <span>
+            <small>Favourite artist</small>
+            <strong>{user.favouriteArtist}</strong>
+          </span>
+          <i className="fab fa-spotify" />
+        </a>
+      )}
+      {song && (
+        <iframe
+          ref={frame}
+          className="spotifyOnly"
+          title={"Spotify · " + user.favSong}
+          height="152"
+          width="100%"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          src={
+            "https://open.spotify.com/embed/track/" +
+            user.favSongTrackId +
+            "?theme=0"
+          }
+        />
+      )}
+    </>
+  );
+}
+function Dots() {
+  return (
+    <span className="dotLoad" role="status" aria-label="Loading">
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }
 function Sponsor({ user }) {
-  const dialog = useRef(null);
-  const [payment, set] = useState(null);
-  async function begin() {
-    set(null);
-    dialog.current.showModal();
-    try {
-      const res = await fetch("/api/sponsor", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: user.username,
-          amount: user.sponsorAmount,
-        }),
-      });
-      if (!res.ok) throw Error();
-      const { url } = await res.json();
-      if (!url.startsWith("upi://pay?")) throw Error();
-      const qr = await import("qrcode");
-      const image = await qr.default
-        .toDataURL(url, { margin: 3, width: 420 })
-        .catch(() => null);
-      set({ url, image });
-    } catch {
-      set({ error: true });
+  const box = useRef(null);
+  const [open, toggle] = useState(false),
+    [amount, change] = useState("100"),
+    [result, set] = useState(null);
+  const valid =
+    /^\d{2,4}$/.test(amount) && Number(amount) >= 10 && Number(amount) <= 1000;
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    if (!open || !valid) return;
+    const stop = new AbortController();
+    let alive = true;
+    const limit = setTimeout(() => stop.abort(), 10000);
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/sponsor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: user.username,
+            amount: Number(amount),
+          }),
+          signal: stop.signal,
+        });
+        if (!response.ok) throw Error();
+        const { url } = await response.json();
+        if (!url.startsWith("upi://pay?")) throw Error();
+        const qr = await import("qrcode");
+        const image = await qr.default
+          .toDataURL(url, { width: 440, margin: 4 })
+          .catch(() => null);
+        if (alive) set({ url, image, amount });
+      } catch {
+        if (alive) set({ error: true, amount });
+      }
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      clearTimeout(limit);
+      stop.abort();
+    };
+  }, [amount, open, attempt, valid, user.username]);
+  const choose = (v) => {
+    if (v !== amount) {
+      set(null);
+      change(v);
     }
-  }
+  };
+  const link = (app) => {
+    const url = result.url;
+    if (/Android/i.test(navigator.userAgent))
+      return (
+        "intent://pay?" +
+        url.split("?")[1] +
+        "#Intent;scheme=upi;package=" +
+        (app === "Google Pay"
+          ? "com.google.android.apps.nbu.paisa.user"
+          : "com.phonepe.app") +
+        ";end"
+      );
+    return url.replace(
+      "upi://",
+      app === "Google Pay" ? "gpay://upi/" : "phonepe://",
+    );
+  };
   return (
     <>
-      <button className="supportBtn" onClick={begin}>
-        <i className="far fa-heart" /> Sponsor · ₹{user.sponsorAmount}
+      <button
+        className="give"
+        onClick={() => {
+          toggle(true);
+          box.current.showModal();
+        }}
+      >
+        <i className="far fa-heart" />
+        Sponsor {user.name}
       </button>
       <dialog
-        ref={dialog}
+        ref={box}
         className="supportSheet"
-        aria-labelledby="sponsorTitle"
-        onClose={() => set(null)}
+        aria-labelledby="tipHeading"
+        onClose={() => {
+          toggle(false);
+          set(null);
+        }}
       >
-        <h2 id="sponsorTitle">Sponsor {user.name}</h2>
-        {!payment ? (
-          <p role="status">Preparing UPI…</p>
-        ) : payment.error ? (
-          <p role="alert">
-            Sponsorship is unavailable. Refresh the profile and try again.
-          </p>
+        <button
+          className="dismiss"
+          aria-label="Close sponsorship"
+          onClick={() => box.current.close()}
+        >
+          ×
+        </button>
+        <h2 id="tipHeading">Support {user.name}</h2>
+        <label>
+          Choose ₹10 to ₹1,000
+          <span className="rupees">
+            ₹
+            <input
+              inputMode="numeric"
+              aria-label="Amount in rupees"
+              maxLength={4}
+              value={amount}
+              onChange={(e) =>
+                choose(e.target.value.replace(/[^0-9]/g, "").replace(/^0+/, ""))
+              }
+            />
+          </span>
+        </label>
+        <div className="quick">
+          {["50", "100", "250", "500"].map((n) => (
+            <button
+              key={n}
+              aria-pressed={amount === n}
+              onClick={() => choose(n)}
+            >
+              ₹{n}
+            </button>
+          ))}
+        </div>
+        {!valid ? (
+          <p role="alert">Enter ₹10 to ₹1,000.</p>
+        ) : !result || result.amount !== amount ? (
+          <Dots />
+        ) : result.error ? (
+          <button
+            onClick={() => {
+              set(null);
+              retry((n) => n + 1);
+            }}
+          >
+            Couldn’t load UPI. Try again
+          </button>
         ) : (
           <>
+            {result.image && <img alt="Payment QR code" src={result.image} />}
+            <div className="payApps">
+              {["Google Pay", "PhonePe"].map((app) => (
+                <a key={app} href={link(app)}>
+                  {app}
+                </a>
+              ))}
+              <a className="payNow" href={result.url}>
+                Other UPI apps · ₹{amount}
+              </a>
+            </div>
             <p>
-              Send ₹{user.sponsorAmount} directly to this creator. Check the
-              recipient and amount in your UPI app before paying.
+              Scan or open an installed app. Verify the recipient and amount
+              before paying.
             </p>
-            {payment.image && (
-              <img alt="Scan with your UPI app" src={payment.image} />
-            )}
-            <a className="payNow" href={payment.url}>
-              Open UPI app · ₹{user.sponsorAmount}
-            </a>
           </>
         )}
-        <button onClick={() => dialog.current.close()}>Close</button>
       </dialog>
     </>
+  );
+}
+function Entrance() {
+  const [done, finish] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const delay = setTimeout(() => finish(true), 3000);
+    const minimum = new Promise((resolve) => setTimeout(resolve, 360));
+    const ready = new Promise((resolve) => {
+      if (document.readyState === "complete") resolve();
+      else window.addEventListener("load", resolve, { once: true });
+    });
+    Promise.all([minimum, ready, document.fonts?.ready]).then(() => {
+      if (active) finish(true);
+    });
+    return () => {
+      active = false;
+      clearTimeout(delay);
+    };
+  }, []);
+  return (
+    <div aria-hidden={done} className={"entrance " + (done ? "finished" : "")}>
+      <Dots />
+      <small>Developed by Samartha GS</small>
+    </div>
   );
 }
 const CSS = `.profile .magic-card {
@@ -617,6 +771,44 @@ body{display:grid;align-items:center;min-height:100svh}
 .profile .sheet{padding-inline:14px;max-width:430px}
 @media(prefers-reduced-motion:reduce){.profile *,.profile *:before,.profile *:after{animation:none!important;transition:none!important}}
 
+
+.profile .identity h1{font-family:-apple-system,BlinkMacSystemFont,"DM Sans Variable",system-ui,sans-serif;font-weight:760;letter-spacing:-.055em}
+.profile .magic-card{border-radius:18px;margin:22px 0 15px}
+.profile .socials:not(:empty),.profile .link,.profile .share{border-radius:14px}
+.profile .links .link{padding:12px 14px;border:1px solid #e7e8eb;box-shadow:0 3px 9px #15192204;background:white;min-height:66px}
+.profile .links .ic{border-radius:10px;background:#f3f4f6;color:#24272c}
+.profile .link:hover,.profile .fave:hover{background:#f8f9fa;transform:translateY(-2px)}
+.profile .fave{display:flex;align-items:center;gap:14px;margin:22px 0 12px;text-align:left;padding:12px 0;border-top:1px solid #e6e6e7}
+.fave img{width:52px;height:52px;border-radius:13px;object-fit:cover}.fave span{flex:1}.fave small,.fave strong,.profile .foot strong{display:block}
+.fave small{font-size:12px;color:#666}.fave i{font-size:22px}.profile .foot strong{font-size:27px;letter-spacing:-.075em;color:#1a1a1c;font-weight:820}
+.profile .sheet{border-radius:20px;padding:15px 20px 23px;animation:arrive .32s both}
+.profile .sheet .grid{grid-template-columns:repeat(4,1fr);gap:9px 4px}
+.profile .sheet .grid>*{border-radius:10px;animation:arrive .42s both}.profile .grid>*:hover{background:#f3f4f6}
+.qrCenter img{width:150px!important}.qrCenter>div{padding:6px 0!important;gap:4px!important}
+.qrCenter a{padding:9px 16px!important;font-size:12px!important;border-radius:10px!important}
+.profile .give{margin-top:15px;background:#202023;color:white;width:100%;padding:16px 10px;border-radius:14px;font-weight:650}
+.give i{display:inline-block;margin-right:10px;animation:pulseTip 3s infinite}
+.profile .supportSheet{border-radius:20px;padding:28px 20px 20px}
+.supportSheet[open]{animation:arrive .32s both}.supportSheet label{font-size:14px;color:#666}
+.profile .supportSheet .dismiss{position:absolute;top:0;right:7px;font-size:21px;margin:0}
+.supportSheet h2{padding-inline:16px}
+.rupees{display:flex;align-items:center;justify-content:center;font-size:36px;color:#191a1d;margin:9px auto}
+.rupees input{font:inherit;color:inherit;font-weight:700;border:0;width:4ch;border-bottom:1px solid #ddd}
+.quick,.payApps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.profile .quick button,.payApps a{font-weight:600;line-height:1.25;padding:13px 4px;border-radius:10px;background:#f2f3f5;margin:0;font-size:14px}
+.profile .quick [aria-pressed=true]{background:#202125;color:white}
+.payApps{grid-template-columns:1fr 1fr;margin:12px 0}.profile .payApps .payNow{grid-column:1/-1;border-radius:10px;margin:0}
+.profile .supportSheet img{width:min(100%,175px)}
+.entrance{position:fixed;z-index:120;inset:0;display:grid;place-items:center;background:white;transition:opacity .36s,visibility .36s;animation:failOpen .1s 3.4s forwards}
+.entrance.finished{opacity:0;visibility:hidden;pointer-events:none}
+.entrance small{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));font-size:12px;color:#606167}
+.dotLoad{display:inline-flex;gap:7px;padding:30px}.dotLoad i{background:#242527;width:8px;height:8px;border-radius:100%;animation:hop .86s ease infinite alternate}
+.dotLoad i:nth-child(2){animation-delay:.16s}.dotLoad i:nth-child(3){animation-delay:.32s}
+@keyframes hop{50%{transform:translateY(-7px);opacity:.4}}
+@keyframes failOpen{to{visibility:hidden;opacity:0}}
+@keyframes arrive{from{transform:translateY(14px);opacity:0}}
+@keyframes pulseTip{15%,35%{transform:scale(1.18)}25%{transform:none}}
+@media(prefers-reduced-motion:reduce){.entrance{display:none}.profile *{transition:none!important}}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
@@ -642,7 +834,7 @@ export default function ProfilePage({ user, pageUrl }) {
   const [, role, badgeIcon] = roleInfo(user?.interests?.role);
   const [clock, setClock] = useState(null);
   const age = clock && calcAge(user?.dob);
-  const [showQR, setShowQR] = useState(false);
+
   const [a, b, ink] = moods[user?.mood] || ["#e9effa", "#a8ccff", "#174987"];
   useEffect(() => {
     const size = window.matchMedia("(max-width:767px)");
@@ -683,6 +875,17 @@ export default function ProfilePage({ user, pageUrl }) {
   }, [share]);
   const u = encodeURIComponent(pageUrl || "");
   const shares = [
+    [
+      "Threads",
+      "fab fa-threads",
+      `https://www.threads.net/intent/post?text=${u}`,
+    ],
+    ["Bluesky", "fas fa-feather", `https://bsky.app/intent/compose?text=${u}`],
+    [
+      "LINE",
+      "fab fa-line",
+      `https://social-plugins.line.me/lineit/share?url=${u}`,
+    ],
     ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`, "#25D366"],
 
     [
@@ -788,6 +991,7 @@ export default function ProfilePage({ user, pageUrl }) {
         </main>
       ) : (
         <main className="profile" style={{ "--a": a, "--b": b, "--ink": ink }}>
+          <Entrance />
           <div className="identity">
             <div
               className={"photo" + (!user.avatar || broken ? " noPhoto" : "")}
@@ -809,7 +1013,18 @@ export default function ProfilePage({ user, pageUrl }) {
                 }}
                 aria-label="Share"
               >
-                <i className="fas fa-share-nodes" />
+                <svg
+                  width="23"
+                  height="23"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 15V2m-4 4 4-4 4 4M7 10H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2" />
+                </svg>
               </button>
             </div>
 
@@ -876,6 +1091,7 @@ export default function ProfilePage({ user, pageUrl }) {
               ))}
             </div>
 
+            <MagicCard name={name} username={user.username} />
             <div className="links">
               {(user.links || [])
                 .filter((l) => visibleLink(l, clock?.date, clock?.small))
@@ -904,31 +1120,19 @@ export default function ProfilePage({ user, pageUrl }) {
                       )}
                     </span>
                     <span className="grow">{l.title}</span>
-                    <svg
-                      className="out"
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    >
-                      <path d="M5 19 19 5M6 5h13v13" />
-                    </svg>
                   </a>
                 ))}
             </div>
 
-            {user.sponsorAmount > 0 && (
+            {(user.sponsorEnabled ?? Boolean(user.sponsorAmount)) && (
               <Sponsor key={user.username} user={user} />
             )}
             <Music
               key={user.username + user.favSongTrackId + user.artistId}
               user={user}
             />
-            <MagicCard name={name} username={user.username} />
             <a href="/" className="foot">
-              Create your own profile — it's free
+              <strong>Linkitin</strong>Create your own profile — it's free
             </a>
           </div>
           {share && (
@@ -964,14 +1168,24 @@ export default function ProfilePage({ user, pageUrl }) {
                     onClick={(e) => e.target.select()}
                   />
                 )}
+                <div className="qrCenter">
+                  <QR url={pageUrl} />
+                </div>
                 <div className="grid">
-                  <button
-                    onClick={() => setShowQR(!showQR)}
-                    aria-expanded={showQR}
-                  >
-                    <i className="fas fa-qrcode" />
-                    QR code
-                  </button>
+                  {typeof navigator !== "undefined" && navigator.share && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          await navigator.share({ url: pageUrl, title: name });
+                        } catch (e) {
+                          if (e.name !== "AbortError") copy();
+                        }
+                      }}
+                    >
+                      <i className="fas fa-ellipsis" />
+                      More
+                    </button>
+                  )}
                   <button onClick={copy}>
                     <i
                       className={copied ? "fas fa-check" : "fas fa-copy"}
@@ -991,7 +1205,6 @@ export default function ProfilePage({ user, pageUrl }) {
                     </a>
                   ))}
                 </div>
-                {showQR && <QR url={pageUrl} mood={user.mood} />}
               </div>
             </div>
           )}
@@ -1012,7 +1225,7 @@ export async function getServerSideProps({ params }) {
     username;
   const db = (await clientPromise).db(process.env.DB_NAME);
   const fields =
-    "username sponsorAmount name location dob aboutme socialProfiles interests.role favSong favArtist favouriteArtist artistImage artistId favSongImage favSongTrackId links avatar greeting mood".split(
+    "username sponsorEnabled sponsorAmount name location dob aboutme socialProfiles interests.role favSong favArtist favouriteArtist artistImage artistId favSongImage favSongTrackId links avatar greeting mood".split(
       " ",
     );
   const projection = {
