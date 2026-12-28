@@ -132,7 +132,7 @@ function Portrait({ id }) {
   return (
     <svg viewBox="0 0 96 96" aria-hidden="true" style={{ borderRadius: "50%" }}>
       <rect width="96" height="96" fill={PROFILES[id].background} />
-      {[0, 2].includes(id) && (
+      {id === 2 && (
         <rect x="15" y="13" width="66" height="80" rx="31" fill={hair} />
       )}
       {id === 3 && <circle cx="60" cy="15" r="15" fill={hair} />}
@@ -143,11 +143,13 @@ function Portrait({ id }) {
       <path
         fill={hair}
         d={
-          id === 1
-            ? "M21 42Q12 18 32 16Q40 3 54 12L73 8L68 18Q82 25 71 43L64 30L39 34L44 28L30 31Z"
-            : id === 2
-              ? "M20 50Q10 5 49 10Q85 11 76 50L59 28Q54 38 20 50"
-              : "M21 47Q11 12 45 12Q82 12 74 44Q56 32 43 26Q39 39 21 47"
+          id === 0
+            ? "M21 44Q12 36 19 28Q12 18 30 16Q32 4 48 10Q65 1 70 17Q85 19 74 43L66 31L55 34L45 28L34 32L28 29Z"
+            : id === 1
+              ? "M21 42Q12 18 32 16Q40 3 54 12L73 8L68 18Q82 25 71 43L64 30L39 34L44 28L30 31Z"
+              : id === 2
+                ? "M20 50Q10 5 49 10Q85 11 76 50L59 28Q54 38 20 50"
+                : "M21 47Q11 12 45 12Q82 12 74 44Q56 32 43 26Q39 39 21 47"
         }
       />
       <path
@@ -157,6 +159,13 @@ function Portrait({ id }) {
         strokeWidth="3"
         strokeLinecap="round"
       />
+      {id === 0 && (
+        <g stroke={hair} strokeWidth="3" fill="none">
+          <circle cx="38" cy="46" r="9" />
+          <circle cx="59" cy="46" r="9" />
+          <path d="M47 45h3M21 43l8 1M68 44l7-1M32 62Q48 77 64 62" />
+        </g>
+      )}
       {id === 1 && (
         <path
           d="M40 83l-6 5 6 4m16-9 6 5-6 4m-6-11-4 13"
@@ -1093,6 +1102,43 @@ function ClearDevice() {
     </div>
   );
 }
+function MagicPrint({ active }) {
+  const [edition, pick] = useState(0);
+  const preview = PROFILES[edition];
+  return (
+    <div className="samplePrint">
+      <div
+        key={edition}
+        style={{
+          background: ["#20201f", "#243895", "#792f3e", "#483358"][edition],
+        }}
+      >
+        <small>MAGIC　/　0{edition + 1}</small>
+        <svg
+          viewBox="-120 -120 240 240"
+          aria-hidden="true"
+          style={{ animationPlayState: active ? "running" : "paused" }}
+        >
+          {Array.from({ length: 46 }, (_, i) => (
+            <ellipse
+              key={i}
+              cx={16 + edition * 3}
+              rx={76 - i * 0.35}
+              ry={36 + edition * 4}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth=".85"
+              transform={"rotate(" + i * (4.8 + edition) + ")"}
+            />
+          ))}
+        </svg>
+        <strong>{preview.name}</strong>
+        <small>linkitin.site/{preview.username}</small>
+      </div>
+      <button onClick={() => pick((i) => (i + 1) % 4)}>↻ Remix print</button>
+    </div>
+  );
+}
 function Feature({ id, label, title, description, children, paused }) {
   const [ref, visible] = useVisible(0.15);
 
@@ -1845,6 +1891,20 @@ export default function Home() {
         <MeetLinkitin paused={paused} />
 
         <div className="features">
+          <Feature
+            id="magic"
+            label="Magic Studio"
+            title={
+              <>
+                Your link, <br />
+                in print.
+              </>
+            }
+            description="Your username becomes a pattern. Remix the lines and colours, then save a poster with a QR code that opens your profile."
+            paused={paused}
+          >
+            {(active) => <MagicPrint active={active} />}
+          </Feature>
           <Feature
             id="support"
             label="Direct UPI support"
@@ -4240,4 +4300,11 @@ body{
 .demoPay button,.demoPay a{display:inline-block;font:inherit;font-weight:600;font-size:14px;padding:12px 13px;margin:3px;border-radius:12px;border:0;cursor:pointer;background:#f6f3f1;color:#382822}
 .demoPay button[aria-pressed=true]{background:#292428;color:white}.demoPay a{background:none;text-decoration:underline;text-underline-offset:5px;margin-top:14px}
 @keyframes paymentRise{from{opacity:.3;transform:translateY(7px)}}
+
+.samplePrint{text-align:center;width:100%;padding:14px}
+.samplePrint>div{display:grid;width:min(245px,95%);margin:auto;color:ivory;text-align:left;padding:19px 20px;box-shadow:0 13px 21px #18141524;transform:rotate(-4deg)}
+.feature .samplePrint small{font:11px monospace;color:#fff9ed}.samplePrint strong{font-size:36px;letter-spacing:-.06em}
+.samplePrint svg{display:block;width:100%;animation:proofTurn 30s linear infinite}
+.samplePrint button{margin-top:24px;padding:12px 20px;cursor:pointer;background:#f5f4f2;border:0;border-radius:10px;font:inherit;font-weight:600;color:#292929}
+@keyframes proofTurn{to{transform:rotate(360deg)}}
 `;
