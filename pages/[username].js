@@ -213,6 +213,13 @@ body{display:grid;align-items:center;min-height:100svh}
 .profile .bio{margin-top:0;font-size:1.22rem}
 .profile .foot{margin-bottom:-12px}
 }
+.profile .socials:not(:empty){width:fit-content;max-width:100%;margin:17px auto 0;padding:3px 7px;gap:0 3px;background:#f4f6f8;border-radius:26px}
+.profile .soc{background:none;color:#191e25;width:44px;height:44px;font-size:19px}
+.profile .soc:hover{background:#e1e7ed}
+.profile .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(67px,1fr));gap:9px 4px}
+.profile .grid>*{width:100%;padding:4px 0;min-height:54px;font-size:11px;gap:6px;color:#2d3740}
+.profile .grid i{background:none;width:28px;height:28px;font-size:21px}
+.profile .sheet{padding-inline:14px;max-width:430px}
 @media(prefers-reduced-motion:reduce){.profile *,.profile *:before,.profile *:after{animation:none!important;transition:none!important}}
 
 `;
@@ -569,7 +576,7 @@ export default function ProfilePage({ user, pageUrl }) {
                   <button onClick={copy}>
                     <i
                       className={copied ? "fas fa-check" : "fas fa-copy"}
-                      style={{ color: "var(--ink)" }}
+                      style={{ color: "inherit" }}
                     />
                     {copied ? "Copied!" : "Copy Link"}
                   </button>
@@ -580,7 +587,7 @@ export default function ProfilePage({ user, pageUrl }) {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <i className={icon} style={{ color }} />
+                      <i className={icon} style={{ color: "inherit" }} />
                       {label}
                     </a>
                   ))}
