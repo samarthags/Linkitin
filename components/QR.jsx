@@ -24,7 +24,7 @@ export default function QR({ url }) {
       ctx.fillStyle = ink;
       ctx.textAlign = "center";
       ctx.font = "bold 64px sans-serif";
-      ctx.fillText("Linkitin", 400, 92);
+      ctx.fillText("Fraame", 400, 92);
       ctx.font = "bold 35px sans-serif";
       ctx.fillText(url.split("://").pop(), 400, 881, 720);
       if (live) setImage(canvas.toDataURL());
@@ -57,7 +57,7 @@ export default function QR({ url }) {
           />
           <a
             href={image}
-            download="Linkitin.png"
+            download="Fraame.png"
             style={{
               fontWeight: 650,
               display: "inline-flex",
