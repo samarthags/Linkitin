@@ -17,17 +17,49 @@ function linkIcon(title = "") {
 }
 const safeUrl = (u = "") => (/^(https?:|mailto:|tel:)/i.test(u) ? u : "#");
 
-function calcAge(dob) {
-  if (!dob) return null;
-  const t = new Date(),
-    b = new Date(dob + "T00:00:00");
-  let a = t.getFullYear() - b.getFullYear();
-  if (
-    t.getMonth() < b.getMonth() ||
-    (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())
-  )
-    a--;
-  return a > 0 ? a : null;
+function birthDetails(value, today) {
+  if (!today || typeof value !== "string") return null;
+  const date = value.split("T")[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const day = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0,10) !== date) return null;
+  const month = day.getUTCMonth();
+  let age = today.getFullYear() - day.getUTCFullYear();
+  if (today.getMonth() < month ||
+      (today.getMonth() === month && today.getDate() < day.getUTCDate())) age--;
+  if (age < 1) return null;
+  const dob = day.toLocaleDateString("en-GB", {
+    day:"numeric", month:"short", year:"numeric", timeZone:"UTC"
+  });
+  return { age: age + " y/o", dob };
+}
+
+function BirthdayBadge({ details }) {
+  const [birthday, setBirthday] = useState(false);
+  useEffect(() => {
+    let timer;
+    function schedule() {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(() => setBirthday(prev => !prev), 4000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [birthday]);
+  return (
+    <button type="button" className="pill cake" aria-pressed={birthday}
+      aria-label={"Age " + details.age + ", born " + details.dob + ". Switch display"}
+      onClick={() => setBirthday(prev => !prev)}>
+      <i className="fas fa-cake-candles" aria-hidden="true" />
+      <span className="dateSwap" aria-hidden="true">
+        <span data-on={!birthday}>{details.age}</span>
+        <span data-on={birthday}>{details.dob}</span>
+      </span>
+    </button>
+  );
 }
 
 const track = (username, event, target) =>
@@ -669,10 +701,7 @@ body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variab
 .profile .supportSheet .rupees input:focus-visible{outline:none;border-color:var(--toneAccent);box-shadow:0 2px 0 var(--toneAccent)}
 body{background:var(--soft);color:var(--toneInk)}
 .profile{--paper:var(--surface);--line:var(--edge);--brown:var(--toneAccent);background:var(--paper);color:var(--toneInk);max-width:540px}
-.photo{height:clamp(290px,min(124vw,64svh),590px);position:relative;isolation:isolate;background:var(--soft)}
-.photo img,.photo:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;object-position:center 68%}
-.photo img{animation:develop .9s both}
-.photo:after{content:"";background:linear-gradient(transparent 79%,color-mix(in srgb,var(--surface) 19%,transparent) 86%,color-mix(in srgb,var(--surface) 73%,transparent) 95%,var(--paper));pointer-events:none}
+.photo{position:relative;isolation:isolate;background:var(--soft)}
 .photo.noPhoto{display:grid;place-items:center;background:linear-gradient(var(--soft),var(--paper));height:196px}
 .seal{background:var(--toneInk);margin-bottom:26px}
 .profile .share,.profile .x{display:grid;place-items:center;border-radius:50%;background:#ffffffdd;width:44px;height:44px;box-shadow:0 2px 8px #2a1b1514;border:1px solid #ffffff88;backdrop-filter:blur(14px)}
@@ -770,7 +799,6 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile :is(button,a):active{transform:scale(.96)}
 .up{animation:arrive .42s backwards}
 
-@keyframes develop{from{transform:scale(1.04);opacity:.3}}
 @media(max-width:540px){.profile .sheet{margin:auto auto 0;border-radius:21px 21px 0 0}}
 @media(max-width:360px){.profile .soc{width:41px}.socials:not(:empty){gap:4px}}
 @media(min-width:570px){.profile{margin:26px auto;overflow:hidden;border-radius:30px;min-height:0;box-shadow:0 16px 58px #3b2c1914}}
@@ -784,7 +812,7 @@ body{background:var(--soft);color:var(--toneInk)}
 @media(min-width:970px){.profile .identity h1:not(.medium,.long){font-size:min(7.5vw,82px)}}
 @keyframes driftIn{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:no-preference){
-.profile :is(.hello,.share,.pills>*,.cake span,.soc,.actionRail,.record,.fave,.foot,.grid a,.sharingActions button,.sheet[open] b){animation:driftIn .54s cubic-bezier(.2,.8,.3,1) backwards}
+.profile :is(.hello,.share,.pills>*,.soc,.actionRail,.record,.fave,.foot,.grid a,.sharingActions button,.sheet[open] b){animation:driftIn .54s cubic-bezier(.2,.8,.3,1) backwards}
 .profile .pills>*{animation-delay:.14s}.profile .pills>:nth-child(2){animation-delay:.2s}.profile .pills>:nth-child(3){animation-delay:.26s}
 .profile .actionRail{animation-delay:.31s}.profile .fave{animation-delay:.12s}
 .profile :is(.soc,.link,.share,.pill,.recordText a,.grid a,i,.ic,.foot,.actionRail svg){transition:translate .24s,scale .24s,background-color .24s,color .24s}
@@ -816,18 +844,15 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .payApps img{transition:scale .2s}
 .profile .payApps a:hover img{scale:1.09}
 .profile .supportSheet label,.profile .supportSheet .via{display:block}
-.profile .identity h1.up{animation:inkIn .48s cubic-bezier(.2,.7,.3,1) backwards}
+
 @keyframes inkIn{from{opacity:0;translate:0 9px}}
 }
 
-.profile .photo:not(.noPhoto){height:clamp(254px,84vw,454px)}
-.profile .photo img{object-position:50% 65%}
-.profile .photo:after{background:linear-gradient(transparent 71%,color-mix(in srgb,var(--surface) 20%,transparent) 81%,var(--surface) 99%)}
 .profile .hello i{margin-right:4px;color:var(--toneAccent)}
 #__next .profile .identity h1.up{
-  font-family:"Plus Jakarta Sans Variable",system-ui,sans-serif;font-style:normal;font-weight:730;
-  font-size:clamp(28px,10.3cqw,53px);letter-spacing:-.04em;line-height:1.18;
-  margin:-10px 14px 0;-webkit-text-stroke:0;text-shadow:none
+  font-family:"DM Sans Variable",system-ui,sans-serif;font-style:normal;font-weight:680;
+  font-size:clamp(28px,10.3cqw,53px);letter-spacing:-.045em;line-height:1.12;
+  margin:14px 14px 0;-webkit-text-stroke:0;text-shadow:none
 }
 #__next .profile .identity h1.up.medium{font-size:clamp(26px,10.6cqw,50px)}
 #__next .profile .identity h1.up.long{font-size:clamp(23px,7.2cqw,39px)}
@@ -850,7 +875,7 @@ body{background:var(--soft);color:var(--toneInk)}
  .profile .socials:not(:empty){gap:6px}
  .profile .recordText a{font-size:11px}
 }
-@media(min-width:970px){.profile .actionRail{margin-top:0}.profile .photo:not(.noPhoto){height:auto;min-height:410px}}
+@media(min-width:970px){.profile .actionRail{margin-top:0}}
 @media(prefers-reduced-motion:no-preference){
  .identity h1 span:after{animation:fraameLine .52s .4s backwards}
  .actionRail button[aria-selected=true] i{animation:fraameTap .38s ease-out}
@@ -901,8 +926,6 @@ body{background:var(--soft);color:var(--toneInk)}
 .emptyBody .emptyStart,.emptyBody .emptyHome{box-sizing:border-box;display:block;width:fit-content;max-width:100%;border-radius:30px;margin:6px auto;padding:14px 22px;font-size:15px;font-weight:680}
 .emptyBody .emptyStart{background:var(--toneInk);color:white}
 .emptyBody .emptyHome{font-size:14px;color:var(--toneAccent)}
-.frameStamp{width:106px;height:114px;background:white;border-radius:23px;box-shadow:0 10px 28px #14274c13,0 0 0 1px var(--edge);transform:rotate(-7deg);margin:0 auto 35px;padding:7px;box-sizing:border-box}
-.frameStamp span{height:91%;display:grid;place-items:center;background:var(--soft);font:730 46px/1 "Plus Jakarta Sans Variable",sans-serif;border-radius:17px;color:var(--toneAccent)}
 @media(prefers-reduced-motion:no-preference){
  .profile .share:is(:hover,:focus-visible) svg,.profile .sharingActions .fa-check{animation:shareLift .42s ease-out}
  .profile .share:active{scale:.93}
@@ -913,16 +936,38 @@ body{background:var(--soft);color:var(--toneInk)}
  @keyframes shareLift{45%{transform:translateY(-3px)}}
 }
 @media(max-width:360px){.profile .identity .pills{gap:5px}.profile .sheet .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:970px){.profile .photo:not(.noPhoto){min-height:455px}}
+
+.profile .photo:not(.noPhoto){
+  width:100%;height:auto;aspect-ratio:1;min-height:0;max-height:none;
+  flex:none;overflow:hidden;background:var(--soft)
+}
+.profile .photo img{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  object-fit:contain;object-position:center;filter:none;animation:none;transition:none
+}
+.profile .photo:after{content:none}
+.profile .identity :is(.share,.hello,.pill){backdrop-filter:none;-webkit-backdrop-filter:none}
+.profile .identity .hello,.profile .identity .share,.profile .identity h1.up{animation:none}
+.profile .identity .pills{min-height:34px}
+.profile .identity .pill.cake{font-variant-numeric:tabular-nums;white-space:nowrap}
+.profile .identity .dateSwap{display:inline-grid;align-items:center;justify-items:center}
+.dateSwap>span{grid-area:1/1;transition:transform .22s ease}
+.dateSwap>span[data-on="false"]{visibility:hidden;transform:translateY(3px)}
+@media(max-width:375px){
+ .profile .identity .pills{padding:0 4px;gap:4px}
+ .profile .identity .pill{padding:6px!important;gap:4px;font-size:11px!important}
+ .profile .identity .pills button[aria-label^="Itin Score"]{padding:6px 8px!important}
+}
+@media(min-width:970px){.profile .identity{justify-content:center}}
 
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
 
 export default function ProfilePage({ user, pageUrl, requested = "" }) {
-  const [broken, setBroken] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState(null);
+  const broken = Boolean(user?.avatar && failedPhoto === user.avatar);
 
-  const [birthday, setBirthday] = useState(false);
   const [copied, setCopied] = useState(false);
   const sheet = useRef(null);
 
@@ -939,7 +984,7 @@ export default function ProfilePage({ user, pageUrl, requested = "" }) {
 
   const [, role, badgeIcon] = roleInfo(user?.interests?.role);
   const [clock, setClock] = useState(null);
-  const age = clock && calcAge(user?.dob);
+  const details = birthDetails(user?.dob, clock?.date);
 
   const [a, b, ink] = moods[user?.mood] || ["#e9effa", "#a8ccff", "#174987"];
   useEffect(() => {
@@ -1070,9 +1115,6 @@ export default function ProfilePage({ user, pageUrl, requested = "" }) {
         <main className="emptyFrame">
           <a className="emptyWord" href="/">Fraame</a>
           <div className="emptyBody">
-            <div className="frameStamp" aria-hidden="true">
-              <span>{requested ? requested[0].toUpperCase() : "?"}</span>
-            </div>
             <small>404 · Profile not found</small>
             <h1>{requested ? "No profile here yet." : "This page is unavailable."}</h1>
             <p>{requested ? <>Nobody has created <strong>fraa.me/{requested}</strong> yet. Make it yours with your links, music and work.</> : "Check the address or create your own page on Fraame."}</p>
@@ -1081,7 +1123,7 @@ export default function ProfilePage({ user, pageUrl, requested = "" }) {
             </a>
             <a className="emptyHome" href="/">Explore Fraame</a>
           </div>
-          <span>Life, beautifully framed.</span>
+          <span>Developed by Samarth</span>
         </main>
       ) : (
         <main
@@ -1095,8 +1137,10 @@ export default function ProfilePage({ user, pageUrl, requested = "" }) {
             >
               {user.avatar && !broken ? (
                 <img
+                  loading="eager"
+                  fetchPriority="high"
                   src={user.avatar}
-                  onError={() => setBroken(true)}
+                  onError={() => setFailedPhoto(user.avatar)}
                   alt={name}
                 />
               ) : (
@@ -1172,24 +1216,7 @@ export default function ProfilePage({ user, pageUrl, requested = "" }) {
             </h1>
 
             <div className="pills">
-              {age && (
-                <button
-                  className="pill cake"
-                  aria-pressed={birthday}
-                  title="Switch between age and birthday"
-                  onClick={() => setBirthday((b) => !b)}
-                >
-                  <i className="fas fa-cake-candles" aria-hidden="true" />
-                  <span key={String(birthday)} aria-live="polite">
-                    {birthday
-                      ? new Date(user.dob + "T00:00:00").toLocaleDateString(
-                          "en-GB",
-                          { day: "numeric", month: "short", year: "numeric" },
-                        )
-                      : age + " y/o"}
-                  </span>
-                </button>
-              )}
+              {details && <BirthdayBadge key={user.username} details={details} />}
               {role && (
                 <span className="pill role">
                   <i className={"fas fa-" + (/developer|coder|programmer/i.test(role) ? "code" : badgeIcon)} />
