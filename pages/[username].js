@@ -496,7 +496,7 @@ function Sponsor({ user }) {
   return (
     <section className="supportSheet" aria-labelledby="tipHeading">
         <small className="via">DIRECT UPI</small>
-        <h2 id="tipHeading">Support {user.name}</h2>
+        <h2 id="tipHeading">Sponsor me</h2>
         <label>
           Enter an amount from ₹10 to ₹1,000
           <span className="rupees">
@@ -608,31 +608,6 @@ function Sponsor({ user }) {
           </>
         )}
       </section>
-  );
-}
-function Entrance() {
-  const [done, finish] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const delay = setTimeout(() => finish(true), 3000);
-    const minimum = new Promise((resolve) => setTimeout(resolve, 360));
-    const ready = new Promise((resolve) => {
-      if (document.readyState === "complete") resolve();
-      else window.addEventListener("load", resolve, { once: true });
-    });
-    Promise.all([minimum, ready, document.fonts?.ready]).then(() => {
-      if (active) finish(true);
-    });
-    return () => {
-      active = false;
-      clearTimeout(delay);
-    };
-  }, []);
-  return (
-    <div aria-hidden={done} className={"entrance " + (done ? "finished" : "")}>
-      <Dots />
-      <small>Developed by Samartha GS</small>
-    </div>
   );
 }
 const CSS = `.profile .supportBtn,.profile .payNow{display:flex;align-items:center;justify-content:center;gap:9px;margin:18px auto 0;background:#17181b;color:white;padding:13px 23px;border-radius:99px;font-size:15px;font-weight:650}
@@ -841,20 +816,20 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .payApps img{transition:scale .2s}
 .profile .payApps a:hover img{scale:1.09}
 .profile .supportSheet label,.profile .supportSheet .via{display:block}
-.profile .identity h1.up{animation:inkIn .65s cubic-bezier(.2,.7,.3,1) backwards}
-@keyframes inkIn{from{opacity:0;translate:0 12px;letter-spacing:-.035em}}
+.profile .identity h1.up{animation:inkIn .48s cubic-bezier(.2,.7,.3,1) backwards}
+@keyframes inkIn{from{opacity:0;translate:0 9px}}
 }
 
-.profile .photo:not(.noPhoto){height:clamp(236px,72vw,391px)}
-.profile .photo img{object-position:50% 54%}
-.profile .photo:after{background:linear-gradient(transparent 66%,color-mix(in srgb,var(--surface) 20%,transparent) 77%,var(--surface) 99%)}
+.profile .photo:not(.noPhoto){height:clamp(254px,84vw,454px)}
+.profile .photo img{object-position:50% 65%}
+.profile .photo:after{background:linear-gradient(transparent 71%,color-mix(in srgb,var(--surface) 20%,transparent) 81%,var(--surface) 99%)}
 .profile .hello i{margin-right:4px;color:var(--toneAccent)}
 #__next .profile .identity h1.up{
-  font-family:"Sora Variable",system-ui,sans-serif;font-style:normal;font-weight:700;
-  font-size:clamp(28px,10.3cqw,53px);letter-spacing:-.043em;line-height:1.13;
-  margin:-16px 14px 0;-webkit-text-stroke:0;text-shadow:none
+  font-family:"Plus Jakarta Sans Variable",system-ui,sans-serif;font-style:normal;font-weight:730;
+  font-size:clamp(28px,10.3cqw,53px);letter-spacing:-.04em;line-height:1.18;
+  margin:-10px 14px 0;-webkit-text-stroke:0;text-shadow:none
 }
-#__next .profile .identity h1.up.medium{font-size:clamp(26px,10.2cqw,49px)}
+#__next .profile .identity h1.up.medium{font-size:clamp(26px,10.6cqw,50px)}
 #__next .profile .identity h1.up.long{font-size:clamp(23px,7.2cqw,39px)}
 .identity h1 span{position:relative}
 .identity h1 span:after{content:"";position:absolute;bottom:-.075em;right:.02em;width:min(100%,1.28em);height:.06em;border-radius:8px;background:color-mix(in srgb,var(--light) 72%,var(--toneAccent));transform-origin:left}
@@ -896,11 +871,55 @@ body{background:var(--soft);color:var(--toneInk)}
 @keyframes veilIn{from{opacity:0}}
 }
 
+.profile .identity .hello,.profile .identity .share,.profile .identity .pill{
+ background:#ffffffeb!important;color:var(--toneInk)!important;
+ border:1px solid #ffffffee!important;
+ box-shadow:0 1px 3px #13294a0a,0 0 0 1px var(--edge);
+ backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)
+}
+.profile .identity .hello{font:650 12px/34px "DM Sans Variable",sans-serif;margin:0;padding:0 12px;top:max(18px,env(safe-area-inset-top))}
+.profile .identity .share{width:38px;height:38px;padding:0}
+.profile .share:before{content:"";position:absolute;inset:-4px}
+.profile .share svg{width:19px;height:19px}
+.profile .identity .pills{gap:8px;min-height:33px;margin-top:18px}
+.profile .identity .pill i{color:var(--toneAccent)}
+.profile .identity .pill.cake{position:relative}
+.profile .identity .pill.cake:after{content:"";position:absolute;inset:-5px 0}
+#__next .profile .identity .pills .pill.role{-webkit-text-fill-color:currentColor!important;font-weight:680!important;background:#ffffffeb!important;color:var(--toneInk)!important}
+.profile .sheet{box-sizing:border-box;max-height:90dvh;overflow:auto}
+.profile .sheet .grid a{min-width:0;overflow-wrap:anywhere}
+.profile .sheet .head .x{display:grid;place-items:center}
+.profile .sheet .sharingActions .fa-check{color:inherit}
+.profile .socials:empty{display:none}
+.emptyFrame{min-height:100svh;width:100%;box-sizing:border-box;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;padding:32px 20px max(27px,env(safe-area-inset-bottom));color:var(--toneInk);text-align:center;font:500 14px/1.5 "DM Sans Variable",sans-serif}
+.emptyFrame a{text-decoration:none;color:inherit}
+.emptyFrame .emptyWord{font:800 25px/1.2 "Plus Jakarta Sans Variable",sans-serif;letter-spacing:-.065em}
+.emptyBody{padding:54px 0;width:min(100%,430px);overflow-wrap:anywhere}
+.emptyBody small,.emptyFrame>span{color:var(--toneAccent);font-size:13px}
+.emptyBody h1{font:740 clamp(30px,8.3vw,40px)/1.12 "Plus Jakarta Sans Variable",sans-serif;letter-spacing:-.05em;margin:12px 0;text-wrap:balance}
+.emptyBody p{font-size:16px;line-height:1.6;max-width:34ch;margin:0 auto 26px;text-wrap:pretty}
+.emptyBody .emptyStart,.emptyBody .emptyHome{box-sizing:border-box;display:block;width:fit-content;max-width:100%;border-radius:30px;margin:6px auto;padding:14px 22px;font-size:15px;font-weight:680}
+.emptyBody .emptyStart{background:var(--toneInk);color:white}
+.emptyBody .emptyHome{font-size:14px;color:var(--toneAccent)}
+.frameStamp{width:106px;height:114px;background:white;border-radius:23px;box-shadow:0 10px 28px #14274c13,0 0 0 1px var(--edge);transform:rotate(-7deg);margin:0 auto 35px;padding:7px;box-sizing:border-box}
+.frameStamp span{height:91%;display:grid;place-items:center;background:var(--soft);font:730 46px/1 "Plus Jakarta Sans Variable",sans-serif;border-radius:17px;color:var(--toneAccent)}
+@media(prefers-reduced-motion:no-preference){
+ .profile .share:is(:hover,:focus-visible) svg,.profile .sharingActions .fa-check{animation:shareLift .42s ease-out}
+ .profile .share:active{scale:.93}
+ .profile .sheet[open] .qrCenter img{animation:driftIn .32s both}
+ .profile .sheet[open] .grid a:hover i{translate:0 -2px}
+ .emptyBody>*{animation:driftIn .48s backwards}
+ .emptyBody h1{animation-delay:60ms}.emptyBody p{animation-delay:110ms}.emptyBody a{animation-delay:160ms}
+ @keyframes shareLift{45%{transform:translateY(-3px)}}
+}
+@media(max-width:360px){.profile .identity .pills{gap:5px}.profile .sheet .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:970px){.profile .photo:not(.noPhoto){min-height:455px}}
+
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
 
-export default function ProfilePage({ user, pageUrl }) {
+export default function ProfilePage({ user, pageUrl, requested = "" }) {
   const [broken, setBroken] = useState(false);
 
   const [birthday, setBirthday] = useState(false);
@@ -911,9 +930,9 @@ export default function ProfilePage({ user, pageUrl }) {
     if (user?.username) track(user.username, "view");
   }, [user?.username]);
 
-  const name = user?.name || "Profile not found";
+  const name = user?.name?.trim() || (user ? "Fraame profile" : "Profile not found");
   const title = user
-    ? `${user.name} (@${user.username}) | Fraame`
+    ? `${name} | Fraame`
     : "Not Found | Fraame";
   const bio = user?.aboutme || user?.bio || "";
   const desc = bio.slice(0, 150) || `${name} on Fraame`;
@@ -944,6 +963,11 @@ export default function ProfilePage({ user, pageUrl }) {
   );
 
   const [manual, setManual] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2200);
+    return () => clearTimeout(id);
+  }, [copied]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(pageUrl);
@@ -996,7 +1020,6 @@ export default function ProfilePage({ user, pageUrl }) {
       "@type": "Person",
       name: user.name,
       image: user.avatar || undefined,
-      alternateName: "@" + user.username,
       knowsAbout: user.interests?.skills,
       description: bio,
       sameAs: socials
@@ -1023,11 +1046,13 @@ export default function ProfilePage({ user, pageUrl }) {
         <meta name="robots" content={user ? "index, follow" : "noindex"} />
         <link rel="canonical" href={pageUrl} />
         <link rel="icon" href="/icon.png" />
-        <meta property="og:type" content="profile" />
+        <meta property="og:type" content={user ? "profile" : "website"} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={desc} />
         <meta property="og:url" content={pageUrl} />
         {user?.avatar && <meta property="og:image" content={user.avatar} />}
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={desc} />
         <meta name="twitter:card" content="summary_large_image" />
         {jsonLd && (
           <script
@@ -1042,19 +1067,28 @@ export default function ProfilePage({ user, pageUrl }) {
       </Head>
 
       {!user ? (
-        <main>
-          <h1>Profile not found</h1>
-          <p className="bio">This username doesn't exist yet.</p>
-          <a className="foot" href="/create">
-            Create your profile
-          </a>
+        <main className="emptyFrame">
+          <a className="emptyWord" href="/">Fraame</a>
+          <div className="emptyBody">
+            <div className="frameStamp" aria-hidden="true">
+              <span>{requested ? requested[0].toUpperCase() : "?"}</span>
+            </div>
+            <small>404 · Profile not found</small>
+            <h1>{requested ? "No profile here yet." : "This page is unavailable."}</h1>
+            <p>{requested ? <>Nobody has created <strong>fraa.me/{requested}</strong> yet. Make it yours with your links, music and work.</> : "Check the address or create your own page on Fraame."}</p>
+            <a className="emptyStart" href={requested ? "/create?username=" + encodeURIComponent(requested) : "/create"}>
+              {requested ? "Create fraa.me/" + requested : "Create your free profile"}
+            </a>
+            <a className="emptyHome" href="/">Explore Fraame</a>
+          </div>
+          <span>Life, beautifully framed.</span>
         </main>
       ) : (
         <main
           className={"profile" + (!user.avatar || broken ? " mono" : "")}
           style={{ "--a": a, "--b": b, "--ink": ink }}
         >
-          <Entrance />
+
           <div className="identity">
             <div
               className={"photo" + (!user.avatar || broken ? " noPhoto" : "")}
@@ -1097,10 +1131,12 @@ export default function ProfilePage({ user, pageUrl }) {
               )}
               <button
                 className="share"
+                type="button"
                 aria-haspopup="dialog"
                 onClick={() => {
                   setManual(false);
                   setCopied(false);
+                  if (!sheet.current || sheet.current.open) return;
                   sheet.current.showModal();
                   track(user.username, "share");
                 }}
@@ -1260,7 +1296,7 @@ export default function ProfilePage({ user, pageUrl }) {
                 <small>{pageUrl}</small>
               </div>
               <button
-                autoFocus
+                type="button"
                 className="x"
                 onClick={() => sheet.current.close()}
                 aria-label="Close"
@@ -1282,7 +1318,7 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
             <div className="sharingActions">
               {" "}
-              <button onClick={copy}>
+              <button type="button" aria-live="polite" onClick={copy}>
                 <i className={copied ? "fas fa-check" : "far fa-copy"} />
                 {copied ? "Copied" : "Copy link"}
               </button>
@@ -1290,7 +1326,7 @@ export default function ProfilePage({ user, pageUrl }) {
                 <button
                   onClick={async () => {
                     try {
-                      await navigator.share({ url: pageUrl, title: name });
+                      await navigator.share({ url: pageUrl, title });
                     } catch (e) {
                       if (e.name !== "AbortError") copy();
                     }
@@ -1326,7 +1362,7 @@ export default function ProfilePage({ user, pageUrl }) {
   );
 }
 
-export async function getServerSideProps({ params }) {
+export async function getServerSideProps({ params, res }) {
   const username = params.username.toLowerCase();
   const pageUrl =
     (process.env.NEXT_PUBLIC_BASE_URL || "https://fraa.me").replace(
@@ -1347,7 +1383,16 @@ export async function getServerSideProps({ params }) {
   const user = await db
     .collection("users")
     .findOne(publicUser(username), { projection });
-  if (!user) return { notFound: true };
+  if (!user) {
+    res.statusCode = 404;
+    res.setHeader("Cache-Control", "private, no-store");
+    const valid = /^[a-z0-9_-]{3,24}$/.test(username) &&
+      !["api","create","admin","_next","dashboard","settings","login","signup","privacy","terms"].includes(username);
+    const requested = valid && !(await db.collection("users").findOne(
+      { username }, { projection: { _id: 1 } }
+    )) ? username : "";
+    return { props: { user: null, requested, pageUrl } };
+  }
   user.interests = { role: user.interests?.role || "" };
   delete user.bio;
   return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
