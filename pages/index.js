@@ -869,70 +869,89 @@ function ProfileCount({ paused }) {
 }
 
 function MeetLinkitin({ paused }) {
-  const [ref, visible] = useVisible(0.22);
-  const [current, setCurrent] = useState(0);
-  const [cycle, again] = useState(0);
-  const person = PROFILES[current];
-  const active = visible && !paused;
+  const [ref, visible] = useVisible(0.18);
+  const [person, choose] = useState(0);
+  const [cycle, replay] = useState(0);
+  const info = PROFILES[person];
   return (
-    <section className="meet" id="how" ref={ref}>
+    <section ref={ref} className="meet" id="how">
       <p className="kicker">Meet Linkitin</p>
       <h2>What is Linkitin?</h2>
       <p className="meetText">
-        A personal page you can share in one link. Put it in your bio so friends
-        can hear your favourite song, see what you make and reach you wherever
-        you’re active.
+        It’s a personal page with one short address. Share it in a chat or put
+        it in your bio so people can find your work, follow you and hear your
+        favourite song.
       </p>
-      <div className="flipTools" aria-label="Example profiles">
-        {PROFILES.map((x, i) => (
+      <div className="cast" aria-label="Example profiles">
+        {PROFILES.map((p, i) => (
           <button
-            key={x.name}
-            aria-pressed={i === current}
+            key={p.name}
+            aria-pressed={i === person}
             onClick={() => {
-              setCurrent(i);
-              again((n) => n + 1);
+              choose(i);
+              replay((n) => n + 1);
             }}
           >
-            {x.name}
+            <Portrait epic={i === 1} />
+            {p.name}
           </button>
         ))}
       </div>
       <div
-        className={"paperDemo " + (active ? "roll" : paused ? "still" : "")}
-        key={person.name + cycle + visible}
-        style={{ "--paper": person.background, "--pen": person.color }}
+        className={"streamScene " + (visible && !paused ? "streaming" : "")}
+        key={cycle + ":" + person + ":" + visible}
+        style={{ "--tint": info.background, "--tone": info.color }}
       >
-        <div className="demoIntro">
-          <div>
-            <Portrait epic={current === 1} />
-          </div>
-          <strong>{person.name}</strong>
-          <p>{person.bio}</p>
+        <div className="storyFace">
+          <Portrait epic={person === 1} />
+          <b>{info.name}</b>
+          <small>{info.role}</small>
         </div>
-        <div className="demoLines">
-          {person.items.slice(0, 6).map(([icon, color, label], i) => (
-            <span
+        <p className="storyNote">{info.bio}</p>
+        <svg
+          aria-hidden="true"
+          className="tracksMap"
+          viewBox="0 0 360 142"
+          preserveAspectRatio="none"
+        >
+          {[0, 1, 2, 3, 4].map((i) => (
+            <path
+              key={i}
+              d={
+                "M" +
+                (36 + 72 * i) +
+                " 8 C" +
+                (36 + 72 * i) +
+                " 94 180 38 180 136"
+              }
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.2"
+            />
+          ))}
+        </svg>
+        <div className="strands">
+          {info.items.slice(0, 5).map(([icon, hue, label], i) => (
+            <div
               key={label}
-              style={{
-                "--n": i,
-                "--shift": i % 2 === 0 ? "54%" : "-54%",
-                "--drop": 40 - Math.floor(i / 2) * 52 + "px",
-              }}
+              style={{ "--lane": i, "--dx": (2 - i) * 100 + "%" }}
             >
-              <i className={icon} style={{ color }} />
-              {label}
-            </span>
+              <span>
+                <i className={icon} style={{ color: hue }} />
+              </span>
+              <small>{label}</small>
+            </div>
           ))}
         </div>
-        <div className="demoURL">
+        <div className="storyLink">
           <i className="fas fa-link" />
-          linkitin.site/{person.username}
+          linkitin.site/{info.username}
         </div>
-        <i aria-hidden="true" className="fas fa-paper-plane plane" />
+        <i className="storyPlane fas fa-paper-plane" aria-hidden="true" />
       </div>
       <button
-        className="demoReplay"
-        onClick={() => again((n) => n + 1)}
+        className="sceneReplay"
+        onClick={() => replay((n) => n + 1)}
         disabled={paused}
       >
         <i className="fas fa-rotate-right" /> Replay
@@ -946,7 +965,7 @@ function ClearDevice() {
   async function clear() {
     if (
       !window.confirm(
-        "Clear all local and session storage for this site, including drafts, and sign out of every Linkitin profile in this browser? Save your recovery key first. Published profiles will stay online.",
+        "Clear all local and session storage for this site, including drafts, and sign out of every Linkitin profile in this browser? Make sure you know your password first. Published profiles will stay online.",
       )
     )
       return;
@@ -1504,7 +1523,8 @@ function Highlights() {
       </div>
 
       <small>
-        Save a private recovery key from your dashboard to edit on a new device.
+        Sign in with your username and password to edit your page from another
+        device.
       </small>
     </section>
   );
@@ -4071,33 +4091,40 @@ body{
 @keyframes joinName{0%,65%{opacity:0;transform:scale(.45)}73%,89%{opacity:1;transform:none}93%,100%{opacity:0;transform:scale(.15)}}
 @keyframes flyOut{0%,89%{opacity:0;transform:scale(.2)}93%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(190px,-135px) rotate(12deg)}}
 
-.flipTools,.deviceTools{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:24px auto 0}
-.flipTools button,.demoReplay,.deviceTools button,.deviceTools a{border:0;border-radius:24px;background:#f2f4f8;font:600 14px/1.4 "DM Sans Variable",sans-serif;padding:12px 20px;cursor:pointer;color:#34383d}
-.deviceTools{margin:0 auto 32px}.deviceTools small{width:100%;text-align:center}
-.flipTools button[aria-pressed=true]{background:#1d232d;color:white}
-.paperDemo{max-width:410px;width:100%;height:343px;margin:18px auto 0;position:relative;overflow:hidden}
-.demoIntro{display:grid;justify-items:center;gap:5px}
-.demoIntro div{width:64px;height:64px}
-.demoIntro strong{font-size:21px;letter-spacing:-.04em}
-.demoIntro p{max-width:290px;font-size:14px;line-height:1.42;color:#59616e}
-.demoLines{position:absolute;inset:165px 4% auto;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.demoLines span{display:flex;align-items:center;justify-content:center;gap:9px;height:44px;border-radius:22px;font-size:14px;font-weight:600;background:#f6f7f9}
-.demoLines i{font-size:18px}
-.demoURL,.plane{position:absolute;top:50%;left:50%;translate:-50% -50%;opacity:0;color:var(--pen)}
-.demoURL{white-space:nowrap;font-size:clamp(18px,5vw,24px);letter-spacing:-.03em;font-weight:700;border-radius:40px;background:var(--paper);padding:17px 24px}
-.demoURL i,.demoReplay i{margin-right:8px}
-.paperDemo .plane{font-size:42px}
-.demoReplay{background:none;color:#505561}
-@media(prefers-reduced-motion:no-preference){
-.paperDemo .demoIntro,.paperDemo .demoLines span,.paperDemo .demoURL,.paperDemo .plane{animation:foldIntro 8s cubic-bezier(.25,.7,.2,1) infinite both;animation-play-state:paused}
-.paperDemo .demoLines span{animation-name:gather;animation-delay:calc(.32s + var(--n)*.13s)}
-.paperDemo .demoURL{animation-name:oneURL}
-.paperDemo .plane{animation-name:sendPlane}
-.paperDemo.still :is(.demoIntro,.demoLines span,.demoURL,.plane){animation:none}.paperDemo.roll :is(.demoIntro,.demoLines span,.demoURL,.plane){animation-play-state:running}
-}
-@keyframes foldIntro{0%{opacity:0;transform:translateY(15px)}8%,44%{opacity:1;transform:none}56%,100%{opacity:0;transform:translateY(90px) scale(.15)}}
-@keyframes gather{0%{opacity:0;transform:translateY(16px)}6%,36%{opacity:1;transform:none}47%,100%{opacity:0;transform:translate(var(--shift),calc(var(--drop) - 55px)) scale(.14)}}
-@keyframes oneURL{0%,54%,84%,100%{opacity:0;transform:scale(.3)}62%,78%{opacity:1;transform:none}}
-@keyframes sendPlane{0%,80%{opacity:0;transform:scale(.4)}85%,88%{opacity:1;transform:none}99%,100%{opacity:0;transform:translate(180px,-156px)}}
 
+.cast,.deviceTools{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:24px auto 0}
+.cast button,.sceneReplay,.deviceTools button,.deviceTools a{border:0;border-radius:28px;background:#f2f4f8;font:600 14px/1.4 "DM Sans Variable",sans-serif;padding:12px 18px;cursor:pointer;color:#34383d}
+.cast button{display:flex;align-items:center;gap:9px;padding:6px 16px 6px 7px}
+.cast svg{width:32px;height:32px}
+.cast button[aria-pressed=true]{background:#19202a;color:white}
+.deviceTools{margin:0 auto 32px}.deviceTools small{width:100%;text-align:center}
+.streamScene{position:relative;width:min(100%,475px);height:403px;margin:26px auto 0;isolation:isolate;overflow:clip}
+.storyFace{display:grid;justify-content:center;justify-items:center;line-height:1.25}
+.storyFace svg{width:76px;height:76px;margin-bottom:7px}
+.storyFace b{font-size:24px;letter-spacing:-.05em}
+.storyFace small{font-size:13px;color:var(--tone);font-weight:600}
+.streamScene .storyNote{margin:9px auto!important;max-width:30ch;line-height:1.4;font-size:14px;color:#454a54;text-wrap:balance}
+.strands,.tracksMap{position:absolute;inset:204px 0 auto;width:100%;height:142px}
+.tracksMap{color:var(--tone);opacity:.21;z-index:-1}
+.strands{display:flex}
+.strands>div{width:20%;height:50px;display:grid;justify-items:center;align-content:start}
+.strands span{display:grid;place-items:center;height:42px;width:42px;border-radius:50%;background:white;box-shadow:0 2px 12px #18223712;font-size:22px}
+.strands small{font-size:clamp(9px,2.55vw,12px);font-weight:600;background:white;padding:4px 1px;line-height:1.2}
+.storyLink,.streamScene .storyPlane{display:flex;justify-content:center;align-items:center;gap:10px;position:absolute;bottom:18px;left:50%;translate:-50% 0;color:var(--tone);background:var(--tint);border-radius:40px;padding:14px 24px;font-weight:680;letter-spacing:-.035em;font-size:20px;white-space:nowrap}
+.streamScene .storyPlane{opacity:0;background:none;font-size:37px}
+.sceneReplay{color:#596174;background:none}
+.sceneReplay i{margin-right:6px}
+@media(prefers-reduced-motion:no-preference){
+.streaming .storyFace,.streaming .storyNote,.streaming .strands>div,.streaming .tracksMap,.streaming .storyLink,.streaming .storyPlane{animation:faceDrop 9s cubic-bezier(.22,.65,.25,1) infinite both}
+.streaming .storyNote{animation-delay:.25s}
+.streaming .strands>div{animation-name:floatLane;animation-delay:calc(.6s + var(--lane)*.18s)}
+.streaming .tracksMap{animation-name:drawRoutes;stroke-dasharray:250}
+.streaming .storyLink{animation-name:foldAddress}
+.streaming .storyPlane{animation-name:sendAddress}
+}
+@keyframes faceDrop{0%,64%,100%{opacity:0;transform:translateY(12px)}8%,48%{opacity:1;transform:none}62%{transform:translateY(170px) scale(.24);opacity:0}}
+@keyframes floatLane{0%{opacity:0;transform:translateY(-18px)}7%,38%{opacity:1;transform:none}45%{transform:translateY(42px);opacity:1}56%,100%{transform:translate(var(--dx),135px) scale(.15);opacity:0}}
+@keyframes drawRoutes{0%,22%{opacity:0;stroke-dashoffset:250}44%,55%{opacity:.23;stroke-dashoffset:0}69%,100%{opacity:0}}
+@keyframes foldAddress{0%,56%{opacity:0;transform:scale(.45)}66%{opacity:1;transform:none}73%,86%{opacity:1;transform:translateY(-135px) scale(1.05)}91%,100%{opacity:0;transform:translateY(-135px) scale(.2)}}
+@keyframes sendAddress{0%,88%{opacity:0;transform:translateY(-135px) scale(.2)}92%{opacity:1;transform:translateY(-135px)}100%{opacity:0;transform:translate(155px,-316px) rotate(12deg)}}
 `;
