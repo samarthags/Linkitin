@@ -265,7 +265,7 @@ function ProfilePanel({ user, children }) {
     select(i);
     if (i === 1) visit(true);
     const bar = rail.current;
-    if (bar.getBoundingClientRect().top > innerHeight * .55) {
+    if (i !== 0 && bar.getBoundingClientRect().top > innerHeight * .55) {
       bar.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
     }
   }
@@ -279,7 +279,7 @@ function ProfilePanel({ user, children }) {
   }
   return (
     <>
-      <div ref={rail} className="actionRail" role="tablist" aria-label="Profile sections" onKeyDown={navigate}
+      <div ref={rail} className="actionRail" data-size={tabs.length} role="tablist" aria-label="Profile sections" onKeyDown={navigate}
         style={{"--tabs":tabs.length,"--offset":current*100+"%"}}>
         {tabs.map(([label,icon],i)=>(
           <button key={label} type="button" role="tab" id={"tab-"+i} aria-controls={"panel-"+i}
@@ -717,11 +717,29 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .soc{height:44px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;background:var(--soft);color:var(--toneInk)}
 .soc{width:44px;font-size:21px}
 
-.actionRail{display:grid;grid-template-columns:repeat(var(--tabs),minmax(0,1fr));isolation:isolate;position:relative;background:var(--toneInk);border-radius:40px;width:min(100%,calc(var(--tabs) * 132px));padding:4px;margin:16px auto 0;scroll-margin-top:18px}
-.actionRail:before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--tabs));background:var(--surface);transform:translateX(var(--offset));border-radius:32px;transition:transform .3s cubic-bezier(.22,.8,.22,1);z-index:-1}
-.profile .actionRail button{display:flex;align-items:center;justify-content:center;gap:6px;background:none;color:white;font-size:clamp(13px,3.65vw,15px);font-weight:680;letter-spacing:-.02em;min-height:44px;padding:0;border-radius:28px}
-.profile .actionRail button[aria-selected=true]{color:var(--toneInk)}
-.profile .actionRail button:focus-visible{outline:2px solid var(--toneAccent);outline-offset:-3px}
+.profile .actionRail{
+  display:grid;grid-template-columns:repeat(var(--tabs),minmax(0,1fr));
+  isolation:isolate;position:relative;box-sizing:border-box;
+  width:min(100%,clamp(278px,76vw,326px));margin:19px auto 0;padding:3px;
+  border:1px solid color-mix(in srgb,var(--toneInk) 32%,transparent);
+  border-radius:40px;scroll-margin-top:20px;
+}
+.profile .actionRail[data-size="2"]{width:min(100%,214px)}
+.actionRail:before{
+  content:"";position:absolute;inset:3px auto 3px 3px;
+  width:calc((100% - 6px)/var(--tabs));background:var(--toneInk);
+  transform:translateX(var(--offset));border-radius:32px;
+  transition:transform .34s cubic-bezier(.22,.82,.26,1);z-index:-1
+}
+.profile .actionRail button{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  background:none;color:var(--toneInk);font:710 clamp(12px,3.55vw,14px)/1 "DM Sans Variable",sans-serif;
+  letter-spacing:-.02em;min-height:39px;padding:0;border-radius:28px;transition:color .2s
+}
+.profile .actionRail button[aria-selected=true]{color:white}
+.profile .actionRail button:focus-visible{outline:2px solid var(--toneAccent);outline-offset:3px}
+.profile .actionRail button i{font-size:.94em}
+@media(max-width:319px){.profile .actionRail button i{display:none}}
 .profile [role=tabpanel][hidden]{display:none}
 .profile [role=tabpanel]:not([hidden]){animation:driftIn .3s backwards}
 .inlineMagic{max-width:380px;margin:20px auto 0}
@@ -826,13 +844,46 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .identity h1.up{animation:inkIn .65s cubic-bezier(.2,.7,.3,1) backwards}
 @keyframes inkIn{from{opacity:0;translate:0 12px;letter-spacing:-.035em}}
 }
-#__next .profile .identity h1.up{font-family:"DM Sans Variable",sans-serif;font-weight:650;letter-spacing:-.058em;line-height:1.06;margin-top:-39px;-webkit-text-stroke:0;text-shadow:0 1px 9px var(--surface)}
-#__next .profile.mono .identity h1.up{margin-top:-26px}
-.profile .identity .pills{margin-top:14px;gap:7px}
-.profile .link{min-height:50px;border-radius:14px;font-size:16px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
+
+.profile .photo:not(.noPhoto){height:clamp(236px,72vw,391px)}
+.profile .photo img{object-position:50% 54%}
+.profile .photo:after{background:linear-gradient(transparent 66%,color-mix(in srgb,var(--surface) 20%,transparent) 77%,var(--surface) 99%)}
+.profile .hello i{margin-right:4px;color:var(--toneAccent)}
+#__next .profile .identity h1.up{
+  font-family:"Sora Variable",system-ui,sans-serif;font-style:normal;font-weight:700;
+  font-size:clamp(28px,10.3cqw,53px);letter-spacing:-.043em;line-height:1.13;
+  margin:-16px 14px 0;-webkit-text-stroke:0;text-shadow:none
+}
+#__next .profile .identity h1.up.medium{font-size:clamp(26px,10.2cqw,49px)}
+#__next .profile .identity h1.up.long{font-size:clamp(23px,7.2cqw,39px)}
+.identity h1 span{position:relative}
+.identity h1 span:after{content:"";position:absolute;bottom:-.075em;right:.02em;width:min(100%,1.28em);height:.06em;border-radius:8px;background:color-mix(in srgb,var(--light) 72%,var(--toneAccent));transform-origin:left}
+.profile .identity .pills{margin-top:17px;gap:6px}
+.profile .identity .pill{font-size:12px!important;padding:6px 10px!important;min-height:31px}
+.profile .socials:not(:empty){margin:13px auto 0;gap:clamp(5px,2.6vw,13px)}
+.profile .socials .soc{width:clamp(41px,11vw,46px);height:44px;font-size:20px;border-radius:14px}
+.profile .content .bio{margin:14px auto 0;max-width:43ch;text-align:center;font:450 clamp(14px,3.9vw,16px)/1.52 "DM Sans Variable",sans-serif;letter-spacing:-.015em;text-wrap:pretty;overflow-wrap:anywhere}
+.profile .links:not(:empty){width:94%;margin:21px auto 0;gap:10px}
+.profile .link{min-height:46px;border-radius:13px;font-size:16px;line-height:1.3;font-weight:680;overflow-wrap:anywhere;gap:9px}
 .profile .link:hover{background:var(--soft)}
-.profile .foot{font:500 11px/1.4 "DM Sans Variable",sans-serif;margin:16px auto 0}
-#__next .profile .foot strong{font:750 12px/1.3 "Sora Variable",sans-serif;letter-spacing:.13em}
+.profile .musicLine{margin-top:19px;padding-top:18px}
+.profile .duet .fave{flex-basis:24%}
+.profile .foot{font:500 12px/1.4 "DM Sans Variable",sans-serif;margin:18px auto 0}
+#__next .profile .foot strong{font:750 13px/1.3 "Sora Variable",sans-serif;letter-spacing:.16em}
+@media(max-width:360px){
+ .profile .identity .pill{font-size:11px!important;padding:6px 7px!important}
+ .profile .socials:not(:empty){gap:6px}
+ .profile .recordText a{font-size:11px}
+}
+@media(min-width:970px){.profile .actionRail{margin-top:0}.profile .photo:not(.noPhoto){height:auto;min-height:410px}}
+@media(prefers-reduced-motion:no-preference){
+ .identity h1 span:after{animation:fraameLine .52s .4s backwards}
+ .actionRail button[aria-selected=true] i{animation:fraameTap .38s ease-out}
+ .profile .socials .soc:active{scale:.92}
+ @keyframes fraameLine{from{transform:scaleX(0)}}
+ @keyframes fraameTap{50%{transform:translateY(-2px) scale(1.1)}}
+}
+@media(prefers-reduced-motion:reduce){.profile .identity h1 span:after,.profile .actionRail:before{animation:none;transition:none}}
 .profile section.supportSheet{position:static;max-height:none;width:100%;margin:14px auto 0;overflow:visible;box-shadow:none;border:1px solid var(--edge);border-radius:20px;background:var(--surface);padding:20px 12px}
 .profile .supportSheet .via,.profile .supportSheet label{display:block}
 .profile .supportSheet .rupees input{color:var(--toneInk)}
@@ -1070,7 +1121,7 @@ export default function ProfilePage({ user, pageUrl }) {
               </button>
             </div>
 
-            {clock && <p className="hello">{hello}</p>}
+            {clock && <p className="hello"><i className="fas fa-water" aria-hidden="true"/> {hello}</p>}
             <h1
               className={
                 name.length > 15
@@ -1081,7 +1132,7 @@ export default function ProfilePage({ user, pageUrl }) {
               }
               style={delay(1)}
             >
-              {name}
+              {name.slice(0, name.lastIndexOf(" ") + 1)}<span>{name.slice(name.lastIndexOf(" ") + 1)}</span>
             </h1>
 
             <div className="pills">
@@ -1105,7 +1156,7 @@ export default function ProfilePage({ user, pageUrl }) {
               )}
               {role && (
                 <span className="pill role">
-                  <i className={"fas fa-" + badgeIcon} />
+                  <i className={"fas fa-" + (/developer|coder|programmer/i.test(role) ? "code" : badgeIcon)} />
                   <span>{role}</span>
                 </span>
               )}
@@ -1113,29 +1164,29 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
           </div>
           <div className="content">
-            {bio && (
-              <p className="bio up" style={delay(3)}>
-                {bio}
-              </p>
-            )}
-
-            <div className="socials">
-              {socials.map(([k, v], index) => (
-                <a
-                  key={"social:" + k}
-                  className="soc"
-                  style={delay(4 + Math.min(index, 7))}
-                  href={socialUrl(k, v)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={PLAT[k][3]}
-                  onClick={() => track(user.username, "social_click", k)}
-                >
-                  <i className={PLAT[k][0]} />
-                </a>
-              ))}
-            </div>
             <ProfilePanel user={user} key={user.username}>
+              <div className="socials">
+                {socials.map(([k, v], index) => (
+                  <a
+                    key={"social:" + k}
+                    className="soc"
+                    style={delay(4 + Math.min(index, 7))}
+                    href={socialUrl(k, v)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={PLAT[k][3]}
+                    onClick={() => track(user.username, "social_click", k)}
+                  >
+                    <i className={PLAT[k][0]} />
+                  </a>
+                ))}
+              </div>
+              {bio && (
+                <p className="bio up" style={delay(3)}>
+                  {bio}
+                </p>
+              )}
+
               <div className="links">
                 {(user.links || [])
                   .filter((l) => visibleLink(l, clock?.date, clock?.small))
