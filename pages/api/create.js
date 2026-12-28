@@ -525,15 +525,7 @@ export default async function handler(req, res) {
       if (id.trim()) {
         if (!/^[a-z0-9._-]{2,128}@[a-z0-9]{2,64}$/i.test(id.trim()))
           throw new ApiError(400, "Check your UPI ID.");
-        const amount = Number(req.body.upiAmount);
-        if (
-          !["number", "string"].includes(typeof req.body.upiAmount) ||
-          !Number.isInteger(amount) ||
-          amount < 10 ||
-          amount > 1000
-        )
-          throw new ApiError(400, "Choose a whole amount from ₹10 to ₹1,000.");
-        sponsor = { id: id.trim(), amount };
+        sponsor = { id: id.trim() };
       }
     }
     if (
@@ -652,7 +644,9 @@ export default async function handler(req, res) {
     ----------------------- */
 
     const profile = {
-      ...(sponsor !== undefined ? { sponsorAmount: sponsor?.amount || 0 } : {}),
+      ...(sponsor !== undefined
+        ? { sponsorEnabled: Boolean(sponsor), sponsorAmount: 0 }
+        : {}),
       username: uname,
 
       name: fullName,
