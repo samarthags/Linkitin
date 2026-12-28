@@ -2,7 +2,7 @@ import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
 const KEY = "mws_v6";
-const DRAFT = "linkitin_draft";
+const DRAFT = "fraame_draft";
 
 const EMPTY = {
   mood: "Calm",
@@ -775,9 +775,9 @@ function Activity({ stats, saved }) {
           ["Views", stats.views],
           ["Link taps", stats.linkClicks],
           ["Social taps", stats.socialClicks],
-          ["Song interactions", stats.spotifyPlays],
+          ["Song taps", stats.spotifyPlays],
           ["Shares", stats.shares],
-          ["Itin score", stats.itinScore],
+          ["Fraame score", stats.itinScore],
         ].map(([label, n]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -948,7 +948,7 @@ export default function Create() {
     "";
 
   const url = saved
-    ? (process.env.NEXT_PUBLIC_BASE_URL || "https://linkitin.site").replace(
+    ? (process.env.NEXT_PUBLIC_BASE_URL || "https://fraa.me").replace(
         /\/$/,
         "",
       ) +
@@ -1359,7 +1359,7 @@ export default function Create() {
       if (!editing) setLocalOnly(skipPassword);
       const stored = write(KEY, profile);
       try {
-        sessionStorage.removeItem("linkitin_claim");
+        sessionStorage.removeItem("fraame_claim");
       } catch {}
 
       if (stored) {
@@ -1376,7 +1376,7 @@ export default function Create() {
           ? "Published, but this browser couldn't save your editing details."
           : editing
             ? "Your changes are live."
-            : "Your Linkitin is live!",
+            : "Your Fraame is live!",
       );
 
       setStats(null);
@@ -1492,7 +1492,7 @@ export default function Create() {
     <>
       <Head>
         <title>
-          {view === "home" ? "My Linkitin" : "Create your Linkitin"}
+          {view === "home" ? "My Fraame" : "Create your Fraame"}
         </title>
 
         <meta
@@ -1511,7 +1511,7 @@ export default function Create() {
         <div className="wrap">
           <header>
             <a href="/" className="logo">
-              Linkitin
+              Fraame
             </a>
 
             {view === "form" && !editing && (
@@ -1665,9 +1665,9 @@ export default function Create() {
                   <img src={saved.avatar} className="ownerPhoto" alt="" />
                 )}
 
-                <p className="eyebrow">YOUR LINKITIN</p>
+                <p className="eyebrow">YOUR DASHBOARD</p>
 
-                <h1>Hi, {saved.name}.</h1>
+                <h1>{saved.name}</h1>
 
                 <a className="profileUrl" href={url}>
                   {url.replace("https://", "")}
@@ -1831,7 +1831,9 @@ export default function Create() {
 
                 {step === 0 && (
                   <>
-                    <div className="portraitEdit">
+                    <div className="portraitEdit"
+                      onDragOver={e=>e.preventDefault()}
+                      onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file&&!busy){if(!["image/jpeg","image/png","image/webp"].includes(file.type))return setError("Choose a JPG, PNG or WebP image.");upload(file)}}}>
                       <button
                         type="button"
                         className="pictureWell"
@@ -1842,20 +1844,8 @@ export default function Create() {
                         {form.avatar ? (
                           <img src={form.avatar} alt="" />
                         ) : (
-                          <svg
-                            viewBox="0 0 48 48"
-                            width="42"
-                            height="42"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.1"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <rect x="5" y="7" width="38" height="34" rx="8" />
-                            <circle cx="17" cy="18" r="4" />
-                            <path d="M6 34l9-8q2-2 4 0l6 6 7-9q2-2 4 0l7 8" />
+                          <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" strokeLinejoin="round" strokeLinecap="round" strokeWidth="1.7">
+                            <path d="M5 14V7q0-2 2-2h7m12 0h7q2 0 2 2v7m0 12v7q0 2-2 2h-7m-12 0H7q-2 0-2-2v-7M20 13v14m-7-7h14"/>
                           </svg>
                         )}
                       </button>
@@ -1871,7 +1861,7 @@ export default function Create() {
                       />
                       <div>
                         <h3>Profile photo</h3>
-                        <p>JPG, PNG or WebP</p>
+                        <p>JPG, PNG or WebP<span className="dropText"> · Drop a file here</span></p>
                         <div className="picActions">
                           <button
                             type="button"
@@ -1910,7 +1900,7 @@ export default function Create() {
                     <label>
                       Username
                       <div className="usernameInput">
-                        <span>linkitin.site/</span>
+                        <span>fraa.me/</span>
 
                         <input
                           value={form.username}
@@ -1976,7 +1966,7 @@ export default function Create() {
                       </summary>
                       <p>
                         Visitors choose ₹10–₹1,000 and pay you directly through
-                        their UPI app. Linkitin doesn’t handle the money or take
+                        their UPI app. Fraame doesn’t handle the money or take
                         a cut.
                       </p>
                       <label>
@@ -2551,7 +2541,7 @@ export default function Create() {
                         )}
                         <div>
                           <strong>{form.name}</strong>
-                          <small>linkitin.site/{form.username}</small>
+                          <small>fraa.me/{form.username}</small>
                         </div>
                         <i className="fas fa-pen" />
                       </button>
@@ -3525,19 +3515,19 @@ body{
 .editor .stats strong{font-size:29px}
 .editor .stats small{font-size:14px;color:#59505c}
 .editor .renew{margin:16px 0 30px}
-.editor{--accent:#704020;--heading:"DM Sans Variable",sans-serif;color:#191d25}
+.editor{--accent:var(--toneAccent);--heading:"DM Sans Variable",sans-serif;color:#191d25}
 .editor .editorBg{background:linear-gradient(#edf4fb,white);height:325px}
 .editor .wrap{max-width:660px;overflow-wrap:anywhere}
 .editor header{display:flex;align-items:center;justify-content:space-between;padding:24px 0}
-.editor .restoreTrigger,.editor .textBtn{color:#704524}
+.editor .restoreTrigger,.editor .textBtn{color:var(--toneAccent)}
 .editor .restoreTrigger{padding:9px 18px;border-radius:40px;background:#fff;border:1px solid #dde4ed}
 .editor .stepBody h1,.editor .dashboard h1{font:680 clamp(33px,7vw,48px)/1.09 var(--heading);letter-spacing:-.045em;text-wrap:balance}
 .editor .accessBox{background:white}
 .editor .accessBox form>button{display:block;width:100%;margin:14px auto 0;min-height:44px}
-.editor .accessBox form>.primary,.editor .primary{background:#4d301c;color:white;box-shadow:none;border-radius:18px}
+.editor .accessBox form>.primary,.editor .primary{background:var(--toneInk);color:white;box-shadow:none;border-radius:18px}
 .editor .photo{transform:none;background:#f2f6fa!important;border:1px solid #dce4ed!important;box-shadow:none;border-radius:32px}
-.editor .photo>i,.editor .accessBox i,.editor .aiButton{color:#784622}
-.editor .aiButton{background:#f9eddf;border-color:#e8dace}
+.editor .photo>i,.editor .accessBox i,.editor .aiButton{color:var(--toneAccent)}
+.editor .aiButton{background:var(--soft);border-color:var(--edge)}
 .editor .birth>div{grid-template-columns:1fr 1fr 1.3fr}
 .editor .birth .clearDate{display:block;margin-left:auto;color:#295988;font-size:14px;height:40px}
 .editor .templateStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr));overflow:visible}
@@ -3567,19 +3557,19 @@ body{
 .editor button.pictureWell{display:grid;place-items:center;flex:none;background:#eaf0f7;color:#41607e;width:clamp(104px,31vw,146px);aspect-ratio:1;border-radius:26px;overflow:hidden;padding:0}
 .pictureWell img{width:100%;height:100%;object-fit:cover}
 .editor .picActions{display:flex;flex-wrap:wrap;gap:4px}
-.editor .picActions button{border-radius:18px;font-weight:620;padding:11px 15px;font-size:14px;background:#50311f;color:white}
+.editor .picActions button{border-radius:18px;font-weight:620;padding:11px 15px;font-size:14px;background:var(--toneInk);color:white}
 .editor .picActions button+button{color:#973428;background:transparent}
 .editor .artists .cover{border-radius:50%;width:44px;height:44px;font-size:20px}
 .editor .artists .textBtn{overflow-wrap:anywhere}
 .editor .song{min-width:0}
-.editor .stepBody label,.editor .accessBox label{color:#382719;font-weight:590;font-size:14px}
-.editor .wrap input:not([type=file]),.editor .wrap textarea,.editor .wrap select,.editor .wrap .usernameInput{font:450 16px/1.45 "DM Sans Variable",sans-serif;padding:14px 15px;background:#fffcf7;border-radius:15px;border:1px solid #e3d6c7;outline:0;min-width:0;max-width:100%;color:#352519;transition:border-color .2s,background .2s,box-shadow .2s}
-.editor .wrap input:not([type=file]):focus,.editor .wrap textarea:focus,.editor .wrap select:focus,.editor .wrap .usernameInput:focus-within{background:white;border-color:#956440;box-shadow:0 0 0 3px #f4e5d5}
+.editor .stepBody label,.editor .accessBox label{color:var(--toneInk);font-weight:590;font-size:14px}
+.editor .wrap input:not([type=file]),.editor .wrap textarea,.editor .wrap select,.editor .wrap .usernameInput{font:450 16px/1.45 "DM Sans Variable",sans-serif;padding:14px 15px;background:var(--surface);border-radius:15px;border:1px solid var(--edge);outline:0;min-width:0;max-width:100%;color:#352519;transition:border-color .2s,background .2s,box-shadow .2s}
+.editor .wrap input:not([type=file]):focus,.editor .wrap textarea:focus,.editor .wrap select:focus,.editor .wrap .usernameInput:focus-within{background:white;border-color:var(--toneAccent);box-shadow:0 0 0 3px var(--soft)}
 .editor .wrap :is(input,textarea)::placeholder{color:#78808b}
 .editor .wrap .usernameInput{padding-block:0}
 .editor .wrap .usernameInput input:not([type=file]){border:0;padding:0;background:transparent;margin:0}
 .editor .wrap .birth input:not([type=file]){padding-inline:4px;font-variant-numeric:tabular-nums}
-.editor .wrap :focus-visible:is(button,a){outline:3px solid #82502d;outline-offset:3px}
+.editor .wrap :focus-visible:is(button,a){outline:3px solid var(--toneAccent);outline-offset:3px}
 .editor .accessBox .error{color:#a33129!important}
 .editor .accessBox .primary{display:flex;justify-content:center;align-items:center}
 .editor .tracks .song:hover{background:#f4f7fa}
@@ -3641,7 +3631,7 @@ body{
 .editor .pageCheck button>i{font-size:11px;color:#67717a}
 .pageCheck small{color:#596674;display:block;font-size:13px}
 .pageCheck .checkHero strong{font-size:21px;letter-spacing:-.03em}
-.checkHero img,.checkHero>span{display:grid;place-items:center;width:62px;height:62px;object-fit:cover;background:#f7eee3;border-radius:18px;font-weight:700;font-size:24px}
+.checkHero img,.checkHero>span{display:grid;place-items:center;width:62px;height:62px;object-fit:cover;background:var(--soft);border-radius:18px;font-weight:700;font-size:24px}
 .reviewSocial,.reviewLink,.reviewLink strong{display:block}
 .reviewSocial i{width:22px}
 .reviewLink{font-size:13px;color:#536474}
@@ -3673,39 +3663,39 @@ body{
 .editor .dashboard .dashboardActions :is(a,button){border-radius:12px!important}
 
 .editor .wrap .pictureWell{position:relative;overflow:visible;border:4px solid white;border-radius:26px;box-shadow:0 0 0 1px #dde1e6,0 12px 28px #1a233013;background:#edf0f4;transition:transform .25s}
-.pictureWell:after{content:"↑";position:absolute;right:-7px;bottom:-6px;border:3px solid white;background:#50311f;color:white;border-radius:13px;font:500 21px/36px system-ui;width:36px}
+.pictureWell:after{content:"↑";position:absolute;right:-7px;bottom:-6px;border:3px solid white;background:var(--toneInk);color:white;border-radius:13px;font:500 21px/36px system-ui;width:36px}
 .editor .pictureWell img{border-radius:23px}
 .pictureWell:hover{transform:translateY(-3px)}
-.editor .supportIntro{display:grid;gap:4px;margin-top:28px;padding:19px 20px 0;background:#f9f2ed;border-radius:18px 18px 0 0;color:#472e25}
+.editor .supportIntro{display:grid;gap:4px;margin-top:28px;padding:19px 20px 0;background:var(--soft);border-radius:18px 18px 0 0;color:var(--toneInk)}
 .supportIntro b{font-size:20px;letter-spacing:-.04em}.supportIntro span{font-size:14px}
-.editor .tipSettings{margin-top:0;padding:16px 20px 20px;background:#f9f2ed;border:0;border-radius:0 0 18px 18px}
+.editor .tipSettings{margin-top:0;padding:16px 20px 20px;background:var(--soft);border:0;border-radius:0 0 18px 18px}
 .editor .tipSettings summary{background:white;padding:14px 12px;border-radius:11px;font-size:14px;box-shadow:0 2px 4px #4c300707}
 .tipSettings summary small:after{content:" ＋"}.tipSettings[open] summary small:after{content:" −"}
-.dashSupport{display:flex;align-items:center;gap:10px;padding:14px;background:#f9f2ed;color:#53342d;font-size:14px;border-radius:14px;margin:18px 0}
+.dashSupport{display:flex;align-items:center;gap:10px;padding:14px;background:var(--soft);color:var(--toneInk);font-size:14px;border-radius:14px;margin:18px 0}
 .dashSupport button{margin-left:auto;text-decoration:underline;text-underline-offset:3px;font-weight:650}
 .editor .dashboard .dashboardActions{border-radius:14px;border:1px solid #e5e7eb;background:white;box-shadow:0 4px 14px #17213006}
 .editor .dashboard .dashboardActions i{font-size:18px}
 .editor .dashboardHead h1{font-size:clamp(30px,6vw,42px);letter-spacing:-.05em}
 @media(max-width:370px){.editor .tipSettings summary small{display:none}}
-.editor .accessBox .between .skipTop,.accessBox .between button.skipTop{font-size:14px;font-weight:650;color:#64442d;text-align:left;white-space:nowrap;width:auto;min-height:44px;padding:0 14px;border-radius:10px;background:#f7eee3}
+.editor .accessBox .between .skipTop,.accessBox .between button.skipTop{font-size:14px;font-weight:650;color:var(--toneAccent);text-align:left;white-space:nowrap;width:auto;min-height:44px;padding:0 14px;border-radius:10px;background:var(--soft)}
 
 @keyframes warmEnter{from{opacity:0;translate:0 10px}to{opacity:1;translate:none}}
 @media(prefers-reduced-motion:no-preference){
-:is(.editor,.linkitin) :is(button,a,i,svg){transition-property:transform,background-color,box-shadow,scale,translate,color;transition-duration:.24s}
-:is(.editor,.linkitin) :is(button,a):active{scale:.97}
-@media(hover:hover){:is(.editor,.linkitin) :is(button,a):hover :is(i,svg){translate:0 -2px;scale:1.06}}
+:is(.editor,.fraame) :is(button,a,i,svg){transition-property:transform,background-color,box-shadow,scale,translate,color;transition-duration:.24s}
+:is(.editor,.fraame) :is(button,a):active{scale:.97}
+@media(hover:hover){:is(.editor,.fraame) :is(button,a):hover :is(i,svg){translate:0 -2px;scale:1.06}}
 }
 
-.editor{--heading:"Sora Variable",sans-serif;background:#fffdf9;color:#302115}
-.editor .editorBg{height:385px;background:radial-gradient(ellipse at 78% -30%,#e6bb8c,transparent 65%),linear-gradient(#f7ecda,transparent)}
-.editor .logo,.editor .stepBody h1{color:#412916;font-weight:800;letter-spacing:-.06em}
-.editor .wrap .pictureWell{color:#744b2b;background:#f6e9d7;box-shadow:0 0 0 1px #d9c7b5,0 8px 24px #65371513}
-.editor .birth legend i{color:#825535;margin-right:4px}
+.editor{--heading:"Sora Variable",sans-serif;background:var(--surface);color:var(--toneInk)}
+.editor .editorBg{height:385px;background:radial-gradient(ellipse at 78% -30%,var(--light),transparent 65%),linear-gradient(var(--soft),transparent)}
+.editor .logo,.editor .stepBody h1{color:var(--toneInk);font-weight:800;letter-spacing:-.06em}
+.editor .wrap .pictureWell{color:var(--toneAccent);background:var(--soft);box-shadow:0 0 0 1px var(--edge),0 8px 24px #65371513}
+.editor .birth legend i{color:var(--toneAccent);margin-right:4px}
 .editor .birth label{text-align:center}.editor .birth input{text-align:center}
 .editor .birth input[aria-invalid=true]{border-color:#ae3726!important}
-.editor .birth .clearDate{color:#744825}
-.editor .restoreTrigger{border-color:#dac7af;background:#fffbf4}
-.editor .wrap .primary{background:#4b2f1d}
+.editor .birth .clearDate{color:var(--toneAccent)}
+.editor .restoreTrigger{border-color:var(--edge);background:var(--surface)}
+.editor .wrap .primary{background:var(--toneInk)}
 @media(prefers-reduced-motion:no-preference){
 .editor .stepBody>:is(h1,p,.portraitEdit,label,.birth,.subsection,.supportIntro,.tipSettings),.editor header>*,.editor .dashboard>*{animation:warmEnter .48s backwards}
 .editor .stepBody>:nth-child(2){animation-delay:60ms}.editor .stepBody>:nth-child(3){animation-delay:110ms}
