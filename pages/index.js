@@ -1,6 +1,6 @@
 import Head from "next/head";
 import QR from "../components/QR";
-import { moods } from "../lib/design";
+
 import { useEffect, useRef, useState } from "react";
 
 const SITE = "https://linkitin.site";
@@ -287,7 +287,7 @@ const ENGINES = [
 const HIGHLIGHTS = [
   ["fa-rectangle-ad", "No ads", "Your page stays focused on you."],
   ["fa-ban", "No junk", "Only the content you choose."],
-  ["fa-user-check", "No login", "Start without a sign-up form."],
+  ["fa-user-check", "Private access", "Set a password when you publish."],
   ["fa-bolt", "Easy setup", "Create your page in a few steps."],
 ];
 
@@ -396,7 +396,7 @@ const STRUCTURED_DATA = {
         "Social media links",
         "Personal badges",
         "Scheduled links",
-        "Mood themes",
+        "Local greetings",
         "Branded QR codes",
         "Visitor greetings",
         "AI assisted biographies",
@@ -677,7 +677,7 @@ function Claim({ user, id, profile }) {
             <i className="fas fa-check" />
             Completely free
             <span>·</span>
-            No login required
+            No email required
           </>
         )}
 
@@ -869,85 +869,115 @@ function ProfileCount({ paused }) {
 }
 
 function MeetLinkitin({ paused }) {
-  const [ref, visible] = useVisible(0.32);
+  const [ref, visible] = useVisible(0.22);
   const [current, setCurrent] = useState(0);
-  const [cycle, replay] = useState(0);
+  const [cycle, again] = useState(0);
   const person = PROFILES[current];
-  const play = visible && !paused;
+  const active = visible && !paused;
   return (
-    <section id="how" className="meet">
+    <section className="meet" id="how" ref={ref}>
       <p className="kicker">Meet Linkitin</p>
       <h2>What is Linkitin?</h2>
       <p className="meetText">
-        One page for your bio, your favourite song and the things you make.
-        Share it once and friends can follow you, shop your work or book an
-        edit.
+        A personal page you can share in one link. Put it in your bio so friends
+        can hear your favourite song, see what you make and reach you wherever
+        you’re active.
       </p>
+      <div className="flipTools" aria-label="Example profiles">
+        {PROFILES.map((x, i) => (
+          <button
+            key={x.name}
+            aria-pressed={i === current}
+            onClick={() => {
+              setCurrent(i);
+              again((n) => n + 1);
+            }}
+          >
+            {x.name}
+          </button>
+        ))}
+      </div>
       <div
-        ref={ref}
-        className="weave"
-        style={{ "--tone": person.color, "--wash": person.background }}
+        className={"paperDemo " + (active ? "roll" : paused ? "still" : "")}
+        key={person.name + cycle + visible}
+        style={{ "--paper": person.background, "--pen": person.color }}
       >
-        <div
-          key={cycle + "-" + current}
-          className={play ? "strand running" : "strand"}
-        >
-          <div className="weavePerson">
-            <div>
-              <Portrait epic={current === 1} />
-            </div>
-            <h3>{person.name}</h3>
-            <p>{person.bio}</p>
+        <div className="demoIntro">
+          <div>
+            <Portrait epic={current === 1} />
           </div>
-          <div className="stream" aria-hidden="true">
-            <svg viewBox="0 0 360 168" preserveAspectRatio="none">
-              <path
-                d="M-30 80 Q60 -16 175 64 T390 52"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeDasharray="2 7"
-                strokeLinecap="round"
-              />
-            </svg>
-            {person.items.map(([icon, color, action], i) => (
-              <span key={action} style={{ "--i": i, color }}>
-                <i className={icon} />
-                <b>{action}</b>
-              </span>
-            ))}
-          </div>
-          <div className="resolve">
-            <i className="fas fa-link" />
-            <span>
-              linkitin.site/<b>{person.username}</b>
-            </span>
-          </div>
-          <i aria-hidden="true" className="fas fa-paper-plane sendIt" />
-          <div
-            className="tickLine"
-            onAnimationIteration={() => setCurrent((x) => 1 - x)}
-          />
+          <strong>{person.name}</strong>
+          <p>{person.bio}</p>
         </div>
-        <div className="weaveControls">
-          {PROFILES.map((item, i) => (
-            <button
-              key={item.name}
-              aria-pressed={i === current}
-              onClick={() => {
-                setCurrent(i);
-                replay((c) => c + 1);
+        <div className="demoLines">
+          {person.items.slice(0, 6).map(([icon, color, label], i) => (
+            <span
+              key={label}
+              style={{
+                "--n": i,
+                "--shift": i % 2 === 0 ? "54%" : "-54%",
+                "--drop": 40 - Math.floor(i / 2) * 52 + "px",
               }}
             >
-              {item.name}
-            </button>
+              <i className={icon} style={{ color }} />
+              {label}
+            </span>
           ))}
-          <button disabled={paused} onClick={() => replay((c) => c + 1)}>
-            <i className="fas fa-rotate-right" /> Replay
-          </button>
         </div>
+        <div className="demoURL">
+          <i className="fas fa-link" />
+          linkitin.site/{person.username}
+        </div>
+        <i aria-hidden="true" className="fas fa-paper-plane plane" />
       </div>
+      <button
+        className="demoReplay"
+        onClick={() => again((n) => n + 1)}
+        disabled={paused}
+      >
+        <i className="fas fa-rotate-right" /> Replay
+      </button>
     </section>
+  );
+}
+function ClearDevice() {
+  const [busy, set] = useState(false);
+  const [message, say] = useState("");
+  async function clear() {
+    if (
+      !window.confirm(
+        "Clear all local and session storage for this site, including drafts, and sign out of every Linkitin profile in this browser? Save your recovery key first. Published profiles will stay online.",
+      )
+    )
+      return;
+    set(true);
+    try {
+      const response = await fetch("/api/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "clear" }),
+      });
+      if (!response.ok) throw Error();
+      localStorage.clear();
+      sessionStorage.clear();
+      window.location.replace("/?cleared=1");
+    } catch {
+      say("Could not complete sign-out and clearing. Try again.");
+      set(false);
+    }
+  }
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("cleared"))
+      say("Local data cleared. You’re signed out.");
+  }, []);
+  return (
+    <div className="deviceTools">
+      <a href="/create?login=1">Log in</a>
+      <button onClick={clear} disabled={busy}>
+        {busy ? "Clearing…" : "Clear local data"}
+      </button>
+      <small role="status">{message}</small>
+    </div>
   );
 }
 function Feature({ id, label, title, description, children, paused }) {
@@ -1217,46 +1247,6 @@ function AddressAnimation({ active }) {
   );
 }
 
-function MoodDemo() {
-  const [tone, setTone] = useState("Dreamy");
-  const [a, b, ink] = moods[tone];
-  return (
-    <div className="moodDemo">
-      <div
-        key={tone}
-        style={{
-          background:
-            "radial-gradient(ellipse closest-side," +
-            a +
-            "," +
-            b +
-            "88 66%,transparent)",
-          color: ink,
-        }}
-      >
-        <strong>{tone}</strong>
-        <span>Pick a mood to try it</span>
-      </div>
-      <nav aria-label="Try a mood">
-        {Object.entries(moods).map(([n, c]) => (
-          <button
-            key={n}
-            aria-label={n}
-            title={n}
-            aria-pressed={tone === n}
-            onClick={() => setTone(n)}
-            style={{
-              background: "linear-gradient(120deg," + c[0] + "," + c[1] + ")",
-              color: c[2],
-            }}
-          >
-            {tone === n && <i className="fas fa-check" />}
-          </button>
-        ))}
-      </nav>
-    </div>
-  );
-}
 function SharingExample({ profile }) {
   const [qr, setQR] = useState(false);
   const [message, setMessage] = useState("");
@@ -1298,7 +1288,7 @@ function SharingExample({ profile }) {
       <div className="shareIcons">
         <button
           aria-expanded={qr}
-          aria-label="Design QR"
+          aria-label="Show QR"
           onClick={() => setQR(!qr)}
         >
           <i className="fas fa-qrcode" />
@@ -1331,7 +1321,7 @@ function SharingExample({ profile }) {
       </div>
 
       <small role="status">
-        {message || "Copy your link, design a QR or share it directly."}
+        {message || "Copy your link, download a QR code or share it directly."}
       </small>
       {qr && <QR url={url} />}
     </div>
@@ -1348,7 +1338,7 @@ function AnalyticsAnimation({ active, paused }) {
       [22, 35, 29, 48, 55, 43, 67, 78, 65, 85, 76, 98],
     ],
     ["Link clicks", "428", [18, 28, 37, 29, 45, 54, 48, 66, 75, 69, 82, 91]],
-    ["Song plays", "186", [13, 25, 38, 46, 33, 65, 52, 73, 85, 68, 95, 88]],
+    ["Song opens", "186", [13, 25, 38, 46, 33, 65, 52, 73, 85, 68, 95, 88]],
     ["Shares", "92", [14, 23, 31, 44, 56, 35, 67, 76, 65, 84, 77, 96]],
   ];
 
@@ -1376,7 +1366,7 @@ function AnalyticsAnimation({ active, paused }) {
       </div>
 
       <div className="chartControls">
-        {["Views", "Clicks", "Plays", "Shares"].map((name, i) => (
+        {["Views", "Clicks", "Opens", "Shares"].map((name, i) => (
           <button
             key={name}
             aria-pressed={index === i}
@@ -1808,21 +1798,6 @@ export default function Home() {
           </Feature>
 
           <Feature
-            id="moods"
-            label="Profile moods"
-            title={
-              <>
-                A colour for
-                <br />
-                every mood.
-              </>
-            }
-            description="Choose a soft tint for your page. Add a greeting that changes from morning to evening in each visitor’s time zone."
-            paused={paused}
-          >
-            <MoodDemo />
-          </Feature>
-          <Feature
             id="music"
             label="Favourite song"
             title={
@@ -1880,7 +1855,7 @@ export default function Home() {
                 connects.
               </>
             }
-            description="Understand what people enjoy about your page. Follow your views, link clicks, song plays, shares and Itin score."
+            description="Understand what people enjoy about your page. Follow your views, link clicks, song opens, shares and Itin score."
             paused={paused}
           >
             {(active) => <AnalyticsAnimation active={active} paused={paused} />}
@@ -1926,6 +1901,7 @@ export default function Home() {
           <Claim user={user} id="bottomUsername" profile={profile} />
         </section>
 
+        <ClearDevice />
         <Footer />
 
         <button
@@ -4094,4 +4070,34 @@ body{
 }
 @keyframes joinName{0%,65%{opacity:0;transform:scale(.45)}73%,89%{opacity:1;transform:none}93%,100%{opacity:0;transform:scale(.15)}}
 @keyframes flyOut{0%,89%{opacity:0;transform:scale(.2)}93%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translate(190px,-135px) rotate(12deg)}}
+
+.flipTools,.deviceTools{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:24px auto 0}
+.flipTools button,.demoReplay,.deviceTools button,.deviceTools a{border:0;border-radius:24px;background:#f2f4f8;font:600 14px/1.4 "DM Sans Variable",sans-serif;padding:12px 20px;cursor:pointer;color:#34383d}
+.deviceTools{margin:0 auto 32px}.deviceTools small{width:100%;text-align:center}
+.flipTools button[aria-pressed=true]{background:#1d232d;color:white}
+.paperDemo{max-width:410px;width:100%;height:343px;margin:18px auto 0;position:relative;overflow:hidden}
+.demoIntro{display:grid;justify-items:center;gap:5px}
+.demoIntro div{width:64px;height:64px}
+.demoIntro strong{font-size:21px;letter-spacing:-.04em}
+.demoIntro p{max-width:290px;font-size:14px;line-height:1.42;color:#59616e}
+.demoLines{position:absolute;inset:165px 4% auto;display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.demoLines span{display:flex;align-items:center;justify-content:center;gap:9px;height:44px;border-radius:22px;font-size:14px;font-weight:600;background:#f6f7f9}
+.demoLines i{font-size:18px}
+.demoURL,.plane{position:absolute;top:50%;left:50%;translate:-50% -50%;opacity:0;color:var(--pen)}
+.demoURL{white-space:nowrap;font-size:clamp(18px,5vw,24px);letter-spacing:-.03em;font-weight:700;border-radius:40px;background:var(--paper);padding:17px 24px}
+.demoURL i,.demoReplay i{margin-right:8px}
+.paperDemo .plane{font-size:42px}
+.demoReplay{background:none;color:#505561}
+@media(prefers-reduced-motion:no-preference){
+.paperDemo .demoIntro,.paperDemo .demoLines span,.paperDemo .demoURL,.paperDemo .plane{animation:foldIntro 8s cubic-bezier(.25,.7,.2,1) infinite both;animation-play-state:paused}
+.paperDemo .demoLines span{animation-name:gather;animation-delay:calc(.32s + var(--n)*.13s)}
+.paperDemo .demoURL{animation-name:oneURL}
+.paperDemo .plane{animation-name:sendPlane}
+.paperDemo.still :is(.demoIntro,.demoLines span,.demoURL,.plane){animation:none}.paperDemo.roll :is(.demoIntro,.demoLines span,.demoURL,.plane){animation-play-state:running}
+}
+@keyframes foldIntro{0%{opacity:0;transform:translateY(15px)}8%,44%{opacity:1;transform:none}56%,100%{opacity:0;transform:translateY(90px) scale(.15)}}
+@keyframes gather{0%{opacity:0;transform:translateY(16px)}6%,36%{opacity:1;transform:none}47%,100%{opacity:0;transform:translate(var(--shift),calc(var(--drop) - 55px)) scale(.14)}}
+@keyframes oneURL{0%,54%,84%,100%{opacity:0;transform:scale(.3)}62%,78%{opacity:1;transform:none}}
+@keyframes sendPlane{0%,80%{opacity:0;transform:scale(.4)}85%,88%{opacity:1;transform:none}99%,100%{opacity:0;transform:translate(180px,-156px)}}
+
 `;
