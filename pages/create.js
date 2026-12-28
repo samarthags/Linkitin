@@ -520,7 +520,7 @@ function Spotify({ form, patch }) {
    INTEREST PICKER
 ========================================= */
 
-function Modal({ title, close, children }) {
+function Modal({ title, close, children, topAction }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -543,7 +543,7 @@ function Modal({ title, close, children }) {
       }}
     >
       <div className="between">
-        <i className="fas fa-lock" />
+        {topAction || <i className="fas fa-lock" />}
         <button aria-label="Close" onClick={close}>
           <i className="fas fa-xmark" />
         </button>
@@ -1524,6 +1524,18 @@ export default function Create() {
           )}
           {restoreOpen && (
             <Modal
+              topAction={
+                mode === "publish" ? (
+                  <button
+                    className="skipTop"
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => publish("", "", true)}
+                  >
+                    Skip and publish
+                  </button>
+                ) : null
+              }
               title={mode === "login" ? "Welcome back" : "Set your password"}
               close={() => {
                 if (!busy) {
@@ -1593,16 +1605,6 @@ export default function Create() {
                         ? "Publish & open dashboard"
                         : "Save password"}
                 </button>
-                {mode === "publish" && (
-                  <button
-                    type="button"
-                    className="skipPass"
-                    disabled={!!busy}
-                    onClick={() => publish("", "", true)}
-                  >
-                    Skip and publish without a password
-                  </button>
-                )}
                 {mode !== "publish" && (
                   <button
                     className="textBtn"
@@ -3666,4 +3668,5 @@ body{
 .editor .dashboard .dashboardActions i{font-size:18px}
 .editor .dashboardHead h1{font-size:clamp(30px,6vw,42px);letter-spacing:-.05em}
 @media(max-width:370px){.editor .tipSettings summary small{display:none}}
+.editor .accessBox .between .skipTop,.accessBox .between button.skipTop{font-size:14px;font-weight:650;color:#244969;text-align:left;white-space:nowrap;width:auto;min-height:44px;padding:0 14px;border-radius:10px;background:#edf2f7}
 `;
