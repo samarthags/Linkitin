@@ -47,10 +47,30 @@ export default async function handler(req, res) {
   }
 
   try {
+    const term = q.trim().replace(/\s+/g, " ");
+    const norm = (v) =>
+      String(v || "")
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .trim();
+    const needle = norm(term);
+    function ranked(list) {
+      const seen = new Set();
+      const weight = (x) =>
+        norm(x.name) === needle ? 0 : norm(x.name).startsWith(needle) ? 1 : 2;
+      return (list || [])
+        .filter((x) => {
+          if (!x?.name || !x.id || seen.has(x.id)) return false;
+          seen.add(x.id);
+          return true;
+        })
+        .sort((a, b) => weight(a) - weight(b));
+    }
     const token = await getToken();
 
     const searchRes = await fetch(
-      `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=${kind}&limit=8&market=IN`,
+      `https://api.spotify.com/v1/search?q=${encodeURIComponent(term)}&type=${kind}&limit=8&market=IN`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
 
@@ -61,20 +81,22 @@ export default async function handler(req, res) {
 
     if (kind === "artist")
       return res.json({
-        artists: (data.artists?.items || []).map((a) => ({
+        artists: ranked(data.artists?.items).map((a) => ({
           id: a.id,
           name: a.name,
+          genres: a.genres?.slice(0, 2) || [],
           image: a.images?.[1]?.url || a.images?.[0]?.url || "",
         })),
       });
-    const tracks = (data.tracks?.items || []).map((track) => ({
+    const tracks = ranked(data.tracks?.items).map((track) => ({
       id: track.id,
       name: track.name,
-      artist: track.artists.map((a) => a.name).join(", "),
-      album: track.album.name,
+      artist: (track.artists || []).map((a) => a.name).join(", "),
+      album: track.album?.name,
+      year: track.album?.release_date?.slice(0, 4),
       image:
-        track.album.images?.[1]?.url || track.album.images?.[0]?.url || null,
-      url: track.external_urls.spotify,
+        track.album?.images?.[1]?.url || track.album?.images?.[0]?.url || null,
+      url: track.external_urls?.spotify,
     }));
 
     return res.status(200).json({ tracks });
