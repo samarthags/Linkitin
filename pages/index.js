@@ -873,22 +873,65 @@ function MeetLinkitin({ paused }) {
   const [person, choose] = useState(0);
   const [cycle, replay] = useState(0);
   const info = PROFILES[person];
+  const [selected, select] = useState(0);
+  const examples = person
+    ? [
+        [
+          "fab fa-instagram",
+          "Follow my sketches",
+          "Instagram",
+          "New drawings and work in progress.",
+        ],
+        [
+          "fas fa-bag-shopping",
+          "Browse prints",
+          "Online shop",
+          "Find a print for your wall.",
+        ],
+        [
+          "fas fa-pen-nib",
+          "Commission a piece",
+          "Enquiries",
+          "Tell me about the illustration you need.",
+        ],
+      ]
+    : [
+        [
+          "fab fa-youtube",
+          "Watch my edits",
+          "YouTube",
+          "Short films and editing tutorials.",
+        ],
+        [
+          "fas fa-film",
+          "Book a paid edit",
+          "Bookings",
+          "Send your footage and a deadline.",
+        ],
+        [
+          "fab fa-spotify",
+          "Hear my favourite song",
+          "Spotify",
+          "Open the track I have on repeat.",
+        ],
+      ];
   return (
-    <section ref={ref} className="meet" id="how">
+    <section className="meet" id="how" ref={ref}>
       <p className="kicker">Meet Linkitin</p>
       <h2>What is Linkitin?</h2>
       <p className="meetText">
-        It’s a personal page with one short address. Share it in a chat or put
-        it in your bio so people can find your work, follow you and hear your
-        favourite song.
+        One link opens your personal page. Put it in your Instagram bio, send it
+        in a chat or share your QR code. Visitors can see who you are and choose
+        where to go next.
       </p>
-      <div className="cast" aria-label="Example profiles">
+      <div className="cast">
         {PROFILES.map((p, i) => (
           <button
             key={p.name}
             aria-pressed={i === person}
             onClick={() => {
               choose(i);
+              select(0);
               replay((n) => n + 1);
             }}
           >
@@ -898,61 +941,48 @@ function MeetLinkitin({ paused }) {
         ))}
       </div>
       <div
-        className={"streamScene " + (visible && !paused ? "streaming" : "")}
-        key={cycle + ":" + person + ":" + visible}
-        style={{ "--tint": info.background, "--tone": info.color }}
+        className={"journey " + (visible && !paused ? "playing" : "")}
+        key={person + "-" + cycle + "-" + visible}
       >
-        <div className="storyFace">
-          <Portrait epic={person === 1} />
+        <div className="origin">
+          <div className="portrait">
+            <Portrait epic={person === 1} />
+          </div>
           <b>{info.name}</b>
           <small>{info.role}</small>
+          <p>{info.bio}</p>
         </div>
-        <p className="storyNote">{info.bio}</p>
-        <svg
-          aria-hidden="true"
-          className="tracksMap"
-          viewBox="0 0 360 142"
-          preserveAspectRatio="none"
-        >
-          {[0, 1, 2, 3, 4].map((i) => (
-            <path
-              key={i}
-              d={
-                "M" +
-                (36 + 72 * i) +
-                " 8 C" +
-                (36 + 72 * i) +
-                " 94 180 38 180 136"
-              }
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.2"
-            />
-          ))}
-        </svg>
-        <div className="strands">
-          {info.items.slice(0, 5).map(([icon, hue, label], i) => (
-            <div
-              key={label}
-              style={{ "--lane": i, "--dx": (2 - i) * 100 + "%" }}
-            >
-              <span>
-                <i className={icon} style={{ color: hue }} />
-              </span>
-              <small>{label}</small>
-            </div>
-          ))}
+        <div className="routeLine" aria-hidden="true">
+          <i />
+          <i />
+          <i />
         </div>
-        <div className="storyLink">
+        <div className="oneLink">
           <i className="fas fa-link" />
           linkitin.site/{info.username}
         </div>
-        <i className="storyPlane fas fa-paper-plane" aria-hidden="true" />
+        <div className="routes">
+          {examples.map(([icon, action, place], i) => (
+            <button
+              key={place}
+              style={{ "--i": i }}
+              aria-pressed={selected === i}
+              onClick={() => select(i)}
+            >
+              <i className={icon} />
+              <span>{action}</span>
+              <i className="fas fa-chevron-right" />
+            </button>
+          ))}
+        </div>
+        <p className="pathNote" aria-live="polite">
+          <b>{examples[selected][2]}</b> · {examples[selected][3]}
+        </p>
       </div>
       <button
         className="sceneReplay"
-        onClick={() => replay((n) => n + 1)}
         disabled={paused}
+        onClick={() => replay((n) => n + 1)}
       >
         <i className="fas fa-rotate-right" /> Replay
       </button>
@@ -1091,7 +1121,7 @@ function AiAnimation({ active }) {
       <div className="aiWriting">
         <i className="fas fa-wand-magic-sparkles" />
 
-        {writing ? "Writing your bio…" : "AI bio example"}
+        {writing ? "Writing your bio…" : "Expo · Sample bio"}
       </div>
 
       <div className="aiOutput">
@@ -1756,14 +1786,14 @@ export default function Home() {
         <div className="features">
           <Feature
             id="ai"
-            label="AI-assisted bio"
+            label="Expo by Samartha GS"
             title={
               <>
                 A few words.
                 <br />A better introduction.
               </>
             }
-            description="Tell us a little about yourself. AI can turn your interests, skills and ideas into a personal introduction. Edit it until it sounds like you."
+            description="Give Expo a few notes about what you do and what you love. Read the draft, change a line or write the whole thing yourself."
             paused={paused}
           >
             {(active) => <AiAnimation active={active} />}
@@ -4098,33 +4128,33 @@ body{
 .cast svg{width:32px;height:32px}
 .cast button[aria-pressed=true]{background:#19202a;color:white}
 .deviceTools{margin:0 auto 32px}.deviceTools small{width:100%;text-align:center}
-.streamScene{position:relative;width:min(100%,475px);height:403px;margin:26px auto 0;isolation:isolate;overflow:clip}
-.storyFace{display:grid;justify-content:center;justify-items:center;line-height:1.25}
-.storyFace svg{width:76px;height:76px;margin-bottom:7px}
-.storyFace b{font-size:24px;letter-spacing:-.05em}
-.storyFace small{font-size:13px;color:var(--tone);font-weight:600}
-.streamScene .storyNote{margin:9px auto!important;max-width:30ch;line-height:1.4;font-size:14px;color:#454a54;text-wrap:balance}
-.strands,.tracksMap{position:absolute;inset:204px 0 auto;width:100%;height:142px}
-.tracksMap{color:var(--tone);opacity:.21;z-index:-1}
-.strands{display:flex}
-.strands>div{width:20%;height:50px;display:grid;justify-items:center;align-content:start}
-.strands span{display:grid;place-items:center;height:42px;width:42px;border-radius:50%;background:white;box-shadow:0 2px 12px #18223712;font-size:22px}
-.strands small{font-size:clamp(9px,2.55vw,12px);font-weight:600;background:white;padding:4px 1px;line-height:1.2}
-.storyLink,.streamScene .storyPlane{display:flex;justify-content:center;align-items:center;gap:10px;position:absolute;bottom:18px;left:50%;translate:-50% 0;color:var(--tone);background:var(--tint);border-radius:40px;padding:14px 24px;font-weight:680;letter-spacing:-.035em;font-size:20px;white-space:nowrap}
-.streamScene .storyPlane{opacity:0;background:none;font-size:37px}
-.sceneReplay{color:#596174;background:none}
-.sceneReplay i{margin-right:6px}
+
+.journey{margin:26px auto 8px;max-width:470px;position:relative}
+.journey .portrait{width:68px;margin:auto;line-height:0}
+.origin b,.origin small{display:block}
+.origin b{font-size:24px;letter-spacing:-.04em;margin-top:6px}
+.origin small{font-size:13px;color:#536479}
+.origin p,.pathNote{font-size:15px;line-height:1.48;max-width:33ch;margin:10px auto!important;text-wrap:balance;color:#535c66}
+.routeLine{height:46px;display:flex;gap:24px;justify-content:center;overflow:hidden}
+.routeLine i{width:1px;background:#d2d8df;position:relative;transform-origin:bottom}
+.routeLine i:first-child{transform:skew(21deg)}
+.routeLine i:last-child{transform:skew(-21deg)}
+.routeLine i:after{content:"";position:absolute;width:5px;height:5px;border-radius:50%;top:20px;left:-2px;background:#718197}
+.oneLink{display:flex;align-items:center;justify-content:center;gap:10px;background:#19212b;color:white;width:fit-content;margin:auto;padding:14px 23px;border-radius:45px;font-weight:600;font-size:18px;letter-spacing:-.025em}
+.routes{margin:18px auto;max-width:364px}
+.routes button{display:grid;grid-template-columns:24px 1fr 14px;gap:12px;align-items:center;text-align:left;width:100%;border:0;border-bottom:1px solid #e6e9ec;padding:15px 12px;background:transparent;font:550 16px "DM Sans Variable",sans-serif;cursor:pointer;color:#45505c}
+.routes button[aria-pressed=true]{background:#edf2f7;border-color:transparent;border-radius:15px;color:#17283a}
+.routes button i:first-child{text-align:center;font-size:20px}
+.routes button i:last-child{font-size:11px}
+.pathNote{min-height:46px}
+.sceneReplay{background:none;color:#596574}
 @media(prefers-reduced-motion:no-preference){
-.streaming .storyFace,.streaming .storyNote,.streaming .strands>div,.streaming .tracksMap,.streaming .storyLink,.streaming .storyPlane{animation:faceDrop 9s cubic-bezier(.22,.65,.25,1) infinite both}
-.streaming .storyNote{animation-delay:.25s}
-.streaming .strands>div{animation-name:floatLane;animation-delay:calc(.6s + var(--lane)*.18s)}
-.streaming .tracksMap{animation-name:drawRoutes;stroke-dasharray:250}
-.streaming .storyLink{animation-name:foldAddress}
-.streaming .storyPlane{animation-name:sendAddress}
+.playing .origin,.playing .oneLink,.playing .routes button,.playing .pathNote{animation:arrive .6s cubic-bezier(.22,.8,.2,1) backwards}
+.playing .oneLink{animation-delay:.7s}
+.playing .routes button{animation-delay:calc(1s + var(--i)*.13s)}
+.playing .pathNote{animation-delay:1.42s}
+.playing .routeLine i:after{animation:travel 2.8s ease-in-out .24s infinite}
 }
-@keyframes faceDrop{0%,64%,100%{opacity:0;transform:translateY(12px)}8%,48%{opacity:1;transform:none}62%{transform:translateY(170px) scale(.24);opacity:0}}
-@keyframes floatLane{0%{opacity:0;transform:translateY(-18px)}7%,38%{opacity:1;transform:none}45%{transform:translateY(42px);opacity:1}56%,100%{transform:translate(var(--dx),135px) scale(.15);opacity:0}}
-@keyframes drawRoutes{0%,22%{opacity:0;stroke-dashoffset:250}44%,55%{opacity:.23;stroke-dashoffset:0}69%,100%{opacity:0}}
-@keyframes foldAddress{0%,56%{opacity:0;transform:scale(.45)}66%{opacity:1;transform:none}73%,86%{opacity:1;transform:translateY(-135px) scale(1.05)}91%,100%{opacity:0;transform:translateY(-135px) scale(.2)}}
-@keyframes sendAddress{0%,88%{opacity:0;transform:translateY(-135px) scale(.2)}92%{opacity:1;transform:translateY(-135px)}100%{opacity:0;transform:translate(155px,-316px) rotate(12deg)}}
+@keyframes arrive{from{opacity:0;transform:translateY(-8px)}}
+@keyframes travel{0%{opacity:0;transform:translateY(-25px)}10%{opacity:1}33%,100%{transform:translateY(26px);opacity:0}}
 `;
