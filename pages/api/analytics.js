@@ -19,6 +19,15 @@ export default async function handler(req, res) {
     const a = user?.analytics || {};
     return res.status(200).json({
       itinScore: user.itinScore || 0,
+      socialClicks: a.socialClicks || 0,
+      apps: a.apps || {},
+      destinations: (user.links || []).map((l) => ({
+        title: l.title,
+        count:
+          a.destinations?.[
+            "k" + Buffer.from(String(l.id)).toString("base64url")
+          ] || 0,
+      })),
       views: a.views || 0,
       linkClicks: a.linkClicks || 0,
       spotifyPlays: a.spotifyPlays || 0,
