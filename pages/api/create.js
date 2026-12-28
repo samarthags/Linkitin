@@ -12,6 +12,7 @@ const COUNTERS = "counters";
 
 const COUNTER_ID = "profile_count";
 
+import { valid, credentials, limited } from "../../lib/login";
 import { hashToken, cookieName, saveOwnerCookie } from "../../lib/ownership";
 import { categories, PLAT, moods } from "../../lib/design";
 
@@ -325,6 +326,7 @@ async function saveProfile(
   editing,
   tokenHash,
   recoveryHash,
+  login,
 ) {
   const users = db.collection(USERS);
 
@@ -415,6 +417,7 @@ async function saveProfile(
         {
           _id: result.insertedId,
           recoveryHash,
+          ...login,
 
           tokenHash,
         },
@@ -506,6 +509,11 @@ export default async function handler(req, res) {
     const editing = _isEditing === true;
 
     validateUsername(uname);
+    if (
+      !editing &&
+      (!valid(req.body.password) || req.body.confirm !== req.body.password)
+    )
+      throw new ApiError(400, "Enter matching passwords of 12–128 characters.");
     if (dob) {
       const date = new Date(String(dob) + "T00:00:00Z");
       if (
@@ -643,6 +651,7 @@ export default async function handler(req, res) {
       favSong: text(favSong, 200),
 
       favArtist: text(favArtist, 200),
+      favouriteArtist: text(req.body.favouriteArtist, 100),
 
       favSongUrl: safeSongUrl,
 
@@ -655,6 +664,8 @@ export default async function handler(req, res) {
        SAVE TO MONGODB
     ----------------------- */
 
+    if (!editing && (await limited(db, req, "create", 15)))
+      throw new ApiError(429, "Too many profiles. Try again later.");
     const recoveryKey = editing ? null : randomBytes(24).toString("hex");
     await saveProfile(
       client,
@@ -663,6 +674,7 @@ export default async function handler(req, res) {
       editing,
       hashToken(token),
       recoveryKey ? hashToken(recoveryKey) : null,
+      editing ? null : await credentials(req, req.body.password),
     );
     res.setHeader("Cache-Control", "private, no-store");
 
