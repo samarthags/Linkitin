@@ -69,44 +69,115 @@ const PROFILES = [
       ["fas fa-book", "#8043a8", "Docs"],
     ],
   },
+  ...[
+    [
+      "Echo",
+      "Singer",
+      "I write songs at midnight and sing them on stage. Hear my new single or book a show.",
+      "#90384f",
+      "#f8dce1",
+      [
+        "Listen",
+        "Live sets",
+        "Tickets",
+        "Follow",
+        "Lyrics",
+        "Bookings",
+        "Support",
+      ],
+    ],
+    [
+      "Mimo",
+      "Dancer",
+      "I teach hip-hop and choreograph dance films. Join my next class or learn a routine.",
+      "#664e9b",
+      "#eae3f8",
+      ["Follow", "Reels", "Classes", "Chat", "Demos", "Shows", "Support"],
+    ],
+  ].map(([name, role, bio, color, background, labels], i) => ({
+    name,
+    role,
+    bio,
+    color,
+    background,
+    username: name.toLowerCase(),
+    items: labels.map((l, j) => [
+      (i
+        ? [
+            "fab fa-instagram",
+            "fab fa-youtube",
+            "fas fa-calendar",
+            "fab fa-whatsapp",
+            "fas fa-play",
+            "fas fa-ticket",
+            "fas fa-heart",
+          ]
+        : [
+            "fab fa-spotify",
+            "fab fa-youtube",
+            "fas fa-ticket",
+            "fab fa-instagram",
+            "fas fa-music",
+            "fas fa-envelope",
+            "fas fa-heart",
+          ])[j],
+      color,
+      l,
+    ]),
+  })),
 ];
-function Portrait({ epic }) {
+function Portrait({ id }) {
+  const hair = ["#553333", "#262538", "#251a2c", "#2b2434"][id],
+    skin = ["#ffd0ab", "#bc7650", "#a55d40", "#e8a67d"][id];
   return (
-    <svg viewBox="0 0 96 96" width="100%" height="100%" aria-hidden="true">
-      <circle cx="48" cy="48" r="48" fill={epic ? "#dceaff" : "#ffdfec"} />
+    <svg viewBox="0 0 96 96" aria-hidden="true" style={{ borderRadius: "50%" }}>
+      <rect width="96" height="96" fill={PROFILES[id].background} />
+      {[0, 2].includes(id) && (
+        <rect x="15" y="13" width="66" height="80" rx="31" fill={hair} />
+      )}
+      {id === 3 && <circle cx="60" cy="15" r="15" fill={hair} />}
+      <circle cx="48" cy="41" r="29" fill={hair} />
+      <path d="M9 100Q11 71 48 70Q85 71 87 100" fill={PROFILES[id].color} />
+      <rect x="40" y="60" width="16" height="18" rx="8" fill={skin} />
+      <rect x="24" y="22" width="48" height="47" rx="23" fill={skin} />
       <path
-        d="M10 101Q12 65 48 65T86 101"
-        fill={epic ? "#414586" : "#953c68"}
-      />
-      <path d="M19 61V40a29 29 0 0 1 58 0v24Z" fill="#302336" />
-      <rect
-        x="27"
-        y="23"
-        width="42"
-        height="49"
-        rx="21"
-        fill={epic ? "#bc7558" : "#ffc896"}
-      />
-      <path
+        fill={hair}
         d={
-          epic
-            ? "M22 41Q15 12 47 11T75 37L53 25Q48 36 22 41"
-            : "M22 46Q12 9 50 10Q79 12 72 52L56 27Q46 43 22 46"
+          id === 1
+            ? "M21 42Q12 18 32 16Q40 3 54 12L73 8L68 18Q82 25 71 43L64 30L39 34L44 28L30 31Z"
+            : id === 2
+              ? "M20 50Q10 5 49 10Q85 11 76 50L59 28Q54 38 20 50"
+              : "M21 47Q11 12 45 12Q82 12 74 44Q56 32 43 26Q39 39 21 47"
         }
-        fill="#302336"
       />
       <path
-        d="M39 47v3m18-3v3M43 59q5 4 10 0"
+        d="M39 45v2m18-2v2m-14 9q5 4 10 0"
+        stroke="#342129"
         fill="none"
-        stroke="#302336"
         strokeWidth="3"
         strokeLinecap="round"
       />
-      {epic && (
-        <g stroke="#302336" strokeWidth="2" fill="none">
-          <circle cx="39" cy="48" r="8" />
-          <circle cx="57" cy="48" r="8" />
+      {id === 1 && (
+        <path
+          d="M40 83l-6 5 6 4m16-9 6 5-6 4m-6-11-4 13"
+          stroke="white"
+          strokeWidth="2"
+          fill="none"
+        />
+      )}
+      {id === 2 && (
+        <g stroke="#393143" strokeWidth="7" strokeLinecap="round">
+          <path d="M64 60l12 22" />
+          <circle cx="63" cy="59" r="5" />
         </g>
+      )}
+      {id === 3 && (
+        <path
+          fill="none"
+          stroke="#fcdf90"
+          strokeWidth="3"
+          d="M26 48a6 7 0 1 0 2 10M70 48a6 7 0 1 1-2 10"
+        />
       )}
     </svg>
   );
@@ -868,6 +939,23 @@ function ProfileCount({ paused }) {
   );
 }
 
+function SupportDemo() {
+  const [price, pick] = useState(100);
+  return (
+    <div className="demoPay">
+      <small>Try a sponsorship · Example</small>
+      <strong key={price}>₹{price}</strong>
+      <div>
+        {[50, 100, 250, 500].map((n) => (
+          <button key={n} aria-pressed={n === price} onClick={() => pick(n)}>
+            ₹{n}
+          </button>
+        ))}
+      </div>
+      <a href="/create">Enable on my page</a>
+    </div>
+  );
+}
 function MeetLinkitin({ paused }) {
   const [ref, visible] = useVisible(0.18);
   const [person, choose] = useState(0);
@@ -892,7 +980,7 @@ function MeetLinkitin({ paused }) {
               replay((n) => n + 1);
             }}
           >
-            <Portrait epic={i === 1} />
+            <Portrait id={i} />
             {p.name}
           </button>
         ))}
@@ -903,7 +991,7 @@ function MeetLinkitin({ paused }) {
         style={{ "--tint": info.background, "--tone": info.color }}
       >
         <div className="storyFace">
-          <Portrait epic={person === 1} />
+          <Portrait id={person} />
           <b>{info.name}</b>
           <small>{info.role}</small>
         </div>
@@ -947,7 +1035,14 @@ function MeetLinkitin({ paused }) {
           <i className="fas fa-link" />
           linkitin.site/{info.username}
         </div>
-        <i className="storyPlane fas fa-paper-plane" aria-hidden="true" />
+        <i
+          onAnimationIteration={(e) => {
+            if (e.animationName === "sendAddress" && visible && !paused)
+              choose((p) => (p + 1) % PROFILES.length);
+          }}
+          className="storyPlane fas fa-paper-plane"
+          aria-hidden="true"
+        />
       </div>
       <button
         className="sceneReplay"
@@ -1750,6 +1845,21 @@ export default function Home() {
         <MeetLinkitin paused={paused} />
 
         <div className="features">
+          <Feature
+            id="support"
+            label="Direct UPI support"
+            title={
+              <>
+                A little support.
+                <br />
+                Straight to you.
+              </>
+            }
+            description="Add your UPI ID once. Visitors choose ₹10 to ₹1,000 and pay you directly in their app or scan a QR code. Linkitin keeps no cut."
+            paused={paused}
+          >
+            <SupportDemo />
+          </Feature>
           <Feature
             id="ai"
             label="Expo AI"
@@ -4094,20 +4204,20 @@ body{
 .cast svg{width:32px;height:32px}
 .cast button[aria-pressed=true]{background:#19202a;color:white}
 .deviceTools{margin:0 auto 32px}.deviceTools small{width:100%;text-align:center}
-.streamScene{position:relative;width:min(100%,475px);height:403px;margin:26px auto 0;isolation:isolate;overflow:clip}
+.streamScene{position:relative;width:min(100%,475px);height:432px;margin:26px auto 0;isolation:isolate;overflow:clip}
 .storyFace{display:grid;justify-content:center;justify-items:center;line-height:1.25}
 .storyFace svg{width:76px;height:76px;margin-bottom:7px}
 .storyFace b{font-size:24px;letter-spacing:-.05em}
 .storyFace small{font-size:13px;color:var(--tone);font-weight:600}
-.streamScene .storyNote{margin:9px auto!important;max-width:30ch;line-height:1.4;font-size:14px;color:#454a54;text-wrap:balance}
-.strands,.tracksMap{position:absolute;inset:204px 0 auto;width:100%;height:142px}
+.streamScene .storyNote{position:static;transform:none;opacity:1;white-space:normal;letter-spacing:0;margin:9px auto!important;max-width:38ch;line-height:1.4;font-size:14px;color:#454a54;text-wrap:balance}
+.strands,.tracksMap{position:absolute;inset:233px 0 auto;width:100%;height:142px}
 .tracksMap{color:var(--tone);opacity:.21;z-index:-1}
 .strands{display:flex}
 .strands>div{width:20%;height:50px;display:grid;justify-items:center;align-content:start}
 .strands span{display:grid;place-items:center;height:42px;width:42px;border-radius:50%;background:white;box-shadow:0 2px 12px #18223712;font-size:22px}
 .strands small{font-size:clamp(9px,2.55vw,12px);font-weight:600;background:white;padding:4px 1px;line-height:1.2}
 .storyLink,.streamScene .storyPlane{display:flex;justify-content:center;align-items:center;gap:10px;position:absolute;bottom:18px;left:50%;translate:-50% 0;color:var(--tone);background:var(--tint);border-radius:40px;padding:14px 24px;font-weight:680;letter-spacing:-.035em;font-size:20px;white-space:nowrap}
-.streamScene .storyPlane{opacity:0;background:none;font-size:37px}
+.streamScene .storyPlane{top:auto;bottom:18px;padding:0;opacity:0;background:none;font-size:37px}
 .sceneReplay{color:#596174;background:none}
 .sceneReplay i{margin-right:6px}
 @media(prefers-reduced-motion:no-preference){
@@ -4123,4 +4233,11 @@ body{
 @keyframes drawRoutes{0%,22%{opacity:0;stroke-dashoffset:250}44%,55%{opacity:.23;stroke-dashoffset:0}69%,100%{opacity:0}}
 @keyframes foldAddress{0%,56%{opacity:0;transform:scale(.45)}66%{opacity:1;transform:none}73%,86%{opacity:1;transform:translateY(-135px) scale(1.05)}91%,100%{opacity:0;transform:translateY(-135px) scale(.2)}}
 @keyframes sendAddress{0%,88%{opacity:0;transform:translateY(-135px) scale(.2)}92%{opacity:1;transform:translateY(-135px)}100%{opacity:0;transform:translate(155px,-316px) rotate(12deg)}}
+
+.cast{display:grid;grid-template-columns:repeat(4,max-content)}
+@media(max-width:520px){.cast{grid-template-columns:repeat(2,1fr);max-width:270px}.cast button{border-radius:14px}}
+.demoPay{text-align:center;width:100%;padding:26px 0}.demoPay strong{display:block;font-size:60px;letter-spacing:-.06em;animation:paymentRise .35s both}
+.demoPay button,.demoPay a{display:inline-block;font:inherit;font-weight:600;font-size:14px;padding:12px 13px;margin:3px;border-radius:12px;border:0;cursor:pointer;background:#f6f3f1;color:#382822}
+.demoPay button[aria-pressed=true]{background:#292428;color:white}.demoPay a{background:none;text-decoration:underline;text-underline-offset:5px;margin-top:14px}
+@keyframes paymentRise{from{opacity:.3;transform:translateY(7px)}}
 `;
