@@ -3,11 +3,11 @@ import QR from "../components/QR";
 
 import { useEffect, useRef, useState } from "react";
 
-const SITE = "https://linkitin.site";
+const SITE = "https://fraa.me";
 const PORTFOLIO = "https://samarthags.in";
 
 const DESCRIPTION =
-  "Create a free Linkitin profile. Share your social accounts, favourite music, personal badge, portfolio, products and everything you love through one memorable link.";
+  "Create a free Fraame profile. Share your social accounts, favourite music, personal badge, portfolio, products and everything you love through one memorable link.";
 
 const USERNAMES = ["ux", "epic", "nanoooo", "urname"];
 
@@ -136,7 +136,7 @@ function Portrait({ id }) {
         <rect x="15" y="13" width="66" height="80" rx="31" fill={hair} />
       )}
       {id === 3 && <circle cx="60" cy="15" r="15" fill={hair} />}
-      <circle cx="48" cy="41" r="29" fill={hair} />
+      {id!==0 && <circle cx="48" cy="41" r="29" fill={hair} />}
       <path d="M9 100Q11 71 48 70Q85 71 87 100" fill={PROFILES[id].color} />
       <rect x="40" y="60" width="16" height="18" rx="8" fill={skin} />
       <rect x="24" y="22" width="48" height="47" rx="23" fill={skin} />
@@ -163,7 +163,7 @@ function Portrait({ id }) {
         <g stroke={hair} strokeWidth="3" fill="none">
           <circle cx="38" cy="46" r="9" />
           <circle cx="59" cy="46" r="9" />
-          <path d="M47 45h3M21 43l8 1M68 44l7-1M32 62Q48 77 64 62" />
+          <path d="M47 45h3M21 43l8 1M68 44l7-1" />
         </g>
       )}
       {id === 1 && (
@@ -425,8 +425,8 @@ const STRUCTURED_DATA = {
     {
       "@type": "WebSite",
       "@id": SITE + "/#website",
-      name: "Linkitin",
-      alternateName: "Linkitin.site",
+      name: "Fraame",
+      alternateName: "fraa.me",
       url: SITE + "/",
       description: DESCRIPTION,
       inLanguage: "en",
@@ -440,7 +440,7 @@ const STRUCTURED_DATA = {
     {
       "@type": "WebPage",
       "@id": SITE + "/#webpage",
-      name: "Linkitin — Everything you are, in one link",
+      name: "Fraame — Life, beautifully framed.",
       url: SITE + "/",
       description: DESCRIPTION,
       inLanguage: "en",
@@ -457,7 +457,7 @@ const STRUCTURED_DATA = {
     {
       "@type": "WebApplication",
       "@id": SITE + "/#application",
-      name: "Linkitin",
+      name: "Fraame",
       url: SITE + "/",
       description: DESCRIPTION,
       operatingSystem: "Any",
@@ -558,7 +558,7 @@ function useUsername() {
     let initial = cleanUsername(params.get("username"));
     try {
       if (!params.has("username"))
-        initial = cleanUsername(sessionStorage.getItem("linkitin_claim"));
+        initial = cleanUsername(sessionStorage.getItem("fraame_claim"));
     } catch {}
 
     if (initial) {
@@ -647,8 +647,8 @@ function useUsername() {
 
       if (next !== name) {
         try {
-          if (next) sessionStorage.setItem("linkitin_claim", next);
-          else sessionStorage.removeItem("linkitin_claim");
+          if (next) sessionStorage.setItem("fraame_claim", next);
+          else sessionStorage.removeItem("fraame_claim");
           const url = new URL(window.location.href);
           if (url.searchParams.has("username")) {
             url.searchParams.delete("username");
@@ -720,7 +720,7 @@ function Claim({ user, id, profile }) {
     <div className="claimArea">
       <form className={"claimForm " + status} onSubmit={submit}>
         <label className="usernameInput" htmlFor={id}>
-          <span className="domain">linkitin.site/</span>
+          <span className="domain">fraa.me/</span>
 
           <input
             ref={field}
@@ -818,13 +818,14 @@ function Claim({ user, id, profile }) {
 }
 
 function ProfileCount({ paused }) {
-  const [count, setCount] = useState(null);
+  const [count, setCount] = useState(10943);
 
   const [display, setDisplay] = useState(null);
 
-  const [offline, setOffline] = useState(false);
+  const [offline, setOffline] = useState(true);
+  const [received, setReceived] = useState(false);
 
-  const previous = useRef(null);
+  const previous = useRef(10943);
 
   useEffect(() => {
     let active = true;
@@ -853,6 +854,7 @@ function ProfileCount({ paused }) {
         }
 
         if (active) {
+          setReceived(true);
           setCount(data.count);
           setOffline(false);
         }
@@ -949,12 +951,12 @@ function ProfileCount({ paused }) {
           </div>
 
           <small>
-            {offline ? "Last available total" : "And still counting."}
+            {offline ? (received ? "Last available total" : "Starting count") : "And still counting."}
           </small>
         </>
       ) : (
         <small>
-          {offline ? "Join the Linkitin community." : "Loading profile count…"}
+          {offline ? "Join the Fraame community." : "Loading profile count…"}
         </small>
       )}
     </div>
@@ -978,15 +980,15 @@ function SupportDemo() {
     </div>
   );
 }
-function MeetLinkitin({ paused }) {
+function MeetFraame({ paused }) {
   const [ref, visible] = useVisible(0.18);
   const [person, choose] = useState(0);
   const [cycle, replay] = useState(0);
   const info = PROFILES[person];
   return (
     <section ref={ref} className="meet" id="how">
-      <p className="kicker">Meet Linkitin</p>
-      <h2>What is Linkitin?</h2>
+      <p className="kicker">Meet Fraame</p>
+      <h2>What is Fraame?</h2>
       <p className="meetText">
         It’s a personal page with one short address. Share it in a chat or put
         it in your bio so people can find your work, follow you and hear your
@@ -1055,7 +1057,7 @@ function MeetLinkitin({ paused }) {
         </div>
         <div className="storyLink">
           <i className="fas fa-link" />
-          linkitin.site/{info.username}
+          fraa.me/{info.username}
         </div>
         <i
           onAnimationIteration={(e) => {
@@ -1082,7 +1084,7 @@ function ClearDevice() {
   async function clear() {
     if (
       !window.confirm(
-        "Clear all local and session storage for this site, including drafts, and sign out of every Linkitin profile in this browser? Profiles without a password will lose editing access. Published profiles will stay online.",
+        "Clear all local and session storage for this site, including drafts, and sign out of every Fraame profile in this browser? Profiles without a password will lose editing access. Published profiles will stay online.",
       )
     )
       return;
@@ -1146,7 +1148,7 @@ function MagicPrint({ active }) {
           ))}
         </svg>
         <strong>{preview.name}</strong>
-        <small>linkitin.site/{preview.username}</small>
+        <small>fraa.me/{preview.username}</small>
       </div>
       <button onClick={() => pick((i) => (i + 1) % 4)}>↻ Remix print</button>
     </div>
@@ -1410,7 +1412,7 @@ function AddressAnimation({ active }) {
 
   return (
     <div className="addressDemo">
-      <span>linkitin.site</span>
+      <span>fraa.me</span>
 
       <strong key={USERNAMES[index]}>/{USERNAMES[index]}</strong>
 
@@ -1443,7 +1445,7 @@ function SharingExample({ profile }) {
 
     try {
       await navigator.share({
-        title: "Linkitin",
+        title: "Fraame",
         url,
       });
     } catch (error) {
@@ -1620,13 +1622,13 @@ function DiscoveryAnimation({ active, username }) {
           <span>L</span>
 
           <div>
-            <b>Linkitin</b>
+            <b>Fraame</b>
 
-            <small>linkitin.site/{name}</small>
+            <small>fraa.me/{name}</small>
           </div>
         </div>
 
-        <h4>{name} — Linkitin</h4>
+        <h4>{name} — Fraame</h4>
 
         <p>
           Discover {name}'s personal profile, social links, favourite music,
@@ -1684,9 +1686,9 @@ function Footer() {
   return (
     <footer className="footer">
       <div className="footerBrand">
-        <a href="#top">Linkitin</a>
+        <a href="#top">Fraame</a>
 
-        <span>Everything you are, in one link.</span>
+        <span>Life, beautifully framed.</span>
       </div>
 
       <div className="footerColumns">
@@ -1723,7 +1725,7 @@ function Footer() {
           </a>
         </p>
 
-        <small>© 2027 Linkitin</small>
+        <small>© 2027 Fraame</small>
       </div>
     </footer>
   );
@@ -1781,7 +1783,7 @@ export default function Home() {
   return (
     <>
       <Head>
-        <title>Linkitin — Free Link in Bio & Personal Profile</title>
+        <title>Fraame — Life, beautifully framed.</title>
 
         <meta name="description" content={DESCRIPTION} />
 
@@ -1789,14 +1791,14 @@ export default function Home() {
 
         <meta name="creator" content="Samartha GS" />
 
-        <meta name="application-name" content="Linkitin" />
+        <meta name="application-name" content="Fraame" />
 
         <meta
           name="viewport"
           content="width=device-width,initial-scale=1,viewport-fit=cover"
         />
 
-        <meta name="theme-color" content="#f5edf4" />
+        <meta name="theme-color" content="#f1f8ff" />
 
         <meta
           name="robots"
@@ -1813,11 +1815,11 @@ export default function Home() {
 
         <link rel="manifest" href="/manifest.json" />
 
-        <meta property="og:site_name" content="Linkitin" />
+        <meta property="og:site_name" content="Fraame" />
 
         <meta
           property="og:title"
-          content="Linkitin — Everything you are, in one link"
+          content="Fraame — Life, beautifully framed."
         />
 
         <meta property="og:description" content={DESCRIPTION} />
@@ -1832,7 +1834,7 @@ export default function Home() {
 
         <meta
           property="og:image:alt"
-          content="Linkitin personal profile and link sharing platform"
+          content="Fraame personal profile and link sharing platform"
         />
 
         <meta name="twitter:card" content="summary_large_image" />
@@ -1841,7 +1843,7 @@ export default function Home() {
 
         <meta
           name="twitter:title"
-          content="Linkitin — Everything you are, in one link"
+          content="Fraame — Life, beautifully framed."
         />
 
         <meta name="twitter:description" content={DESCRIPTION} />
@@ -1858,7 +1860,7 @@ export default function Home() {
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </Head>
 
-      <main id="top" className={"linkitin " + (paused ? "paused" : "")}>
+      <main id="top" className={"fraame " + (paused ? "paused" : "")}>
         <section className="hero">
           <div className="heroBackground">
             <div className="cloudA" />
@@ -1868,8 +1870,9 @@ export default function Home() {
           </div>
 
           <div className="heroMain">
-            <h1 aria-label="Linkitin">
-              {"Linkitin".split("").map((letter, index) => (
+            <div className="frameMark" aria-hidden="true"><i/><i/><i/><i/></div>
+            <h1 aria-label="Fraame">
+              {"Fraame".split("").map((letter, index) => (
                 <span
                   key={index}
                   aria-hidden="true"
@@ -1882,12 +1885,8 @@ export default function Home() {
               ))}
             </h1>
 
-            <p className="tagline">
-              One link for who you are, what
-              <br />
-              you do and everything you love.
-            </p>
-
+            <p className="tagline">Life, beautifully framed.</p>
+            <p className="fraameIntro">One page for your links, music and work.</p>
             <Claim user={user} id="heroUsername" profile={profile} />
           </div>
 
@@ -1901,7 +1900,7 @@ export default function Home() {
           </div>
         </section>
 
-        <MeetLinkitin paused={paused} />
+        <MeetFraame paused={paused} />
 
         <div className="features">
           <Feature
@@ -1928,7 +1927,7 @@ export default function Home() {
                 Straight to you.
               </>
             }
-            description="Add your UPI ID once. Visitors choose ₹10 to ₹1,000 and pay you directly in their app or scan a QR code. Linkitin keeps no cut."
+            description="Add your UPI ID once. Visitors choose ₹10 to ₹1,000 and pay you directly in their app or scan a QR code. Fraame keeps no cut."
             paused={paused}
           >
             <SupportDemo />
@@ -2054,7 +2053,7 @@ export default function Home() {
                 connects.
               </>
             }
-            description="Understand what people enjoy about your page. Follow your views, link clicks, song opens, shares and Itin score."
+            description="Understand what people enjoy about your page. Follow your views, link clicks, song opens, shares and Fraame score."
             paused={paused}
           >
             {(active) => <AnalyticsAnimation active={active} paused={paused} />}
@@ -2135,8 +2134,8 @@ body{
   -moz-osx-font-smoothing:grayscale;
 }
 
-.linkitin{
-  --purple:#8658ae;
+.fraame{
+  --purple:var(--toneAccent);
   --heading:'Plus Jakarta Sans Variable',sans-serif;
   --muted:#696669;
   --line:#eae8eb;
@@ -2144,55 +2143,55 @@ body{
   overflow:clip;
 }
 
-.linkitin h1,
-.linkitin h2,
-.linkitin h3,
-.linkitin h4,
-.linkitin p{
+.fraame h1,
+.fraame h2,
+.fraame h3,
+.fraame h4,
+.fraame p{
   margin:0;
 }
 
-.linkitin a{
+.fraame a{
   text-decoration:none;
   color:inherit;
 }
 
-.linkitin button,
-.linkitin input{
+.fraame button,
+.fraame input{
   font:inherit;
   color:inherit;
 }
 
-.linkitin button{
+.fraame button{
   border:0;
   background:none;
   padding:0;
   cursor:pointer;
 }
 
-.linkitin button:disabled{
+.fraame button:disabled{
   opacity:.62;
   cursor:default;
 }
 
-.linkitin button,
-.linkitin a{
+.fraame button,
+.fraame a{
   touch-action:manipulation;
   -webkit-tap-highlight-color:transparent;
 }
 
-.linkitin button:focus-visible,
-.linkitin a:focus-visible{
+.fraame button:focus-visible,
+.fraame a:focus-visible{
   outline:2px solid #a17bc1;
   outline-offset:4px;
 }
 
-.linkitin small{
+.fraame small{
   font-size:13px;
   color:#777;
 }
 
-.linkitin ::selection{
+.fraame ::selection{
   background:#eadcf8;
   color:#171717;
 }
@@ -2678,7 +2677,7 @@ body{
   50%{transform:translateY(4px)}
 }
 
-.linkitin h2{
+.fraame h2{
   font-family:var(--heading);
   font-size:clamp(37px,5vw,66px);
   font-weight:800;
@@ -2687,7 +2686,7 @@ body{
   text-wrap:balance;
 }
 
-.linkitin h3{
+.fraame h3{
   font-family:var(--heading);
   font-size:26px;
   font-weight:800;
@@ -3402,7 +3401,7 @@ body{
 }
 
 .chartControls button[aria-pressed=true]{
-  color:#8658ae;
+  color:var(--toneAccent);
   font-weight:700;
 }
 
@@ -3706,14 +3705,14 @@ body{
   transform:scale(.9);
 }
 
-.linkitin.paused *,
-.linkitin.paused *:before,
-.linkitin.paused *:after{
+.fraame.paused *,
+.fraame.paused *:before,
+.fraame.paused *:after{
   animation:none!important;
   transition:none!important;
 }
 
-.linkitin.paused .spinner{
+.fraame.paused .spinner{
   animation:spin .75s linear infinite!important;
 }
 
@@ -3826,7 +3825,7 @@ body{
     font-size:13px;
   }
 
-  .linkitin h2{
+  .fraame h2{
     font-size:clamp(34px,8.8vw,45px);
     line-height:1.16;
     letter-spacing:-.06em;
@@ -4323,30 +4322,30 @@ body{
 
 @keyframes warmEnter{from{opacity:0;translate:0 10px}to{opacity:1;translate:none}}
 @media(prefers-reduced-motion:no-preference){
-:is(.editor,.linkitin) :is(button,a,i,svg){transition-property:transform,background-color,box-shadow,scale,translate,color;transition-duration:.24s}
-:is(.editor,.linkitin) :is(button,a):active{scale:.97}
-@media(hover:hover){:is(.editor,.linkitin) :is(button,a):hover :is(i,svg){translate:0 -2px;scale:1.06}}
+:is(.editor,.fraame) :is(button,a,i,svg){transition-property:transform,background-color,box-shadow,scale,translate,color;transition-duration:.24s}
+:is(.editor,.fraame) :is(button,a):active{scale:.97}
+@media(hover:hover){:is(.editor,.fraame) :is(button,a):hover :is(i,svg){translate:0 -2px;scale:1.06}}
 }
 
-.linkitin{--purple:#885731;--heading:"Sora Variable",sans-serif;--muted:#67594b;--line:#eaded1;color:#372517;background:#fffcf7}
-.linkitin .heroBackground{background:#fbf1e3;animation:none}
-.heroBackground .cloudA{background:radial-gradient(ellipse,#e2bf9a,transparent 70%)}
-.heroBackground .cloudB{background:radial-gradient(ellipse,#f3b886,transparent 68%)}
-.heroBackground .cloudC{background:radial-gradient(ellipse,#fee9b8,transparent 70%)}
-.heroBackground .cloudD{background:radial-gradient(ellipse,#f6d0ac,transparent 70%)}
-.linkitin .heroBackground:after{background:linear-gradient(transparent 8%,#fffcf777 47%,#fffcf7 90%)}
-.linkitin .hero h1{color:#fff5df;-webkit-text-stroke:.038em #392514;paint-order:stroke fill;text-shadow:0 .035em #392514,0 .064em #392514,0 .095em #392514;letter-spacing:-.079em;line-height:1.24}
-.linkitin .hero h1 span{paint-order:stroke fill}
-.linkitin .tagline{color:#533e2f}
-.linkitin .claimForm{border-color:#dfcdb7;box-shadow:0 7px 22px #5833150e}
-.linkitin .claimButton{background:#4d301c!important}
-.linkitin .claimForm:focus-within{border-color:#895731;box-shadow:0 0 0 4px #8c5e3017}
-.linkitin .featureCopy .kicker{color:#87532c}
-.linkitin .featureCopy h2{letter-spacing:-.058em;text-wrap:balance}
+.fraame{--purple:var(--toneAccent);--heading:"Sora Variable",sans-serif;--muted:var(--sub);--line:var(--edge);color:var(--toneInk);background:var(--surface)}
+.fraame .heroBackground{background:var(--surface);animation:none}
+.heroBackground .cloudA{background:radial-gradient(ellipse,var(--light),transparent 70%)}
+.heroBackground .cloudB{background:radial-gradient(ellipse,var(--light),transparent 68%)}
+.heroBackground .cloudC{background:radial-gradient(ellipse,var(--light),transparent 70%)}
+.heroBackground .cloudD{background:radial-gradient(ellipse,var(--light),transparent 70%)}
+.fraame .heroBackground:after{background:linear-gradient(transparent 8%,transparent 47%,var(--surface) 90%)}
+.fraame .hero h1{color:var(--surface);-webkit-text-stroke:.038em var(--toneInk);paint-order:stroke fill;text-shadow:0 .035em var(--toneInk),0 .064em var(--toneInk),0 .095em var(--toneInk);letter-spacing:-.079em;line-height:1.24}
+.fraame .hero h1 span{paint-order:stroke fill}
+.fraame .tagline{color:var(--sub)}
+.fraame .claimForm{border-color:var(--edge);box-shadow:0 7px 22px #5833150e}
+.fraame .claimButton{background:var(--toneInk)!important}
+.fraame .claimForm:focus-within{border-color:var(--toneAccent);box-shadow:0 0 0 4px #8c5e3017}
+.fraame .featureCopy .kicker{color:var(--toneAccent)}
+.fraame .featureCopy h2{letter-spacing:-.058em;text-wrap:balance}
 @media(prefers-reduced-motion:no-preference){
-.linkitin .hero .tagline,.linkitin .hero .claimArea,.linkitin .hero .howLink,.linkitin .feature.entered .featureCopy>*{animation:warmEnter .6s .08s backwards}
-.linkitin .hero .claimArea,.linkitin .feature.entered .featureCopy h2{animation-delay:.17s}
-.linkitin .hero .howLink,.linkitin .feature.entered .featureText{animation-delay:.26s}
+.fraame .hero .tagline,.fraame .hero .claimArea,.fraame .hero .howLink,.fraame .feature.entered .featureCopy>*{animation:warmEnter .6s .08s backwards}
+.fraame .hero .claimArea,.fraame .feature.entered .featureCopy h2{animation-delay:.17s}
+.fraame .hero .howLink,.fraame .feature.entered .featureText{animation-delay:.26s}
 }
 
 `;
