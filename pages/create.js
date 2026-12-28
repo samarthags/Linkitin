@@ -17,6 +17,8 @@ const EMPTY = {
   bio: "",
   aboutme: "",
   avatar: "",
+  upiId: "",
+  upiAmount: 100,
   socialProfiles: {},
   links: [],
   favSong: "",
@@ -112,7 +114,12 @@ function write(key, value) {
     if (value === null) {
       localStorage.removeItem(key);
     } else {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem(
+        key,
+        JSON.stringify(
+          key === KEY ? { username: value.username } : { ...value, upiId: "" },
+        ),
+      );
     }
 
     return true;
@@ -765,7 +772,7 @@ function Activity({ stats, saved }) {
           ["Views", stats.views],
           ["Link taps", stats.linkClicks],
           ["Social taps", stats.socialClicks],
-          ["Song opens", stats.spotifyPlays],
+          ["Song interactions", stats.spotifyPlays],
           ["Shares", stats.shares],
           ["Itin score", stats.itinScore],
         ].map(([label, n]) => (
@@ -817,6 +824,7 @@ export default function Create() {
     setAccessMessage("");
   }
   const [form, setForm] = useState(() => normalise(EMPTY));
+  const [localOnly, setLocalOnly] = useState(false);
   const [saved, setSaved] = useState(null);
 
   const [view, setView] = useState("loading");
@@ -888,6 +896,7 @@ export default function Create() {
         password,
         confirm,
       });
+      setLocalOnly(false);
       resetLogin("login");
       const data = normalise(result.profile);
       setForm(data);
@@ -986,13 +995,7 @@ export default function Create() {
       post("/api/access", { username: profile.username, action: "resume" })
         .then((result) => {
           if (!active) return;
-          if (result.needsPassword) {
-            setRestoreName(profile.username);
-            resetLogin("setup");
-            setRestoreOpen(true);
-            setView("form");
-            return;
-          }
+          setLocalOnly(result.needsPassword);
           const data = normalise(result.profile);
           setForm(data);
           setSaved(data);
@@ -1281,10 +1284,14 @@ export default function Create() {
 
   /* PUBLISH */
 
-  async function publish(password, confirm) {
+  async function publish(password, confirm, skipPassword = false) {
     if (busy || !ready) return;
 
-    if (!editing && (!password.trim() || password !== confirm)) {
+    if (
+      !editing &&
+      !skipPassword &&
+      (!password.trim() || password !== confirm)
+    ) {
       setAccessMessage("Enter the same password in both fields.");
       return;
     }
@@ -1308,7 +1315,7 @@ export default function Create() {
       const result = await post("/api/create", {
         ...data,
         _isEditing: editing,
-        ...(!editing ? { password, confirm } : {}),
+        ...(!editing ? { password, confirm, skipPassword } : {}),
       });
 
       const profile = normalise({
@@ -1321,6 +1328,7 @@ export default function Create() {
 
       pw("");
       again("");
+      if (!editing) setLocalOnly(skipPassword);
       const stored = write(KEY, profile);
 
       if (stored) {
@@ -1492,6 +1500,13 @@ export default function Create() {
                 disabled={!!busy}
                 onClick={async () => {
                   try {
+                    if (
+                      localOnly &&
+                      !window.confirm(
+                        "Logging out without a password permanently removes your editing access. Log out anyway?",
+                      )
+                    )
+                      return;
                     await post("/api/access", { action: "clear" });
                     write(KEY, null);
                     window.location.replace("/");
@@ -1542,7 +1557,7 @@ export default function Create() {
               >
                 <p>
                   {mode === "publish"
-                    ? "Your draft is ready. Set a password to publish your page and open your dashboard."
+                    ? "A password lets you edit from any device. If you skip, only this browser can manage your page. Logging out, clearing cookies or letting them expire will remove access."
                     : mode === "setup"
                       ? "Use the browser where you created this profile."
                       : "Sign in to manage your page and see activity."}
@@ -1578,6 +1593,16 @@ export default function Create() {
                         ? "Publish & open dashboard"
                         : "Save password"}
                 </button>
+                {mode === "publish" && (
+                  <button
+                    type="button"
+                    className="skipPass"
+                    disabled={!!busy}
+                    onClick={() => publish("", "", true)}
+                  >
+                    Skip and publish without a password
+                  </button>
+                )}
                 {mode !== "publish" && (
                   <button
                     className="textBtn"
@@ -1588,7 +1613,7 @@ export default function Create() {
                   >
                     {mode === "setup"
                       ? "Back to login"
-                      : "First password for an older profile"}
+                      : "Set a password on this device"}
                   </button>
                 )}
               </form>
@@ -1622,6 +1647,20 @@ export default function Create() {
                 </p>
               )}
 
+              {localOnly && (
+                <div className="localInfo">
+                  Only this browser can edit your profile.{" "}
+                  <button
+                    onClick={() => {
+                      setRestoreName(saved.username);
+                      resetLogin("setup");
+                      setRestoreOpen(true);
+                    }}
+                  >
+                    Add password
+                  </button>
+                </div>
+              )}
               <div className="dashboardActions">
                 <a
                   className="primary openProfile"
@@ -1882,6 +1921,55 @@ export default function Create() {
                       change={(dob) => patch({ dob })}
                       invalid={setDateError}
                     />
+                    <details className="tipSettings" open={!!form.upiId}>
+                      <summary>
+                        <i className="fas fa-heart" /> Accept sponsorships{" "}
+                        <small>{form.upiId ? "On" : "Optional"}</small>
+                      </summary>
+                      <p>
+                        A little support goes a long way. Sponsors pay you
+                        directly through their UPI app. Linkitin doesn’t handle
+                        the money or take a cut.
+                      </p>
+                      <label>
+                        UPI ID
+                        <input
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          value={form.upiId}
+                          placeholder="Your UPI ID"
+                          onChange={(e) =>
+                            patch({ upiId: e.target.value.trim() })
+                          }
+                        />
+                      </label>
+                      <p>
+                        Your ID stays off your profile. Anyone opening the
+                        payment link can see it, and their app may show your
+                        registered name. Check the ID carefully.
+                      </p>
+                      <label>
+                        Amount in rupees · ₹10–₹1,000
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          step="1"
+                          min="10"
+                          max="1000"
+                          value={form.upiAmount}
+                          onChange={(e) => patch({ upiAmount: e.target.value })}
+                        />
+                      </label>
+                      {form.upiId && (
+                        <button
+                          className="textBtn"
+                          onClick={() => patch({ upiId: "", upiAmount: 100 })}
+                        >
+                          Remove sponsorships
+                        </button>
+                      )}
+                    </details>
                     <Spotify form={form} patch={patch} />
                     <ArtistPicker form={form} patch={patch} />
                   </>
@@ -1948,13 +2036,34 @@ export default function Create() {
                     <div className="subsection">
                       <h3>About me</h3>
                       <p className="hint">
-                        Expo by Samartha GS can turn a few details into a
-                        personal introduction. Fill in any fields you like. Only
-                        your finished bio appears on your page.
+                        Expo AI can turn a few details into a personal
+                        introduction. Fill in any fields you like. Only your
+                        finished bio appears on your page.
                       </p>
                       <div className="noteFields">
                         {Object.entries(INTERESTS).map(([k, example]) => (
                           <label key={k}>
+                            <i
+                              aria-hidden="true"
+                              className={
+                                "noteIcon fas fa-" +
+                                ({
+                                  skills: "code",
+                                  hobbies: "palette",
+                                  sports: "football",
+                                  iplTeam: "trophy",
+                                  food: "utensils",
+                                  music: "headphones",
+                                  movies: "film",
+                                  books: "book-open",
+                                  games: "gamepad",
+                                  places: "map-pin",
+                                  vibes: "sun",
+                                  passions: "heart",
+                                  goals: "bullseye",
+                                }[k] || "pen")
+                              }
+                            />
                             {k === "iplTeam"
                               ? "IPL team"
                               : k[0].toUpperCase() + k.slice(1)}
@@ -2211,8 +2320,21 @@ export default function Create() {
 
                     {(link.icon === "fas fa-link" ||
                       /^(data:|https:)/.test(link.icon)) && (
-                      <label>
-                        Custom thumbnail (optional)
+                      <label className="thumbCtl">
+                        <span className="thumbPick">
+                          {/^(data:|https:)/.test(link.icon) ? (
+                            <img src={link.icon} alt="Thumbnail" />
+                          ) : (
+                            <i className="far fa-image" />
+                          )}
+                          <span>
+                            {link.icon === "fas fa-link"
+                              ? "Add a thumbnail"
+                              : "Replace thumbnail"}
+                            <small>Optional · Choose an image</small>
+                          </span>
+                          <i className="fas fa-upload" />
+                        </span>
                         <input
                           type="file"
                           accept="image/*"
@@ -2222,6 +2344,16 @@ export default function Create() {
                           }}
                         />
                       </label>
+                    )}
+                    {/^(data:|https:)/.test(link.icon) && (
+                      <button
+                        className="textBtn"
+                        onClick={() =>
+                          setLink({ ...link, icon: "fas fa-link" })
+                        }
+                      >
+                        Remove thumbnail
+                      </button>
                     )}
                     <details className="interest">
                       <summary>When to show this link</summary>
@@ -2390,6 +2522,13 @@ export default function Create() {
                       {[
                         ["Location", form.location, 0],
                         ["Birthday", form.dob, 0],
+                        [
+                          "Sponsor",
+                          form.upiId
+                            ? "₹" + form.upiAmount + " · Direct UPI"
+                            : "Off",
+                          0,
+                        ],
                         ["Badge", role, 1],
                         ["About me", form.aboutme, 1],
                         [
@@ -2449,8 +2588,9 @@ export default function Create() {
                       </button>
                     </div>
                     <p className="hint">
-                      These details appear on your public page. Your notes for
-                      Expo stay out of your profile.
+                      Tap a row to edit it. Your Expo notes stay private.
+                      Sponsors can see your UPI ID when they open the payment
+                      link.
                     </p>
                     {!ready && (
                       <p className="error">
@@ -2500,6 +2640,21 @@ export default function Create() {
                         form.dob > new Date().toISOString().slice(0, 10)
                       ) {
                         setError("Birthday cannot be in the future.");
+                        return;
+                      }
+                      if (
+                        step === 0 &&
+                        form.upiId &&
+                        (!/^[a-z0-9._-]{2,128}@[a-z0-9]{2,64}$/i.test(
+                          form.upiId,
+                        ) ||
+                          !Number.isInteger(+form.upiAmount) ||
+                          form.upiAmount < 10 ||
+                          form.upiAmount > 1000)
+                      ) {
+                        setError(
+                          "Check your UPI ID and enter a whole amount from ₹10 to ₹1,000.",
+                        );
                         return;
                       }
                       if (step === 0 && dateError) {
@@ -3467,4 +3622,27 @@ body{
 .reviewLink strong{font-size:15px;color:#15273a}
 .reviewLink+.reviewLink,.reviewSocial+.reviewSocial{margin-top:9px}
 
+
+.editor .wrap .portraitEdit{padding-top:22px;margin-bottom:24px}
+.editor .wrap input:not([type=file]),.editor .wrap textarea,.editor .wrap select{border-radius:15px;border:1px solid #dce0e5;background:#fcfcfd;transition:box-shadow .18s,border-color .18s}
+.editor .wrap input:not([type=file]):focus,.editor .wrap textarea:focus,.editor .wrap select:focus{background:white;border-color:#66637a;box-shadow:0 0 0 3px #eeedf3;outline:none}
+.noteIcon{color:#5f6071;font-size:13px;width:21px}
+.tipSettings,.localInfo{margin:22px 0;padding:17px;border-block:1px solid #e1e3e8;text-align:left}
+.tipSettings summary{cursor:pointer;font-weight:700;list-style:none}
+.tipSettings summary i{margin-right:7px;color:#884753}
+.tipSettings summary small{float:right;color:#675e79}
+.tipSettings p,.localInfo{font-size:14px;line-height:1.55;color:#525662}
+.tipSettings p{margin:12px 0}
+.localInfo button,.skipPass{color:#434066;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.skipPass{width:100%;min-height:48px;margin-top:8px;font-size:14px}
+.thumbCtl{position:relative;cursor:pointer}
+.editor .thumbCtl input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.thumbPick{display:grid;grid-template-columns:48px 1fr 19px;align-items:center;gap:12px;padding:13px;background:#f5f6f8;border-radius:16px;font-size:14px}
+.thumbPick small{display:block;font-weight:400;color:#626674}
+.thumbPick img,.thumbPick>i:first-child{width:48px;height:48px;object-fit:cover;background:white;border-radius:12px;display:grid;place-items:center;font-size:20px}
+.thumbCtl:focus-within{outline:2px solid #66637a}
+.editor .pageCheck button{grid-template-columns:69px minmax(0,1fr) 13px;padding:17px 5px;overflow-wrap:anywhere}
+.editor .pageCheck .checkHero{background:#f5f5f7;padding:16px;border-radius:20px;border:0;margin-bottom:8px}
+.editor .dashboard .dashboardActions{background:#f6f7f9;border:0;border-radius:20px;padding:8px}
+.editor .dashboard .dashboardActions :is(a,button){border-radius:12px!important}
 `;
