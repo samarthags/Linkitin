@@ -90,7 +90,11 @@ export default async function handler(req, res) {
     res.json({
       needsPassword: action === "resume" && !owner?.passwordHash,
 
-      profile: Object.fromEntries(fields.map((k) => [k, user[k]])),
+      profile: {
+        ...Object.fromEntries(fields.map((k) => [k, user[k]])),
+        upiId: owner?.sponsor?.id || "",
+        upiAmount: owner?.sponsor?.amount || 100,
+      },
     });
   } catch (e) {
     console.error("Access", e.name, e.code);
