@@ -938,14 +938,38 @@ body{background:var(--soft);color:var(--toneInk)}
 @media(max-width:360px){.profile .identity .pills{gap:5px}.profile .sheet .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .profile .photo:not(.noPhoto){
-  width:100%;height:auto;aspect-ratio:1;min-height:0;max-height:none;
-  flex:none;overflow:hidden;background:var(--soft)
+  position:relative;width:100%;height:clamp(340px,108vw,560px);
+  min-height:0;max-height:none;flex:none;overflow:hidden;
+  isolation:isolate;background:var(--surface)
 }
 .profile .photo img{
   position:absolute;inset:0;width:100%;height:100%;display:block;
-  object-fit:contain;object-position:center;filter:none;animation:none;transition:none
+  object-fit:cover;object-position:center 35%;filter:none;
+  transform:none;animation:none;transition:none
 }
-.profile .photo:after{content:none}
+.profile .photo:not(.noPhoto)::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(to bottom,transparent 64%,var(--surface) 100%);
+  background:linear-gradient(to bottom,
+    transparent 62%,
+    color-mix(in srgb,var(--surface) 8%,transparent) 70%,
+    color-mix(in srgb,var(--surface) 25%,transparent) 78%,
+    color-mix(in srgb,var(--surface) 58%,transparent) 86%,
+    color-mix(in srgb,var(--surface) 90%,transparent) 95%,
+    var(--surface) 100%)
+}
+@supports (mask-image:linear-gradient(transparent,black)) or (-webkit-mask-image:linear-gradient(transparent,black)){
+  .profile .photo:not(.noPhoto)::before{
+    content:"";position:absolute;inset:65% 0 0;z-index:1;pointer-events:none;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent,black 94%);
+    mask-image:linear-gradient(to bottom,transparent,black 94%)
+  }
+}
+.profile .identity .share,.profile .identity .hello{z-index:5}
+#__next .profile:not(.mono) .identity h1.up{position:relative;z-index:3;margin-top:-8px;margin-bottom:0}
+.profile .identity .pills{margin-top:21px}
+@media(min-width:970px){.profile .photo:not(.noPhoto){height:540px}}
 .profile .identity :is(.share,.hello,.pill){backdrop-filter:none;-webkit-backdrop-filter:none}
 .profile .identity .hello,.profile .identity .share,.profile .identity h1.up{animation:none}
 .profile .identity .pills{min-height:34px}
