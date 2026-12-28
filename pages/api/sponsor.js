@@ -10,27 +10,20 @@ export default async function handler(req, res) {
   const { username, amount } = req.body || {};
   if (typeof username !== "string" || !/^[a-z0-9_-]{3,24}$/.test(username))
     return res.status(400).end();
+  if (!Number.isInteger(amount) || amount < 10 || amount > 1000)
+    return res.status(400).end();
   try {
     const db = (await client).db(process.env.DB_NAME);
-    const profile = await db
-      .collection("users")
-      .findOne(publicUser(username), {
-        projection: { name: 1, sponsorAmount: 1 },
-      });
-    if (!profile?.sponsorAmount || profile.sponsorAmount !== amount)
+    const profile = await db.collection("users").findOne(publicUser(username), {
+      projection: { name: 1, sponsorEnabled: 1, sponsorAmount: 1 },
+    });
+    if (!profile || !(profile.sponsorEnabled ?? profile.sponsorAmount))
       return res.status(409).end();
     const owner = await db
       .collection("profileOwners")
       .findOne({ _id: profile._id }, { projection: { sponsor: 1 } });
     const pay = owner?.sponsor;
-    if (
-      !pay?.id ||
-      pay.amount !== amount ||
-      !Number.isInteger(amount) ||
-      amount < 10 ||
-      amount > 1000
-    )
-      return res.status(404).end();
+    if (!pay?.id) return res.status(404).end();
     const query = new URLSearchParams({
       pa: pay.id,
       pn: profile.name,
