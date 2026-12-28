@@ -1,53 +1,699 @@
-import { publicUser } from "../lib/publicUser";
 
-import { useRouter } from "next/router";
-import { useRef } from "react";
+import { publicUser } from "../lib/publicUser";
 import Head from "next/head";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
+import { createPortal } from "react-dom";
+import {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import clientPromise from "../lib/mongodb";
 import ItinScoreBadge from "../components/ItinScoreBadge";
-
-import { PLAT, socialUrl, roleInfo, moods, visibleLink } from "../lib/design";
 import QR from "../components/QR";
+
+import {
+  PLAT,
+  socialUrl,
+  roleInfo,
+  moods,
+  visibleLink,
+} from "../lib/design";
+
+/* =========================================================
+   LINKITIN — PROFILE EXPERIENCE
+   Carbon Sculpture / Magic Edition
+   ========================================================= */
+
+const BASE_URL = (
+  process.env.NEXT_PUBLIC_BASE_URL ||
+  "https://linkitin.site"
+).replace(/\/$/, "");
+
+const EASE = "cubic-bezier(.22,1,.36,1)";
+
+/* =========================================================
+   UTILITIES
+   ========================================================= */
+
 function linkIcon(title = "") {
-  if (/shop|store|buy/i.test(title)) return "fas fa-bag-shopping";
-  if (/portfolio|work/i.test(title)) return "fas fa-briefcase";
-  if (/video|watch/i.test(title)) return "fas fa-play";
-  if (/contact|book/i.test(title)) return "fas fa-envelope";
+  if (/shop|store|buy/i.test(title))
+    return "fas fa-bag-shopping";
+
+  if (/portfolio|work/i.test(title))
+    return "fas fa-briefcase";
+
+  if (/video|watch/i.test(title))
+    return "fas fa-play";
+
+  if (/contact|book/i.test(title))
+    return "fas fa-envelope";
+
+  if (/music|song/i.test(title))
+    return "fas fa-music";
+
   return "fas fa-link";
 }
-const safeUrl = (u = "") => (/^(https?:|mailto:|tel:)/i.test(u) ? u : "#");
+
+function safeUrl(url = "") {
+  return /^(https?:|mailto:|tel:)/i.test(url)
+    ? url
+    : "#";
+}
 
 function calcAge(dob) {
   if (!dob) return null;
-  const t = new Date(),
-    b = new Date(dob + "T00:00:00");
-  let a = t.getFullYear() - b.getFullYear();
+
+  const today = new Date();
+  const birth = new Date(dob + "T00:00:00");
+
+  if (Number.isNaN(birth.getTime())) {
+    return null;
+  }
+
+  let age =
+    today.getFullYear() - birth.getFullYear();
+
   if (
-    t.getMonth() < b.getMonth() ||
-    (t.getMonth() === b.getMonth() && t.getDate() < b.getDate())
-  )
-    a--;
-  return a > 0 ? a : null;
+    today.getMonth() < birth.getMonth() ||
+    (
+      today.getMonth() === birth.getMonth() &&
+      today.getDate() < birth.getDate()
+    )
+  ) {
+    age--;
+  }
+
+  return age > 0 ? age : null;
 }
 
-const track = (username, event, target) =>
+function track(username, event) {
+  if (!username) return;
+
   fetch("/api/track", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, event, target }),
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      username,
+      event,
+    }),
     keepalive: true,
   }).catch(() => {});
+}
+
+function delay(index) {
+  return {
+    "--delay": `${index * 65}ms`,
+  };
+}
+
+/* =========================================================
+   SVG ICONS
+   ========================================================= */
+
+function ShareIcon() {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 15V3" />
+      <path d="m7 8 5-5 5 5" />
+      <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d="m6 6 12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+function CopyIcon({ copied }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {copied ? (
+        <path d="m5 12 4 4L19 6" />
+      ) : (
+        <>
+          <rect
+            x="8"
+            y="8"
+            width="12"
+            height="12"
+            rx="3"
+          />
+          <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/* =========================================================
+   INITIAL PROFILE LOADER
+   ========================================================= */
+
+function useProfileReady(avatar) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let fallback;
+
+    const minimum = new Promise((resolve) => {
+      setTimeout(resolve, 550);
+    });
+
+    const fonts = document.fonts
+      ? document.fonts.ready.catch(() => {})
+      : Promise.resolve();
+
+    const image = new Promise((resolve) => {
+      if (!avatar) {
+        resolve();
+        return;
+      }
+
+      const img = new Image();
+
+      img.onload = resolve;
+      img.onerror = resolve;
+      img.src = avatar;
+
+      if (img.complete) resolve();
+    });
+
+    const timeout = new Promise((resolve) => {
+      fallback = setTimeout(resolve, 2800);
+    });
+
+    Promise.all([
+      minimum,
+      Promise.race([
+        Promise.allSettled([fonts, image]),
+        timeout,
+      ]),
+    ]).then(() => {
+      if (active) setReady(true);
+    });
+
+    return () => {
+      active = false;
+      clearTimeout(fallback);
+    };
+  }, [avatar]);
+
+  return ready;
+}
+
+function LoadingScreen({ ready }) {
+  const [removed, setRemoved] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+
+    const timer = setTimeout(() => {
+      setRemoved(true);
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [ready]);
+
+  if (removed) return null;
+
+  return (
+    <div
+      className={`initial-loader ${
+        ready ? "loader-exit" : ""
+      }`}
+      role="status"
+      aria-label="Loading profile"
+    >
+      <div className="loader-center">
+        <div className="loader-logo">
+          linkitin<span>.</span>
+        </div>
+
+        <div className="loader-dots">
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+
+      <div className="loader-credit">
+        Dev by <strong>Samarth</strong>
+      </div>
+    </div>
+  );
+}
+
+/* =========================================================
+   CARBON SCULPTURE
+   Procedural 3D geometry rendered with Canvas 2D.
+   No Three.js or additional animation packages.
+   ========================================================= */
+
+function CarbonSculpture({ opening }) {
+  const canvasRef = useRef(null);
+  const openingRef = useRef(false);
+  const openingTimeRef = useRef(0);
+
+  useEffect(() => {
+    openingRef.current = opening;
+
+    if (opening) {
+      openingTimeRef.current = performance.now();
+    }
+  }, [opening]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d", {
+      alpha: false,
+    });
+
+    if (!ctx) return;
+
+    const motion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    );
+
+    let reduced = motion.matches;
+    let frameId = 0;
+    let visible = true;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let lastFrame = 0;
+    let animationTime = 0;
+    let destroyed = false;
+
+    function resize() {
+      const bounds = canvas.getBoundingClientRect();
+
+      width = bounds.width;
+      height = bounds.height;
+
+      dpr = Math.min(
+        window.devicePixelRatio || 1,
+        1.75
+      );
+
+      canvas.width = Math.max(
+        1,
+        Math.round(width * dpr)
+      );
+
+      canvas.height = Math.max(
+        1,
+        Math.round(height * dpr)
+      );
+
+      ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+      );
+    }
+
+    resize();
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(resize)
+        : null;
+
+    resizeObserver?.observe(canvas);
+
+    window.addEventListener("resize", resize);
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            ([entry]) => {
+              visible = entry.isIntersecting;
+            },
+            {
+              rootMargin: "100px",
+            }
+          )
+        : null;
+
+    observer?.observe(canvas);
+
+    function updateMotion(event) {
+      reduced = event.matches;
+    }
+
+    motion.addEventListener?.(
+      "change",
+      updateMotion
+    );
+
+    function projectPoint(u, v, t, expansion) {
+      const radius =
+        1 +
+        0.24 * Math.cos(5 * u + t * 2) +
+        0.14 * Math.sin(v * 3 + t);
+
+      let x =
+        Math.cos(u) *
+        radius *
+        (0.55 + 0.45 * Math.cos(v));
+
+      let y =
+        Math.sin(v) * 0.95 +
+        0.17 * Math.sin(3 * u + t);
+
+      let z =
+        Math.sin(u) *
+        radius *
+        (0.55 + 0.45 * Math.cos(v));
+
+      const rotation =
+        t * 0.8 + expansion * 2.8;
+
+      const rotatedX =
+        x * Math.cos(rotation) -
+        z * Math.sin(rotation);
+
+      z =
+        x * Math.sin(rotation) +
+        z * Math.cos(rotation);
+
+      x = rotatedX;
+
+      const tilt = 0.45 * Math.sin(t);
+
+      const rotatedY =
+        y * Math.cos(tilt) -
+        z * Math.sin(tilt);
+
+      z =
+        y * Math.sin(tilt) +
+        z * Math.cos(tilt);
+
+      y = rotatedY;
+
+      return { x, y, z };
+    }
+
+    function draw(now) {
+      if (!width || !height) return;
+
+      const elapsed =
+        now - openingTimeRef.current;
+
+      const openingProgress =
+        openingRef.current
+          ? Math.min(elapsed / 850, 1)
+          : 0;
+
+      const expansion = reduced
+        ? 0
+        : 1 - Math.pow(1 - openingProgress, 3);
+
+      const t = reduced
+        ? 0
+        : animationTime * 0.00045;
+
+      ctx.setTransform(
+        dpr,
+        0,
+        0,
+        dpr,
+        0,
+        0
+      );
+
+      ctx.fillStyle = "#080808";
+
+      ctx.fillRect(
+        0,
+        0,
+        width,
+        height
+      );
+
+      const centerX =
+        width * (0.79 - 0.29 * expansion);
+
+      const centerY = height * 0.48;
+
+      const scale =
+        height * (0.68 + 0.85 * expansion);
+
+      const glow = ctx.createRadialGradient(
+        centerX,
+        centerY,
+        0,
+        centerX,
+        centerY,
+        height * 1.4
+      );
+
+      glow.addColorStop(0, "#252527");
+      glow.addColorStop(0.5, "#111113");
+      glow.addColorStop(1, "#080808");
+
+      ctx.fillStyle = glow;
+
+      ctx.fillRect(
+        0,
+        0,
+        width,
+        height
+      );
+
+      const columns = width < 380 ? 28 : 36;
+      const rows = width < 380 ? 12 : 15;
+
+      const points = [];
+      const faces = [];
+
+      for (let i = 0; i <= columns; i++) {
+        points[i] = [];
+
+        for (let j = 0; j <= rows; j++) {
+          points[i][j] = projectPoint(
+            (i / columns) * Math.PI * 2,
+            (j / rows) * Math.PI * 2,
+            t,
+            expansion
+          );
+        }
+      }
+
+      for (let i = 0; i < columns; i++) {
+        for (let j = 0; j < rows; j++) {
+          const p = [
+            points[i][j],
+            points[i + 1][j],
+            points[i + 1][j + 1],
+            points[i][j + 1],
+          ];
+
+          const a = p[1];
+          const b = p[0];
+          const c = p[2];
+
+          const ax = a.x - b.x;
+          const ay = a.y - b.y;
+          const az = a.z - b.z;
+
+          const bx = c.x - b.x;
+          const by = c.y - b.y;
+          const bz = c.z - b.z;
+
+          const nx = ay * bz - az * by;
+          const ny = az * bx - ax * bz;
+          const nz = ax * by - ay * bx;
+
+          const length =
+            Math.hypot(nx, ny, nz) || 1;
+
+          const light = Math.abs(
+            (
+              nx * 0.5 -
+              ny * 0.65 +
+              nz * 0.55
+            ) / length
+          );
+
+          faces.push({
+            points: p,
+            light,
+            depth:
+              p.reduce(
+                (sum, item) => sum + item.z,
+                0
+              ) / 4,
+          });
+        }
+      }
+
+      faces.sort(
+        (a, b) => a.depth - b.depth
+      );
+
+      for (const face of faces) {
+        ctx.beginPath();
+
+        face.points.forEach((p, index) => {
+          const perspective =
+            3.5 / (3.5 - p.z);
+
+          const x =
+            centerX +
+            p.x * scale * perspective;
+
+          const y =
+            centerY +
+            p.y * scale * perspective;
+
+          if (index === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        });
+
+        ctx.closePath();
+
+        const shade = Math.round(
+          12 +
+          Math.pow(face.light, 2.6) * 110
+        );
+
+        ctx.fillStyle =
+          `rgb(${shade},${shade},${shade + 2})`;
+
+        ctx.fill();
+
+        ctx.strokeStyle =
+          `rgba(220,220,230,${
+            0.025 + face.light * 0.08
+          })`;
+
+        ctx.lineWidth = 0.5;
+
+        ctx.stroke();
+      }
+    }
+
+    function frame(now) {
+      if (destroyed) return;
+
+      frameId = requestAnimationFrame(frame);
+
+      if (
+        !visible ||
+        document.hidden ||
+        !width ||
+        !height
+      ) {
+        lastFrame = now;
+        return;
+      }
+
+      // Limit rendering to approximately 30 FPS.
+      // This reduces mobile CPU and battery usage.
+      const delta = now - lastFrame;
+
+      if (delta < 1000 / 30) return;
+
+      animationTime += Math.min(delta, 50);
+      lastFrame = now;
+
+      draw(now);
+    }
+
+    frameId = requestAnimationFrame(frame);
+
+    return () => {
+      destroyed = true;
+
+      cancelAnimationFrame(frameId);
+
+      resizeObserver?.disconnect();
+      observer?.disconnect();
+
+      window.removeEventListener(
+        "resize",
+        resize
+      );
+
+      motion.removeEventListener?.(
+        "change",
+        updateMotion
+      );
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="carbon-canvas"
+      aria-hidden="true"
+    />
+  );
+}
+
+/* =========================================================
+   MAGIC CARD
+   ========================================================= */
 
 function MagicCard({ username, name }) {
   const router = useRouter();
 
-  const [opening, setOpening] = useState(false);
+  const [opening, setOpening] =
+    useState(false);
 
   const timerRef = useRef(null);
   const lockedRef = useRef(false);
 
-  const destination = `/${encodeURIComponent(username)}/magic`;
+  const destination =
+    `/${encodeURIComponent(username)}/magic`;
 
   useEffect(() => {
     return () => {
@@ -57,7 +703,9 @@ function MagicCard({ username, name }) {
 
   async function navigate() {
     try {
-      const success = await router.push(destination);
+      const success = await router.push(
+        destination
+      );
 
       if (!success) {
         lockedRef.current = false;
@@ -90,7 +738,7 @@ function MagicCard({ username, name }) {
     track(username, "link_click");
 
     const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
+      "(prefers-reduced-motion: reduce)"
     ).matches;
 
     if (reduced) {
@@ -100,7 +748,10 @@ function MagicCard({ username, name }) {
 
     setOpening(true);
 
-    timerRef.current = setTimeout(navigate, 350);
+    timerRef.current = setTimeout(
+      navigate,
+      850
+    );
   }
 
   function prefetch() {
@@ -110,699 +761,2188 @@ function MagicCard({ username, name }) {
   return (
     <a
       href={destination}
-      className={`magic-card up ${opening ? "magic-opening" : ""}`}
+      className={`magic-card up ${
+        opening ? "magic-opening" : ""
+      }`}
       style={delay(5)}
       onClick={handleClick}
       onMouseEnter={prefetch}
       onFocus={prefetch}
       aria-label={`Experience Magic for ${name}`}
     >
-      <div className="coverType">
-        <small>LINKITIN　/　PRINT STUDIO</small>
-        <strong>
-          Magic<i>.</i>
-        </strong>
-        <span>
-          Remix my poster <b>↗</b>
+      <CarbonSculpture opening={opening} />
+
+      <div
+        className="magic-shade"
+        aria-hidden="true"
+      />
+
+      <div
+        className="magic-grain"
+        aria-hidden="true"
+      />
+
+      <div
+        className="magic-words"
+        aria-hidden="true"
+      >
+        <span>Heyyyy.</span>
+        <span>Wooow.</span>
+        <span>Ohhhh.</span>
+        <span>Magicc.</span>
+      </div>
+
+      <div className="magic-footer">
+        <span className="magic-made">
+          MADE FOR {name}
+        </span>
+
+        <span className="magic-brand">
+          MAGIC®
         </span>
       </div>
-      <svg viewBox="-125 -125 250 250" aria-hidden="true">
-        {Array.from({ length: 64 }, (_, i) => (
-          <ellipse
-            key={i}
-            rx={86 - i * 0.4}
-            ry={46 + Math.cos(i * 0.08) * 8}
-            cx={27}
-            stroke="currentColor"
-            strokeWidth=".9"
-            fill="none"
-            transform={"rotate(" + i * (5.4 + username.length * 0.02) + ")"}
-          />
-        ))}
-      </svg>
+
+      <div
+        className="magic-reveal"
+        aria-hidden="true"
+      >
+        <small>THE ART OF</small>
+
+        <strong>{name}</strong>
+
+        <small>MAGIC®</small>
+      </div>
     </a>
   );
 }
 
-function Music({ user }) {
-  const frame = useRef(null);
-  useEffect(() => {
-    let timer;
-    function checkFocus() {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (
-          frame.current &&
-          document.activeElement === frame.current &&
-          !document.hidden
-        ) {
-          track(user.username, "spotify_play");
-        }
-      }, 50);
-    }
-    window.addEventListener("blur", checkFocus);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("blur", checkFocus);
-    };
-  }, [user.username]);
-  const song = /^[a-z0-9]{22}$/i.test(user.favSongTrackId || "");
-  const artist = /^[a-z0-9]{22}$/i.test(user.artistId || "");
+/* =========================================================
+   SPOTIFY
+   Immediately rendered, no expand button,
+   no decorative music animation.
+   ========================================================= */
+
+function SpotifyPlayer({ user }) {
+  const trackId = user?.favSongTrackId;
+
+  if (
+    !trackId ||
+    !/^[a-zA-Z0-9]+$/.test(trackId)
+  ) {
+    return null;
+  }
+
   return (
-    <>
-      {user.favouriteArtist && (
-        <a
-          className="fave"
-          target="_blank"
-          rel="noopener noreferrer"
-          href={
-            "https://open.spotify.com/" +
-            (artist
-              ? "artist/" + user.artistId
-              : "search/" + encodeURIComponent(user.favouriteArtist))
-          }
-        >
-          {user.artistImage ? (
-            <img alt="" src={user.artistImage} />
-          ) : (
-            <i className="fas fa-microphone" />
-          )}
-          <span>
-            <small>Favourite artist</small>
-            <strong>{user.favouriteArtist}</strong>
-          </span>
-          <i className="fab fa-spotify" />
-        </a>
-      )}
-      {song && (
+    <section
+      className="spotify-section up"
+      style={delay(8)}
+      aria-label="Favourite music"
+    >
+      <div className="section-caption">
+        ON REPEAT
+      </div>
+
+      <div className="spotify-embed">
         <iframe
-          ref={frame}
-          className="spotifyOnly"
-          title={"Spotify · " + user.favSong}
-          height="152"
-          width="100%"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           src={
-            "https://open.spotify.com/embed/track/" +
-            user.favSongTrackId +
-            "?theme=0"
+            `https://open.spotify.com/embed/track/` +
+            `${trackId}?utm_source=generator`
           }
+          width="100%"
+          height="152"
+          loading="eager"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          title={
+            user.favSong ||
+            "Favourite Spotify track"
+          }
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
         />
-      )}
-    </>
+      </div>
+    </section>
   );
 }
-function Dots() {
-  return (
-    <span className="dotLoad" role="status" aria-label="Loading">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-function Sponsor({ user }) {
-  const box = useRef(null);
-  const [open, toggle] = useState(false),
-    [amount, change] = useState("100"),
-    [result, set] = useState(null);
-  const valid =
-    /^\d{2,4}$/.test(amount) && Number(amount) >= 10 && Number(amount) <= 1000;
-  const [copied, copyStatus] = useState(false);
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    if (!open || !valid) return;
-    const stop = new AbortController();
-    let alive = true;
-    const limit = setTimeout(() => {
-      alive = false;
-      stop.abort();
-      set({ error: true, amount });
-    }, 8500);
-    const timer = setTimeout(async () => {
-      try {
-        const response = await fetch("/api/sponsor", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: user.username,
-            amount: Number(amount),
-          }),
-          signal: stop.signal,
-        });
-        if (!response.ok) throw Error();
-        const { url } = await response.json();
-        if (!url.startsWith("upi://pay?")) throw Error();
-        const id = new URL(url).searchParams.get("pa");
-        if (!id) throw Error();
-        if (!alive) return;
-        clearTimeout(limit);
-        set({ url, id, amount });
-        try {
-          const qr = await import("qrcode");
-          const image = await qr.default.toDataURL(url, {
-            width: 560,
-            margin: 4,
-          });
-          if (alive) set({ url, id, image, amount });
-        } catch {
-          if (alive) set({ url, id, image: false, amount });
-        }
-      } catch {
-        if (alive) {
-          clearTimeout(limit);
-          set({ error: true, amount });
-        }
-      }
-    }, 300);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-      clearTimeout(limit);
-      stop.abort();
-    };
-  }, [amount, open, attempt, valid, user.username]);
-  const choose = (v) => {
-    if (v !== amount) {
-      set(null);
-      change(v);
-    }
-  };
-  const link = (app) => {
-    const url = result.url;
-    if (/Android/i.test(navigator.userAgent))
-      return (
-        "intent://pay?" +
-        url.split("?")[1] +
-        "#Intent;scheme=upi;package=" +
-        (app === "Google Pay"
-          ? "com.google.android.apps.nbu.paisa.user"
-          : "com.phonepe.app") +
-        ";end"
-      );
-    return url.replace(
-      "upi://",
-      app === "Google Pay" ? "gpay://upi/" : "phonepe://",
-    );
-  };
-  return (
-    <>
-      <button
-        className="give"
-        onClick={() => {
-          toggle(true);
-          box.current.showModal();
-        }}
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-        >
-          <path d="M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z" />
-        </svg>
-        <span>Sponsor {user.name}</span>
-        <small>UPI</small>
-      </button>
-      <dialog
-        ref={box}
-        className="supportSheet"
-        onClick={(e) => {
-          if (e.target === box.current) {
-            const b = box.current.getBoundingClientRect();
-            if (
-              e.clientX < b.left ||
-              e.clientX > b.right ||
-              e.clientY < b.top ||
-              e.clientY > b.bottom
-            )
-              box.current.close();
-          }
-        }}
-        aria-labelledby="tipHeading"
-        onClose={() => {
-          toggle(false);
-          copyStatus(false);
-          set(null);
-        }}
-      >
-        <button
-          className="dismiss"
-          aria-label="Close sponsorship"
-          onClick={() => box.current.close()}
-        >
-          ×
-        </button>
-        <small className="via">DIRECT UPI</small>
-        <h2 id="tipHeading">Support {user.name}</h2>
-        <label>
-          Enter an amount from ₹10 to ₹1,000
-          <span className="rupees">
-            ₹
-            <input
-              onFocus={(e) => e.target.select()}
-              inputMode="numeric"
-              aria-label="Amount in rupees"
-              maxLength={4}
-              value={amount}
-              onChange={(e) =>
-                choose(e.target.value.replace(/[^0-9]/g, "").replace(/^0+/, ""))
-              }
-            />
-          </span>
-        </label>
-        <div className="quick">
-          {["50", "100", "250", "500"].map((n) => (
-            <button
-              key={n}
-              aria-pressed={amount === n}
-              onClick={() => choose(n)}
-            >
-              ₹{n}
-            </button>
-          ))}
-        </div>
-        {!valid ? (
-          <p role="alert">Enter ₹10 to ₹1,000.</p>
-        ) : !result || result.amount !== amount ? (
-          <Dots />
-        ) : result.error ? (
-          <button
-            onClick={() => {
-              set(null);
-              retry((n) => n + 1);
-            }}
-          >
-            Couldn’t load UPI. Try again
-          </button>
-        ) : (
-          <>
-            <div className="payReady">
-              {result.image && <img alt="Payment QR code" src={result.image} />}
-              <div>
-                <strong>
-                  {result.image ? "Scan to pay" : "Pay directly"} · ₹{amount}
-                </strong>
-                <button
-                  className="upiCopy"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(result.id);
-                      copyStatus(true);
-                    } catch {
-                      copyStatus("manual");
-                    }
-                  }}
-                >
-                  {result.id} <i className="far fa-copy" />
-                </button>
-                {copied === "manual" ? (
-                  <input
-                    readOnly
-                    value={result.id}
-                    aria-label="UPI ID"
-                    onFocus={(e) => e.target.select()}
-                  />
-                ) : copied ? (
-                  <small role="status">UPI ID copied</small>
-                ) : (
-                  <small>Tap ID to copy</small>
-                )}
-              </div>
-            </div>
-            <div className="payApps">
-              {["Google Pay", "PhonePe"].map((app) => (
-                <a key={app} href={link(app)}>
-                  {app}
-                </a>
-              ))}
-              <a className="payNow" href={result.url}>
-                Pay ₹{amount} with UPI
-              </a>
-            </div>
-            <p>
-              Check the recipient in your app before paying. If it doesn’t open,
-              copy the ID or scan the QR.
-            </p>
-          </>
-        )}
-      </dialog>
-    </>
-  );
-}
-function Entrance() {
-  const [done, finish] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const delay = setTimeout(() => finish(true), 3000);
-    const minimum = new Promise((resolve) => setTimeout(resolve, 360));
-    const ready = new Promise((resolve) => {
-      if (document.readyState === "complete") resolve();
-      else window.addEventListener("load", resolve, { once: true });
-    });
-    Promise.all([minimum, ready, document.fonts?.ready]).then(() => {
-      if (active) finish(true);
-    });
-    return () => {
-      active = false;
-      clearTimeout(delay);
-    };
-  }, []);
-  return (
-    <div aria-hidden={done} className={"entrance " + (done ? "finished" : "")}>
-      <Dots />
-      <small>Developed by Samartha GS</small>
-    </div>
-  );
-}
-const CSS = `
-.profile .supportBtn,.profile .payNow{display:flex;align-items:center;justify-content:center;gap:9px;margin:18px auto 0;background:#17181b;color:white;padding:13px 23px;border-radius:99px;font-size:15px;font-weight:650}
-.supportSheet{padding:24px;border:none;border-radius:26px;width:min(90vw,364px);margin:auto;text-align:center;color:#202126;overflow-wrap:anywhere}
-.supportSheet::backdrop{background:#0c0d1366;backdrop-filter:blur(6px)}
-.supportSheet h2{margin:0 0 12px;letter-spacing:-.04em;font-size:23px}
-.supportSheet p{font-size:14px;color:#5c6168}
-.supportSheet img{display:block;width:min(100%,210px);margin:12px auto 0}
-.profile .supportSheet button{margin-top:10px;padding:10px;background:transparent}
-.spotifyOnly{display:block;margin:18px 0 0;border:0;border-radius:14px}
-.profile .sheet .grid{gap:6px}
-@media(prefers-reduced-motion:reduce){.magic-words span:not(:first-child){display:none}.magic-words span:first-child{opacity:1;transform:none}}
 
-*{box-sizing:border-box}
-body{margin:0;background:#f0f3f7;color:#1c1d20;font:400 16px/1.5 "DM Sans Variable",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.profile{--tone:color-mix(in srgb,var(--b) 38%,white);--ease:cubic-bezier(.2,0,0,1);background:white;min-height:100svh;max-width:580px;margin:auto;text-align:center;overflow-wrap:anywhere}
-.profile :is(h1,p){margin:0}
-.profile a{color:inherit;text-decoration:none}
-.profile button{font:inherit;color:inherit;cursor:pointer;border:0}
-.profile :is(button,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .27s var(--ease),background-color .25s,border-radius .3s var(--ease),box-shadow .3s}
-.profile :focus-visible{outline:3px solid #2463b7;outline-offset:3px}
-.photo{height:clamp(270px,min(102vw,52svh),448px);position:relative;overflow:hidden;display:grid;place-items:center;background:var(--tone);color:var(--ink);font-weight:680;font-size:88px}
-.photo.noPhoto{height:230px}
-.photo img{position:absolute;inset:0;object-fit:cover;object-position:50% 28%;width:100%;height:100%;animation:portraitIn .85s var(--ease) both}
-.photo:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 56%,#ffffff54 72%,#ffffffef 94%,white)}
-.profile .share,.profile .x{width:46px;height:46px;border-radius:50%;background:white;display:grid;place-items:center;font-size:18px}
-.profile .share{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:1;box-shadow:0 2px 8px #17263017;color:#202124}
-.profile h1{position:relative;font-size:clamp(2.15rem,9.6vw,3.15rem);font-weight:690;line-height:1.08;letter-spacing:-.052em;margin:-48px 18px 0;text-wrap:balance}
-.profile h1.long{font-size:clamp(1.85rem,7.6vw,2.5rem)}
-.profile .hello{color:var(--ink);font-weight:550;margin-top:7px}
-.pills,.socials{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
-.pills{gap:6px;padding:0 10px;margin-top:15px;animation:enter .58s .09s backwards}
-.profile .pill{display:inline-flex;gap:5px;align-items:center;border-radius:30px;background:#f2f4f6;color:#45484e;padding:7px 10px;font-size:.79rem;font-weight:580;line-height:1.35;max-width:100%}
-.pill i{font-size:11px}
-.profile .role{background:var(--tone);color:var(--ink)}
-.content{padding:0 clamp(16px,5vw,32px) max(32px,env(safe-area-inset-bottom));min-width:0}
-.profile .bio{margin:19px auto 0;max-width:39ch;white-space:pre-line;color:#51545b;font-size:clamp(1rem,.9rem + .47vw,1.155rem);line-height:1.58;text-wrap:pretty;letter-spacing:-.012em}
-.socials{gap:clamp(6px,2vw,12px);margin:21px auto 0}
-.soc,.ic,.play{display:grid;place-items:center;background:#f2f4f7;width:48px;height:48px;border-radius:50%;font-size:20px;flex:none}
-.links{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:26px}
-.socials:empty,.links:empty{display:none}
-.profile .link{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#f6f7f9;border-radius:24px;padding:14px 19px 14px 14px;font-size:clamp(1rem,.94rem + .32vw,1.15rem);font-weight:630;letter-spacing:-.02em}
-.ic{border-radius:16px;width:46px;height:46px;background:white;overflow:hidden}
-.ic img{width:100%;height:100%;object-fit:cover}
-.links .link:first-child{background:var(--tone)}
-.links .link:first-child .ic{color:var(--ink)}
-.grow{min-width:0;flex:1}
-.grow small,.grow em{display:block;font-weight:450;font-size:13px;color:#5b6069;letter-spacing:0}
-.grow em{font-style:normal;letter-spacing:.12em;font-size:10px;font-weight:650}
-.out{width:21px;flex:none;transition:transform .3s var(--ease)}
-.play{width:36px;height:36px;font-size:13px;background:white}
-.song{margin-top:12px}
-.profile .onSpotify{color:#254b77;font-size:13px;font-weight:650;margin-top:6px}.artistLink{display:flex;justify-content:space-between;gap:12px;font-size:14px;align-items:center;text-align:left;padding:16px 10px}.artistLink b{text-align:right}.musicSet{display:grid;gap:10px;margin-top:12px}.musicItem{background:#f6f7f9;border-radius:22px;padding:14px;min-width:0}.record{display:flex;gap:12px;align-items:center;text-align:left}.record .art{width:clamp(46px,14vw,62px);aspect-ratio:1;flex:none;display:grid;place-items:center;background:#fff;border-radius:13px;overflow:hidden;font-size:23px}.record .artist{border-radius:50%}.art img{width:100%;height:100%;object-fit:cover}.record strong{font-size:17px;line-height:1.2}.profile .record button{display:grid;place-items:center;width:44px;height:44px;background:#1c2127;color:white;border-radius:50%;flex:none;font-size:14px}.profile .direct{display:inline-block;font-size:12px;color:#364b5e;font-weight:620;margin-top:4px}.musicItem iframe{display:block;background:#242424;animation:enter .26s both;border:0;border-radius:18px;margin-top:12px}
-.profile .open,.profile .foot{font-size:14px;font-weight:560;display:inline-block;padding:12px;color:var(--ink)}
-.profile .foot{margin-top:20px;color:#565c66}
-.back{position:fixed;inset:0;background:#13192259;z-index:20;display:flex;align-items:end;justify-content:center;animation:fade .22s both}
-.sheet{background:white;border-radius:32px 32px 0 0;padding:12px 14px max(24px,env(safe-area-inset-bottom));width:min(100%,490px);max-height:85svh;overflow:auto;animation:enter .4s var(--ease) both}
-.handle{background:#dadce0;width:36px;height:4px;border-radius:4px;margin:0 auto 12px}
-.head{display:flex;align-items:center;text-align:left;padding:8px}
-.profile .x{font-size:23px;background:#f4f5f7}
-.grid{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
-.profile .grid>*{display:grid;place-items:center;width:76px;font-size:12px;background:white;gap:5px}
-.grid i{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#f3f5f8;font-size:20px}
-.sheet input{width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid #ddd}
-.up{animation:enter .55s var(--ease) backwards}
-@keyframes portraitIn{from{transform:scale(1.035);opacity:.55}}
-@keyframes fade{from{opacity:0}}
-@keyframes enter{from{opacity:0;translate:0 13px}}
-@media(hover:hover){
-.profile :is(.soc,.share):hover{background:var(--tone);border-radius:17px;transform:translateY(-2px)}
-.profile .link:hover{transform:translateY(-2px);box-shadow:0 5px 14px #2021240f;border-radius:19px}
-.link:hover .out{transform:translate(2px,-2px)}
-.profile .foot:hover{text-decoration:underline}
-}
-.profile :is(.soc,.link,.share,.grid>*,button.pill):active{transform:scale(.965)}
-@media(max-width:370px){.soc{width:44px;height:44px}.profile .pill{font-size:12px;padding:6px 8px}.pills{gap:5px}}
-@media(min-width:581px){.profile{margin:4vh auto;min-height:auto;border-radius:36px;overflow:hidden}.back{align-items:center}.sheet{border-radius:28px}.handle{display:none}}
-@media(min-width:960px){
-body{display:grid;align-items:center;min-height:100svh}
-.profile{width:min(92vw,1060px);max-width:none;display:grid;grid-template-columns:48% 52%;align-items:center}
-.identity{align-self:stretch;display:flex;flex-direction:column;padding-bottom:42px}
-.photo{flex:1;min-height:455px;max-height:660px;border-radius:0 32px 0 0}
-.content{padding:48px clamp(32px,4vw,56px)}
-.profile .bio{margin-top:0;font-size:1.22rem}
-.profile .foot{margin-bottom:-12px}
-}
-.profile .socials:not(:empty){width:fit-content;max-width:100%;margin:17px auto 0;padding:3px 7px;gap:0 3px;background:#f4f6f8;border-radius:26px}
-.profile .soc{background:none;color:#191e25;width:44px;height:44px;font-size:19px}
-.profile .soc:hover{background:#e1e7ed}
-.profile .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(67px,1fr));gap:9px 4px}
-.profile .grid>*{width:100%;padding:4px 0;min-height:54px;font-size:11px;gap:6px;color:#2d3740}
-.profile .grid i{background:none;width:28px;height:28px;font-size:21px}
-.profile .sheet{padding-inline:14px;max-width:430px}
-@media(prefers-reduced-motion:reduce){.profile *,.profile *:before,.profile *:after{animation:none!important;transition:none!important}}
+/* =========================================================
+   SHARE OPTIONS
+   ========================================================= */
 
+function getShareOptions(pageUrl) {
+  const url = encodeURIComponent(pageUrl);
 
-.profile .identity h1{font-family:-apple-system,BlinkMacSystemFont,"DM Sans Variable",system-ui,sans-serif;font-weight:760;letter-spacing:-.055em}
-.profile .magic-card{border-radius:18px;margin:22px 0 15px}
-.profile .socials:not(:empty),.profile .link,.profile .share{border-radius:14px}
-.profile .links .link{padding:12px 14px;border:1px solid #e7e8eb;box-shadow:0 3px 9px #15192204;background:white;min-height:66px}
-.profile .links .ic{border-radius:10px;background:#f3f4f6;color:#24272c}
-.profile .link:hover,.profile .fave:hover{background:#f8f9fa;transform:translateY(-2px)}
-.profile .fave{display:flex;align-items:center;gap:14px;margin:22px 0 12px;text-align:left;padding:12px 0;border-top:1px solid #e6e6e7}
-.fave img{width:52px;height:52px;border-radius:13px;object-fit:cover}.fave span{flex:1}.fave small,.fave strong,.profile .foot strong{display:block}
-.fave small{font-size:12px;color:#666}.fave i{font-size:22px}.profile .foot strong{font-size:27px;letter-spacing:-.075em;color:#1a1a1c;font-weight:820}
-.profile .sheet{border-radius:20px;padding:15px 20px 23px;animation:arrive .32s both}
-.profile .sheet .grid{grid-template-columns:repeat(4,1fr);gap:9px 4px}
-.profile .sheet .grid>*{border-radius:10px;animation:arrive .42s both}.profile .grid>*:hover{background:#f3f4f6}
-.qrCenter img{width:150px!important}.qrCenter>div{padding:6px 0!important;gap:4px!important}
-.qrCenter a{padding:9px 16px!important;font-size:12px!important;border-radius:10px!important}
-.profile .give{margin-top:15px;background:#202023;color:white;width:100%;padding:16px 10px;border-radius:14px;font-weight:650}
-.give i{display:inline-block;margin-right:10px;animation:pulseTip 3s infinite}
-.profile .supportSheet{border-radius:20px;padding:28px 20px 20px}
-.supportSheet[open]{animation:arrive .32s both}.supportSheet label{font-size:14px;color:#666}
-.profile .supportSheet .dismiss{position:absolute;top:0;right:7px;font-size:21px;margin:0}
-.supportSheet h2{padding-inline:16px}
-.rupees{display:flex;align-items:center;justify-content:center;font-size:36px;color:#191a1d;margin:9px auto}
-.rupees input{font:inherit;color:inherit;font-weight:700;border:0;width:4ch;border-bottom:1px solid #ddd}
-.quick,.payApps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.profile .quick button,.payApps a{font-weight:600;line-height:1.25;padding:13px 4px;border-radius:10px;background:#f2f3f5;margin:0;font-size:14px}
-.profile .quick [aria-pressed=true]{background:#202125;color:white}
-.payApps{grid-template-columns:1fr 1fr;margin:12px 0}.profile .payApps .payNow{grid-column:1/-1;border-radius:10px;margin:0}
-.profile .supportSheet img{width:min(100%,175px)}
-.entrance{position:fixed;z-index:120;inset:0;display:grid;place-items:center;background:white;transition:opacity .36s,visibility .36s;animation:failOpen .1s 3.4s forwards}
-.entrance.finished{opacity:0;visibility:hidden;pointer-events:none}
-.entrance small{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));font-size:12px;color:#606167}
-.dotLoad{display:inline-flex;gap:7px;padding:30px}.dotLoad i{background:#242527;width:8px;height:8px;border-radius:100%;animation:hop .86s ease infinite alternate}
-.dotLoad i:nth-child(2){animation-delay:.16s}.dotLoad i:nth-child(3){animation-delay:.32s}
-@keyframes hop{50%{transform:translateY(-7px);opacity:.4}}
-@keyframes failOpen{to{visibility:hidden;opacity:0}}
-@keyframes arrive{from{transform:translateY(14px);opacity:0}}
-@keyframes pulseTip{15%,35%{transform:scale(1.18)}25%{transform:none}}
-@media(prefers-reduced-motion:reduce){.entrance{display:none}.profile *{transition:none!important}}
-body{background:#edece8;color:#24221f}
-.profile{--accent:#a93e2a;--line:#e9e5de;--paper:#fffefa;background:var(--paper);color:#22221f}
-.profile .photo{background:#f5eee5}
-.profile .photo:after{background:linear-gradient(transparent 54%,#fffefa77 73%,var(--paper) 99%)}
-.profile .photo.noPhoto{height:185px;background:linear-gradient(#f4e9dc,var(--paper));isolation:isolate}
-.etch{width:100%;height:100%;position:absolute;inset:0;color:#c79873;opacity:.34}
-.seal{display:grid;place-items:center;width:102px;height:102px;position:relative;z-index:1;border-radius:50%;background:#78382d;color:#fff3de;font:italic 62px/1 Georgia,serif;box-shadow:0 0 0 5px var(--paper),0 0 0 6px #c2a899;letter-spacing:-.055em;padding-right:4px}
-.profile .share{background:var(--paper);color:#34271f;border-radius:50%;box-shadow:0 1px 5px #53301912}
-.profile .hello{position:relative;margin:-39px auto 7px;color:#73594c;font-size:14px;letter-spacing:.01em}
-.profile.mono .hello{margin-top:-18px}
-.profile .identity h1{font-weight:720;font-size:clamp(38px,9vw,53px);line-height:1.09;letter-spacing:-.048em;margin:0 18px;color:#211f1e}
-.profile .identity h1.long{font-size:clamp(29px,7vw,39px)}
-.profile .pills{margin-top:14px;gap:6px}
-.profile .pill,.profile .pills button[aria-label^="Itin Score"]{color:#514e49!important;background:#f3f1eb!important;border:0!important;border-radius:9px!important;padding:7px 10px!important;font:550 13px/1.3 "DM Sans Variable",system-ui!important;box-shadow:none!important}
-.profile .pills button[aria-label^="Itin Score"]:after{content:"Itin score";font-size:12px}
-.profile .bio{color:#57534c;line-height:1.55;font-size:16px}
-.profile .socials:not(:empty){background:transparent;border-radius:0;gap:6px}
-.profile .soc{border:1px solid var(--line);border-radius:12px;color:#35312f;background:#fff}
-.profile .magic-card{isolation:isolate;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;background:#242523;color:#fffaf1;border-radius:16px;text-align:left;padding:22px;margin:27px auto 0;height:clamp(150px,40vw,184px)}
-.magic-card svg{position:absolute;right:-7%;width:59%;color:#ece3cc;animation:engrave 36s linear infinite;z-index:-1}
-.coverType{display:grid;align-items:center;gap:10px}
-.coverType small,.via{font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.09em}
-.coverType strong{font:italic 500 clamp(43px,11vw,61px)/.98 Georgia,serif;letter-spacing:-.065em}
-.coverType i{color:#f09874}.coverType span{font-size:13px;font-weight:550}.coverType b{margin-left:5px}
-.profile .magic-card:active,.profile .magic-opening{transform:scale(.975)}
-@keyframes engrave{to{transform:rotate(360deg)}}
-.profile .links{margin-top:12px;gap:10px}
-.profile .links .link{border-color:var(--line);box-shadow:none;border-radius:13px;background:#fff;font-size:16px}
-.profile .links .ic{background:#f4f2ed;color:#302f2b}
-.profile .give{background:#f6e9df;color:#713624;display:flex;align-items:center;text-align:left;gap:13px;border:1px solid #ebd9ca;border-radius:13px;padding:18px;font-size:16px;margin:12px 0 0}
-.give span{flex:1}.give small{font:bold 12px monospace;letter-spacing:.08em}
-.profile .give:hover{background:#f3dfcf}.give:hover svg{fill:#b45337;color:#b45337}
-.profile .supportSheet{width:min(410px,100%);max-height:93svh;overscroll-behavior:contain;background:var(--paper);color:#211f1e;padding:25px 22px max(24px,env(safe-area-inset-bottom));border-radius:20px;overflow:auto;box-shadow:0 10px 60px #28191022}
-.profile .supportSheet::backdrop{background:#20181273;backdrop-filter:blur(5px)}
-body:has(.supportSheet[open]){overflow:hidden}
-.profile .supportSheet .dismiss{width:42px;height:42px;top:10px;right:10px;padding:0;border-radius:50%;background:#f1eee8}
-.via{color:#914b35;letter-spacing:.15em}
-.profile .supportSheet h2{margin:6px 0 4px;font-size:26px;line-height:1.2}
-.profile .rupees{font-size:37px;gap:3px;margin:13px auto 16px}
-.profile .rupees input{background:none;width:4.4ch;text-align:center;border-color:#ab9586}
-.profile .quick button{background:#f1eee8}.profile .quick [aria-pressed=true]{background:#252321}
-.profile .payReady{display:flex;align-items:center;justify-content:center;gap:12px;border-block:1px solid var(--line);margin:17px 0;padding:11px 0;text-align:left;min-height:131px}
-.profile .payReady img{width:min(42%,137px);margin:0;border-radius:9px}
-.payReady>div{min-width:0;font-size:14px}.payReady small{display:block;color:#776f67}
-.profile .payReady button{font-size:14px;width:100%;margin:0;padding:7px 0;color:#834430;overflow-wrap:anywhere;text-align:left}
-.payReady input{width:100%}
-.profile .payApps a{border-radius:11px;background:#fff;border:1px solid var(--line)}
-.profile .payApps .payNow{background:#242523;color:white;font-size:16px}
-.profile .supportSheet p{font-size:12px;line-height:1.5}
-.profile .foot{display:grid;gap:3px;justify-items:center;width:fit-content;margin:30px auto 0;color:#787069;font-size:13px}
-.profile .foot strong{letter-spacing:-.065em;color:#2a2622;font-size:24px}
-@media(max-width:540px){.profile .supportSheet{margin:auto auto 0;border-radius:23px 23px 0 0}}
-@media(max-width:360px){.profile .magic-card{padding:16px}.coverType small{font-size:8px}.profile .supportSheet{padding-inline:15px}}
-@media(min-width:960px){.profile{border-radius:23px}.profile.mono .identity{justify-content:center;padding-bottom:42px;background:linear-gradient(#f6ebdc,#fffefa)}.profile.mono .photo{min-height:230px;flex:none;background:none}.profile.mono .photo:after{display:none}.profile.mono .hello{margin-top:0}.profile.mono .share{top:14px}.profile.mono .seal{width:134px;height:134px;font-size:77px}.profile .magic-card:first-of-type{margin-top:18px}}
-.profile .supportSheet .rupees input:focus-visible{outline:none;border-color:#834430;box-shadow:0 2px 0 #834430}
-`;
-
-const delay = (n) => ({ animationDelay: `${n * 52}ms` });
-
-export default function ProfilePage({ user, pageUrl }) {
-  const [broken, setBroken] = useState(false);
-
-  const [birthday, setBirthday] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [share, setShare] = useState(false);
-
-  useEffect(() => {
-    if (user?.username) track(user.username, "view");
-  }, [user?.username]);
-
-  const name = user?.name || "Profile not found";
-  const title = user
-    ? `${user.name} (@${user.username}) | Linkitin`
-    : "Not Found | Linkitin";
-  const bio = user?.aboutme || user?.bio || "";
-  const desc = bio.slice(0, 150) || `${name} on Linkitin`;
-
-  const [, role, badgeIcon] = roleInfo(user?.interests?.role);
-  const [clock, setClock] = useState(null);
-  const age = clock && calcAge(user?.dob);
-
-  const [a, b, ink] = moods[user?.mood] || ["#e9effa", "#a8ccff", "#174987"];
-  useEffect(() => {
-    const size = window.matchMedia("(max-width:767px)");
-    const update = () => setClock({ date: new Date(), small: size.matches });
-    update();
-    size.addEventListener("change", update);
-    document.addEventListener("visibilitychange", update);
-    const timer = setInterval(update, 15000);
-    return () => {
-      clearInterval(timer);
-      size.removeEventListener("change", update);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
-  const hour = clock?.date.getHours();
-  const hello =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const socials = Object.entries(user?.socialProfiles || {}).filter(
-    ([k, v]) => PLAT[k] && typeof v === "string" && v.trim(),
-  );
-
-  const [manual, setManual] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(pageUrl);
-      setCopied(true);
-    } catch {
-      setManual(true);
-    }
-  };
-  useEffect(() => {
-    if (!share) return;
-    const key = (e) => {
-      if (e.key === "Escape") setShare(false);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [share]);
-  const u = encodeURIComponent(pageUrl || "");
-  const shares = [
+  return [
     [
-      "Threads",
-      "fab fa-threads",
-      `https://www.threads.net/intent/post?text=${u}`,
+      "WhatsApp",
+      "fab fa-whatsapp",
+      `https://wa.me/?text=${url}`,
+      "#1DAF58",
     ],
-    ["Bluesky", "fas fa-feather", `https://bsky.app/intent/compose?text=${u}`],
-    [
-      "LINE",
-      "fab fa-line",
-      `https://social-plugins.line.me/lineit/share?url=${u}`,
-    ],
-    ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`, "#25D366"],
-
     [
       "Snapchat",
       "fab fa-snapchat",
-      `https://www.snapchat.com/scan?attachmentUrl=${u}`,
+      `https://www.snapchat.com/scan?attachmentUrl=${url}`,
       "#B89B00",
     ],
     [
       "Telegram",
       "fab fa-telegram",
-      `https://t.me/share/url?url=${u}`,
+      `https://t.me/share/url?url=${url}`,
       "#26A5E4",
     ],
     [
-      "Twitter",
+      "X",
       "fab fa-x-twitter",
-      `https://twitter.com/intent/tweet?url=${u}`,
-      "#111",
+      `https://twitter.com/intent/tweet?url=${url}`,
+      "#111111",
     ],
     [
       "Facebook",
       "fab fa-facebook-f",
-      `https://facebook.com/sharer/sharer.php?u=${u}`,
+      `https://facebook.com/sharer/sharer.php?u=${url}`,
       "#1877F2",
     ],
     [
       "LinkedIn",
       "fab fa-linkedin-in",
-      `https://linkedin.com/sharing/share-offsite/?url=${u}`,
+      `https://linkedin.com/sharing/share-offsite/?url=${url}`,
       "#0A66C2",
     ],
     [
       "Reddit",
       "fab fa-reddit-alien",
-      `https://reddit.com/submit?url=${u}`,
+      `https://reddit.com/submit?url=${url}`,
       "#FF4500",
     ],
-    ["Email", "fas fa-envelope", `mailto:?body=${u}`, "#EA4335"],
-    ["SMS", "fas fa-comment-sms", `sms:?body=${u}`, "#1DB954"],
+    [
+      "Email",
+      "fas fa-envelope",
+      `mailto:?body=${url}`,
+      "#555555",
+    ],
+    [
+      "SMS",
+      "fas fa-comment-sms",
+      `sms:?body=${url}`,
+      "#169B55",
+    ],
   ];
+}
 
-  const jsonLd = user && {
+/* =========================================================
+   SHARE DIALOG
+   Portal prevents transformed profile containers
+   from clipping the fixed overlay.
+   ========================================================= */
+
+function ShareDialog({
+  user,
+  pageUrl,
+  onClose,
+  ink,
+  tone,
+}) {
+  const [mounted, setMounted] =
+    useState(false);
+
+  const [copied, setCopied] =
+    useState(false);
+
+  const [showQR, setShowQR] =
+    useState(false);
+
+  const [manual, setManual] =
+    useState(false);
+
+  const [nativeShare, setNativeShare] =
+    useState(false);
+
+  const [closing, setClosing] =
+    useState(false);
+
+  const dialogRef = useRef(null);
+  const closeRef = useRef(null);
+  const inputRef = useRef(null);
+  const timerRef = useRef(null);
+  const copyTimerRef = useRef(null);
+
+  const shares = getShareOptions(pageUrl);
+
+  useEffect(() => {
+    setMounted(true);
+
+    setNativeShare(
+      typeof navigator.share === "function"
+    );
+
+    const previousOverflow =
+      document.body.style.overflow;
+
+    const previousFocus =
+      document.activeElement;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow =
+        previousOverflow;
+
+      previousFocus?.focus?.();
+
+      clearTimeout(timerRef.current);
+      clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mounted) {
+      closeRef.current?.focus();
+    }
+  }, [mounted]);
+
+  function dismiss() {
+    if (closing) return;
+
+    setClosing(true);
+
+    timerRef.current = setTimeout(
+      onClose,
+      220
+    );
+  }
+
+  useEffect(() => {
+    if (!mounted) return;
+
+    function onKeyDown(event) {
+      if (event.key === "Escape") {
+        dismiss();
+      }
+
+      if (event.key !== "Tab") return;
+
+      const elements =
+        dialogRef.current?.querySelectorAll(
+          'button:not([disabled]), a[href], input, [tabindex="0"]'
+        );
+
+      if (!elements?.length) return;
+
+      const first = elements[0];
+
+      const last =
+        elements[elements.length - 1];
+
+      if (
+        event.shiftKey &&
+        document.activeElement === first
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (
+        !event.shiftKey &&
+        document.activeElement === last
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    window.addEventListener(
+      "keydown",
+      onKeyDown
+    );
+
+    return () => {
+      window.removeEventListener(
+        "keydown",
+        onKeyDown
+      );
+    };
+  }, [mounted, closing]);
+
+  async function copyLink() {
+    let success = false;
+
+    try {
+      await navigator.clipboard.writeText(
+        pageUrl
+      );
+
+      success = true;
+    } catch {
+      const field =
+        document.createElement("textarea");
+
+      field.value = pageUrl;
+
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+
+      document.body.appendChild(field);
+
+      field.select();
+
+      try {
+        success = document.execCommand("copy");
+      } catch {
+        success = false;
+      }
+
+      field.remove();
+    }
+
+    if (success) {
+      setCopied(true);
+
+      clearTimeout(copyTimerRef.current);
+
+      copyTimerRef.current = setTimeout(() => {
+        setCopied(false);
+      }, 2200);
+    } else {
+      setManual(true);
+    }
+  }
+
+  useEffect(() => {
+    if (manual) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [manual]);
+
+  async function shareNative() {
+    try {
+      await navigator.share({
+        title: `${user.name} on Linkitin`,
+        text: `Check out ${user.name}'s profile`,
+        url: pageUrl,
+      });
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        copyLink();
+      }
+    }
+  }
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div
+      className={`share-overlay ${
+        closing ? "share-closing" : ""
+      }`}
+      style={{
+        "--ink": ink,
+        "--tone": tone,
+      }}
+      onClick={dismiss}
+    >
+      <section
+        ref={dialogRef}
+        className="share-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-title"
+        onClick={(event) => {
+          event.stopPropagation();
+        }}
+      >
+        <div className="share-handle" />
+
+        <header className="share-header">
+          <div>
+            <div className="share-eyebrow">
+              LINKITIN
+            </div>
+
+            <h2 id="share-title">
+              Share profile.
+            </h2>
+          </div>
+
+          <button
+            ref={closeRef}
+            className="share-close"
+            onClick={dismiss}
+            aria-label="Close share dialog"
+          >
+            <CloseIcon />
+          </button>
+        </header>
+
+        <div className="share-preview">
+          <div className="share-avatar">
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt=""
+                onError={(event) => {
+                  event.currentTarget.style.display =
+                    "none";
+                }}
+              />
+            ) : null}
+
+            <span>
+              {user.name?.charAt(0) || "L"}
+            </span>
+          </div>
+
+          <div className="share-person">
+            <strong>{user.name}</strong>
+
+            <span>
+              @{user.username}
+            </span>
+          </div>
+        </div>
+
+        <button
+          className="copy-primary"
+          onClick={copyLink}
+        >
+          <CopyIcon copied={copied} />
+
+          {copied
+            ? "Link copied!"
+            : "Copy profile link"}
+        </button>
+
+        <div className="share-actions">
+          {nativeShare && (
+            <button
+              className="share-secondary"
+              onClick={shareNative}
+            >
+              <ShareIcon />
+              Share
+            </button>
+          )}
+
+          <button
+            className="share-secondary"
+            aria-expanded={showQR}
+            onClick={() => {
+              setShowQR(!showQR);
+            }}
+          >
+            <i className="fas fa-qrcode" />
+
+            {showQR
+              ? "Hide QR"
+              : "QR code"}
+          </button>
+        </div>
+
+        {manual && (
+          <input
+            ref={inputRef}
+            className="manual-link"
+            value={pageUrl}
+            readOnly
+            aria-label="Profile URL"
+            onClick={(event) => {
+              event.target.select();
+            }}
+          />
+        )}
+
+        {showQR && (
+          <div className="qr-container">
+            <QR
+              url={pageUrl}
+              mood={user.mood}
+            />
+          </div>
+        )}
+
+        <div className="share-divider" />
+
+        <div className="share-label">
+          SHARE VIA
+        </div>
+
+        <div className="share-grid">
+          {shares.map(
+            ([label, icon, href, color]) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span
+                  className="share-social-icon"
+                  style={{ color }}
+                >
+                  <i className={icon} />
+                </span>
+
+                <span>{label}</span>
+              </a>
+            )
+          )}
+        </div>
+
+        <div
+          className="share-announcement"
+          aria-live="polite"
+        >
+          {copied ? "Profile link copied" : ""}
+        </div>
+      </section>
+    </div>,
+    document.body
+  );
+}
+
+/* =========================================================
+   GLOBAL CSS
+   ========================================================= */
+
+const CSS = `
+
+:root {
+  --page-bg: #f1f2f4;
+  --text: #171719;
+  --muted: #727278;
+  --ease: cubic-bezier(.22,1,.36,1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+button {
+  font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #7272bb;
+  outline-offset: 4px;
+}
+
+.profile {
+  --tone: color-mix(in srgb, var(--b) 32%, white);
+
+  width: 100%;
+  max-width: 580px;
+  min-height: 100svh;
+  margin: 0 auto;
+
+  background: #ffffff;
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  opacity: 0;
+  transition: opacity .65s var(--ease);
+}
+
+.profile.is-ready {
+  opacity: 1;
+}
+
+.profile h1,
+.profile p {
+  margin: 0;
+}
+
+.profile a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.profile button {
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.profile button,
+.profile a {
+  transition:
+    transform .4s var(--ease),
+    background-color .3s,
+    box-shadow .4s,
+    border-color .3s;
+}
+
+/* =========================================================
+   LOADER
+   ========================================================= */
+
+.initial-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: grid;
+  place-items: center;
+
+  background: #ffffff;
+
+  opacity: 1;
+  visibility: visible;
+
+  transition:
+    opacity .55s var(--ease),
+    visibility .55s;
+}
+
+.initial-loader.loader-exit {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  animation: loaderEntrance .65s var(--ease) both;
+}
+
+.loader-logo {
+  font-family: "Syne", sans-serif;
+  font-weight: 800;
+  font-size: clamp(40px, 11vw, 58px);
+  letter-spacing: -.095em;
+  line-height: 1;
+  color: #111111;
+}
+
+.loader-logo span {
+  color: #9b9b9b;
+}
+
+.loader-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+  margin-top: 24px;
+}
+
+.loader-dots span {
+  display: block;
+
+  width: 6px;
+  height: 6px;
+
+  background: #171717;
+  border-radius: 50%;
+
+  animation: dotPulse 1.15s ease-in-out infinite;
+}
+
+.loader-dots span:nth-child(2) {
+  animation-delay: .14s;
+}
+
+.loader-dots span:nth-child(3) {
+  animation-delay: .28s;
+}
+
+.loader-credit {
+  position: absolute;
+  bottom: max(28px, env(safe-area-inset-bottom));
+
+  color: #8a8a8a;
+  font-size: 11px;
+  letter-spacing: .025em;
+}
+
+.loader-credit strong {
+  font-weight: 600;
+  color: #343434;
+}
+
+@keyframes dotPulse {
+  0%, 80%, 100% {
+    opacity: .25;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes loaderEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* =========================================================
+   IDENTITY / PORTRAIT
+   ========================================================= */
+
+.identity {
+  position: relative;
+  min-width: 0;
+}
+
+.photo {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  height: clamp(270px, 94vw, 445px);
+
+  overflow: hidden;
+
+  background: var(--tone);
+  color: var(--ink);
+
+  font-family: "Syne", sans-serif;
+  font-size: 100px;
+  font-weight: 800;
+}
+
+.photo.noPhoto {
+  height: 240px;
+}
+
+.photo img {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+  object-position: 50% 28%;
+
+  animation: portraitIn 1s var(--ease) both;
+}
+
+.photo::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  pointer-events: none;
+
+  background: linear-gradient(
+    180deg,
+    transparent 48%,
+    #ffffff12 61%,
+    #ffffff80 78%,
+    #fffffff2 95%,
+    #ffffff 100%
+  );
+}
+
+.profile .share-button {
+  position: absolute;
+
+  top: max(17px, env(safe-area-inset-top));
+  right: 17px;
+
+  z-index: 5;
+
+  width: 46px;
+  height: 46px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 14px;
+
+  background: #ffffffed;
+  color: #171717;
+
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
+  box-shadow: 0 4px 20px #00000010;
+}
+
+.profile .share-button:active {
+  transform: scale(.93);
+}
+
+.profile h1 {
+  position: relative;
+  z-index: 2;
+
+  margin: -42px 18px 0;
+
+  font-family: "Black Ops One", sans-serif;
+  font-weight: 400;
+  font-style: normal;
+
+  font-size: clamp(2.3rem, 10vw, 3.65rem);
+
+  letter-spacing: -.055em;
+  line-height: 1.03;
+
+  color: #111111;
+
+  text-wrap: balance;
+}
+
+.profile h1.long {
+  font-size: clamp(1.9rem, 7.6vw, 2.85rem);
+}
+
+.profile .hello {
+  margin-top: 10px;
+
+  color: #64646b;
+
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  gap: 6px;
+  padding: 0 16px;
+  margin-top: 16px;
+}
+
+.profile .pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  min-height: 31px;
+
+  padding: 6px 10px;
+
+  border-radius: 9px;
+
+  background: #f4f4f5;
+  color: #53535a;
+
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pill i {
+  font-size: 11px;
+}
+
+.profile .role {
+  background: var(--tone);
+  color: var(--ink);
+}
+
+/* =========================================================
+   CONTENT
+   ========================================================= */
+
+.content {
+  min-width: 0;
+
+  padding:
+    0
+    clamp(17px, 5vw, 32px)
+    max(28px, env(safe-area-inset-bottom));
+}
+
+.profile .bio {
+  max-width: 42ch;
+
+  margin: 19px auto 0;
+
+  color: #55555e;
+
+  font-size: clamp(.96rem, 3.8vw, 1.1rem);
+  font-weight: 400;
+
+  line-height: 1.65;
+  letter-spacing: -.015em;
+
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+/* =========================================================
+   SOCIAL ICONS
+   ========================================================= */
+
+.socials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  gap: 9px;
+
+  margin: 22px auto 0;
+}
+
+.socials:empty {
+  display: none;
+}
+
+.profile .soc {
+  display: grid;
+  place-items: center;
+
+  width: 46px;
+  height: 46px;
+
+  flex: none;
+
+  background: #f3f3f5;
+  color: #202024;
+
+  border: 1px solid #eeeeef;
+  border-radius: 13px;
+
+  font-size: 19px;
+}
+
+.profile .soc:active {
+  transform: scale(.93);
+}
+
+/* =========================================================
+   MAGIC — CARBON SCULPTURE
+   ========================================================= */
+
+.profile .magic-card {
+  position: relative;
+
+  display: block;
+
+  width: 100%;
+  height: clamp(155px, 42vw, 190px);
+
+  margin-top: 22px;
+
+  isolation: isolate;
+  overflow: hidden;
+
+  container-type: inline-size;
+
+  border: 1px solid #303030;
+  border-radius: 16px;
+
+  background: #080808;
+  color: #f7f7f5;
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+    transform .5s var(--ease),
+    box-shadow .5s,
+    border-color .4s;
+}
+
+.carbon-canvas {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  pointer-events: none;
+}
+
+.magic-shade {
+  position: absolute;
+  inset: 0;
+
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    #080808 0%,
+    #080808cc 22%,
+    #08080833 60%,
+    transparent 90%
+  );
+
+  transition: opacity .6s;
+}
+
+.magic-grain {
+  position: absolute;
+  inset: 0;
+
+  opacity: .065;
+  pointer-events: none;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+}
+
+.magic-words {
+  position: absolute;
+
+  top: 0;
+  left: 18px;
+  right: 12px;
+  bottom: 30px;
+
+  z-index: 3;
+
+  display: flex;
+  align-items: center;
+
+  font-family: "Syne", sans-serif;
+  font-weight: 800;
+  font-style: normal;
+
+  font-size: clamp(40px, 17cqw, 85px);
+
+  letter-spacing: -.095em;
+  line-height: 1;
+
+  transition:
+    opacity .4s,
+    transform .6s var(--ease);
+}
+
+.magic-words span {
+  position: absolute;
+
+  white-space: nowrap;
+  opacity: 0;
+
+  animation:
+    magicWord 16s var(--ease) infinite;
+}
+
+.magic-words span:nth-child(2) {
+  animation-delay: -12s;
+}
+
+.magic-words span:nth-child(3) {
+  animation-delay: -8s;
+}
+
+.magic-words span:nth-child(4) {
+  animation-delay: -4s;
+}
+
+@keyframes magicWord {
+  0% {
+    opacity: 0;
+
+    transform:
+      translateY(30px)
+      scale(.85, 1.3);
+
+    filter: blur(7px);
+  }
+
+  6%, 19% {
+    opacity: 1;
+
+    transform:
+      translateY(0)
+      scale(1);
+
+    filter: blur(0);
+  }
+
+  25%, 100% {
+    opacity: 0;
+
+    transform:
+      translateY(-25px)
+      scale(1.08, .7);
+
+    filter: blur(7px);
+  }
+}
+
+.magic-footer {
+  position: absolute;
+
+  left: 18px;
+  right: 17px;
+  bottom: 16px;
+
+  z-index: 4;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  font-style: normal;
+
+  letter-spacing: 1.6px;
+  line-height: 1.3;
+
+  color: #c7c7c7;
+
+  transition: opacity .4s;
+}
+
+.magic-made {
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.magic-brand {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.magic-reveal {
+  position: absolute;
+  inset: 0;
+
+  z-index: 6;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  opacity: 0;
+  pointer-events: none;
+
+  background: radial-gradient(
+    ellipse,
+    #080808e0,
+    transparent 85%
+  );
+}
+
+.magic-reveal small {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 8px;
+  font-weight: 600;
+
+  letter-spacing: 3px;
+
+  color: #bbbbbb;
+}
+
+.magic-reveal strong {
+  max-width: 90%;
+
+  font-family: "Unbounded", sans-serif;
+  font-size: clamp(22px, 8cqw, 44px);
+  font-weight: 900;
+  font-style: normal;
+
+  letter-spacing: -.07em;
+  text-transform: uppercase;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.magic-opening .magic-words {
+  opacity: 0;
+
+  transform:
+    translateY(-25px)
+    scale(.9);
+}
+
+.magic-opening .magic-footer {
+  opacity: 0;
+}
+
+.magic-opening .magic-shade {
+  opacity: .2;
+}
+
+.magic-opening .magic-reveal {
+  animation:
+    magicReveal .85s var(--ease) both;
+}
+
+@keyframes magicReveal {
+  0%, 15% {
+    opacity: 0;
+    transform: scale(.85);
+    filter: blur(10px);
+  }
+
+  55%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+/* =========================================================
+   CUSTOM LINKS
+   ========================================================= */
+
+.links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  gap: 10px;
+  margin-top: 19px;
+}
+
+.links:empty {
+  display: none;
+}
+
+.profile .link {
+  display: flex;
+  align-items: center;
+
+  width: 100%;
+  min-height: 70px;
+
+  gap: 13px;
+  padding: 12px 15px 12px 12px;
+
+  background: #f5f5f6;
+
+  border: 1px solid #efeff0;
+  border-radius: 16px;
+
+  text-align: left;
+
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+
+.links .link:first-child {
+  background: var(--tone);
+  border-color: transparent;
+}
+
+.link-icon {
+  display: grid;
+  place-items: center;
+
+  width: 44px;
+  height: 44px;
+
+  flex: none;
+
+  overflow: hidden;
+
+  background: #ffffff;
+  border-radius: 12px;
+
+  font-size: 17px;
+}
+
+.link-icon img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+}
+
+.link-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.links .link:first-child .link-icon {
+  color: var(--ink);
+}
+
+.profile .link:active {
+  transform: scale(.975);
+}
+
+/* =========================================================
+   SPOTIFY
+   ========================================================= */
+
+.spotify-section {
+  margin-top: 23px;
+  text-align: left;
+}
+
+.section-caption {
+  margin: 0 0 10px 2px;
+
+  color: #77777c;
+
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+
+  letter-spacing: 1.7px;
+}
+
+.spotify-embed {
+  overflow: hidden;
+  min-height: 152px;
+  border-radius: 15px;
+  background: #f3f3f4;
+}
+
+.spotify-embed iframe {
+  display: block;
+
+  width: 100%;
+  height: 152px;
+
+  border: 0;
+  border-radius: 15px;
+}
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+
+.profile .profile-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 5px;
+
+  margin-top: 28px;
+  padding: 12px 0 0;
+}
+
+.footer-logo {
+  font-family: "Syne", sans-serif;
+  font-weight: 800;
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: -.09em;
+
+  color: #262626;
+}
+
+.footer-logo span {
+  color: #a1a1a1;
+}
+
+.footer-caption {
+  color: #85858a;
+
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* =========================================================
+   SHARE OVERLAY
+   ========================================================= */
+
+.share-overlay {
+  position: fixed;
+  inset: 0;
+
+  z-index: 9998;
+
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+
+  background: #10101465;
+
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+
+  animation: shareFade .3s both;
+}
+
+.share-sheet {
+  width: min(100%, 470px);
+
+  max-height: 90svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  padding:
+    12px
+    22px
+    max(26px, env(safe-area-inset-bottom));
+
+  background: #ffffff;
+
+  border-radius: 24px 24px 0 0;
+
+  box-shadow: 0 -15px 80px #00000012;
+
+  animation: shareEntrance .45s var(--ease) both;
+}
+
+.share-handle {
+  width: 34px;
+  height: 4px;
+
+  margin: 0 auto 20px;
+
+  border-radius: 4px;
+  background: #d7d7da;
+}
+
+.share-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+}
+
+.share-eyebrow {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+
+  color: #888888;
+}
+
+.share-header h2 {
+  margin: 5px 0 0;
+
+  font-family: "Syne", sans-serif;
+  font-size: 29px;
+  font-weight: 800;
+
+  line-height: 1.1;
+  letter-spacing: -.06em;
+}
+
+.share-close {
+  display: grid;
+  place-items: center;
+
+  width: 40px;
+  height: 40px;
+
+  border: 0;
+  border-radius: 12px;
+
+  background: #f2f2f3;
+  color: #222222;
+
+  cursor: pointer;
+}
+
+.share-preview {
+  display: flex;
+  align-items: center;
+
+  gap: 12px;
+  padding: 14px;
+
+  margin-top: 22px;
+
+  background: #f5f5f6;
+
+  border: 1px solid #eeeeef;
+  border-radius: 15px;
+}
+
+.share-avatar {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  width: 52px;
+  height: 52px;
+
+  flex-shrink: 0;
+  overflow: hidden;
+
+  border-radius: 12px;
+
+  background: var(--tone, #eeeeee);
+
+  font-weight: 700;
+  font-size: 23px;
+}
+
+.share-avatar img {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+}
+
+.share-person {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+}
+
+.share-person strong {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.share-person span {
+  color: #777777;
+  font-size: 12px;
+}
+
+.copy-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  min-height: 51px;
+
+  gap: 10px;
+  margin-top: 14px;
+
+  border: 0;
+  border-radius: 13px;
+
+  background: #111111;
+  color: #ffffff;
+
+  font-size: 14px;
+  font-weight: 650;
+
+  cursor: pointer;
+}
+
+.share-actions {
+  display: flex;
+  gap: 9px;
+
+  margin-top: 9px;
+}
+
+.share-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex: 1;
+  min-height: 46px;
+
+  gap: 8px;
+
+  border: 1px solid #eeeeef;
+  border-radius: 12px;
+
+  background: #f5f5f6;
+  color: #222222;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.share-secondary svg {
+  width: 17px;
+  height: 17px;
+}
+
+.manual-link {
+  display: block;
+
+  width: 100%;
+
+  margin-top: 12px;
+  padding: 12px;
+
+  border: 1px solid #dddddd;
+  border-radius: 10px;
+
+  font-size: 13px;
+}
+
+.qr-container {
+  display: grid;
+  place-items: center;
+
+  margin-top: 15px;
+  padding: 15px;
+
+  border: 1px solid #eeeeee;
+  border-radius: 15px;
+
+  animation: entry .4s var(--ease) both;
+}
+
+.share-divider {
+  height: 1px;
+
+  background: #eeeeee;
+
+  margin: 23px 0 17px;
+}
+
+.share-label {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+
+  letter-spacing: 1.5px;
+
+  color: #888888;
+}
+
+.share-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+
+  gap: 16px 7px;
+
+  margin-top: 15px;
+}
+
+.share-grid a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 7px;
+
+  text-decoration: none;
+
+  color: #555555;
+
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.share-social-icon {
+  display: grid;
+  place-items: center;
+
+  width: 46px;
+  height: 46px;
+
+  background: #f3f3f5;
+
+  border-radius: 13px;
+
+  font-size: 20px;
+}
+
+.share-announcement {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.share-closing {
+  animation: shareFadeOut .22s both;
+}
+
+.share-closing .share-sheet {
+  animation: shareExit .22s var(--ease) both;
+}
+
+@keyframes shareFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shareFadeOut {
+  to { opacity: 0; }
+}
+
+@keyframes shareEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(45px) scale(.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shareExit {
+  to {
+    opacity: 0;
+    transform: translateY(25px) scale(.98);
+  }
+}
+
+/* =========================================================
+   ENTRY ANIMATIONS
+   ========================================================= */
+
+.profile.is-ready .up {
+  animation:
+    entry .75s var(--ease)
+    var(--delay, 0ms)
+    backwards;
+}
+
+@keyframes entry {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes portraitIn {
+  from {
+    opacity: .55;
+    transform: scale(1.045);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* =========================================================
+   HOVER
+   ========================================================= */
+
+@media (hover: hover) {
+
+  .profile .soc:hover {
+    transform: translateY(-3px);
+    background: var(--tone);
+    box-shadow: 0 6px 15px #00000008;
+  }
+
+  .profile .share-button:hover {
+    transform: translateY(-2px);
+    background: #ffffff;
+  }
+
+  .profile .link:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px #00000008;
+  }
+
+  .profile .magic-card:hover {
+    transform: translateY(-3px);
+    border-color: #555555;
+    box-shadow: 0 14px 30px #00000025;
+  }
+
+  .share-grid a:hover .share-social-icon {
+    background: #eaeaec;
+  }
+
+  .profile .profile-footer:hover {
+    opacity: .75;
+  }
+}
+
+/* =========================================================
+   SMALL MOBILE
+   ========================================================= */
+
+@media (max-width: 370px) {
+
+  .content {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+
+  .socials {
+    gap: 7px;
+  }
+
+  .profile .soc {
+    width: 42px;
+    height: 42px;
+    font-size: 17px;
+  }
+
+  .profile .pill {
+    font-size: 10px;
+    padding: 6px 8px;
+  }
+
+  .profile .magic-card {
+    height: 145px;
+  }
+
+  .magic-words {
+    left: 12px;
+  }
+
+  .magic-footer {
+    left: 13px;
+    right: 13px;
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  .profile .link {
+    min-height: 65px;
+    font-size: 14px;
+  }
+
+  .share-sheet {
+    padding-left: 17px;
+    padding-right: 17px;
+  }
+}
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (min-width: 581px) {
+
+  .profile {
+    width: min(92vw, 580px);
+
+    min-height: auto;
+
+    margin: 4vh auto;
+
+    border: 1px solid #e6e6e8;
+    border-radius: 25px;
+
+    overflow: hidden;
+
+    box-shadow: 0 20px 70px #00000006;
+  }
+
+  .share-overlay {
+    align-items: center;
+    padding: 20px;
+  }
+
+  .share-sheet {
+    padding-top: 25px;
+    border-radius: 23px;
+  }
+
+  .share-handle {
+    display: none;
+  }
+}
+
+/* =========================================================
+   DESKTOP
+   ========================================================= */
+
+@media (min-width: 960px) {
+
+  body {
+    min-height: 100svh;
+  }
+
+  .profile {
+    width: min(92vw, 1060px);
+    max-width: none;
+
+    display: grid;
+
+    grid-template-columns:
+      minmax(0, 46%)
+      minmax(0, 54%);
+
+    align-items: center;
+
+    margin: 5vh auto;
+  }
+
+  .identity {
+    align-self: stretch;
+
+    display: flex;
+    flex-direction: column;
+
+    padding-bottom: 38px;
+
+    border-right: 1px solid #f4f4f4;
+  }
+
+  .photo {
+    flex: 1;
+
+    min-height: 450px;
+    max-height: 680px;
+
+    border-radius: 0 23px 0 0;
+  }
+
+  .photo.noPhoto {
+    min-height: 340px;
+  }
+
+  .profile h1 {
+    font-size: clamp(2.5rem, 4vw, 3.7rem);
+  }
+
+  .profile h1.long {
+    font-size: clamp(2rem, 3.3vw, 2.9rem);
+  }
+
+  .content {
+    padding: 36px clamp(30px, 4vw, 48px);
+  }
+
+  .profile .bio {
+    margin-top: 0;
+    font-size: 1.08rem;
+  }
+
+  .profile .magic-card {
+    height: 178px;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  .profile *,
+  .profile *::before,
+  .profile *::after,
+  .initial-loader *,
+  .share-overlay,
+  .share-sheet {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .magic-words span {
+    opacity: 0;
+  }
+
+  .magic-words span:last-child {
+    opacity: 1;
+  }
+
+  .loader-dots span {
+    opacity: .8;
+  }
+
+}
+
+`;
+
+/* =========================================================
+   PROFILE PAGE
+   ========================================================= */
+
+export default function ProfilePage({
+  user,
+  pageUrl,
+}) {
+  const [broken, setBroken] =
+    useState(false);
+
+  const [birthday, setBirthday] =
+    useState(false);
+
+  const [share, setShare] =
+    useState(false);
+
+  const [clock, setClock] =
+    useState(null);
+
+  const ready = useProfileReady(
+    user?.avatar
+  );
+
+  const name =
+    user?.name || "Profile not found";
+
+  const bio =
+    user?.aboutme || user?.bio || "";
+
+  const title =
+    `${name} (@${user?.username || ""}) | Linkitin`;
+
+  const description =
+    bio.slice(0, 150) ||
+    `${name} on Linkitin`;
+
+  const [, b, ink] =
+    moods[user?.mood] || [
+      "#e9effa",
+      "#a8ccff",
+      "#174987",
+    ];
+
+  const [, role, badgeIcon] =
+    roleInfo(user?.interests?.role);
+
+  const age =
+    clock && calcAge(user?.dob);
+
+  const socials = Object.entries(
+    user?.socialProfiles || {}
+  ).filter(
+    ([key, value]) =>
+      PLAT[key] &&
+      typeof value === "string" &&
+      value.trim()
+  );
+
+  useEffect(() => {
+    if (user?.username) {
+      track(user.username, "view");
+    }
+  }, [user?.username]);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [user?.avatar]);
+
+  useEffect(() => {
+    const size = window.matchMedia(
+      "(max-width:767px)"
+    );
+
+    function update() {
+      setClock({
+        date: new Date(),
+        small: size.matches,
+      });
+    }
+
+    update();
+
+    size.addEventListener?.(
+      "change",
+      update
+    );
+
+    document.addEventListener(
+      "visibilitychange",
+      update
+    );
+
+    const timer = setInterval(
+      update,
+      15000
+    );
+
+    return () => {
+      clearInterval(timer);
+
+      size.removeEventListener?.(
+        "change",
+        update
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        update
+      );
+    };
+  }, []);
+
+  const hour = clock?.date.getHours();
+
+  const hello =
+    hour < 12
+      ? "Good morning"
+      : hour < 17
+        ? "Good afternoon"
+        : "Good evening";
+
+  const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
+
     url: pageUrl,
+
     mainEntity: {
       "@type": "Person",
-      name: user.name,
-      image: user.avatar || undefined,
-      alternateName: "@" + user.username,
-      knowsAbout: user.interests?.skills,
+
+      name,
+      alternateName: `@${user?.username}`,
+
+      image: user?.avatar || undefined,
+
       description: bio,
+
       sameAs: socials
         .filter(
-          ([k]) =>
-            k !== "email" &&
-            k !== "whatsapp" &&
-            socialUrl(k, user.socialProfiles[k]) !== "#",
+          ([key, value]) =>
+            key !== "email" &&
+            key !== "whatsapp" &&
+            socialUrl(key, value) !== "#"
         )
-        .map(([k, v]) => socialUrl(k, v)),
+        .map(
+          ([key, value]) =>
+            socialUrl(key, value)
+        ),
     },
   };
 
@@ -810,328 +2950,472 @@ export default function ProfilePage({ user, pageUrl }) {
     <>
       <Head>
         <title>{title}</title>
-        <meta name="description" content={desc} />
+
+        <meta
+          name="description"
+          content={description}
+        />
+
         <meta
           name="viewport"
-          content="width=device-width,initial-scale=1,viewport-fit=cover"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
-        <meta name="theme-color" content="#ffffff" />
-        <meta name="robots" content={user ? "index, follow" : "noindex"} />
-        <link rel="canonical" href={pageUrl} />
-        <link rel="icon" href="/icon.png" />
-        <meta property="og:type" content="profile" />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={desc} />
-        <meta property="og:url" content={pageUrl} />
-        {user?.avatar && <meta property="og:image" content={user.avatar} />}
-        <meta name="twitter:card" content="summary_large_image" />
-        {jsonLd && (
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-            }}
+
+        <meta
+          name="theme-color"
+          content="#ffffff"
+        />
+
+        <link
+          rel="canonical"
+          href={pageUrl}
+        />
+
+        <meta
+          property="og:type"
+          content="profile"
+        />
+
+        <meta
+          property="og:title"
+          content={title}
+        />
+
+        <meta
+          property="og:description"
+          content={description}
+        />
+
+        <meta
+          property="og:url"
+          content={pageUrl}
+        />
+
+        {user?.avatar && (
+          <meta
+            property="og:image"
+            content={user.avatar}
           />
         )}
 
-        <style dangerouslySetInnerHTML={{ __html: CSS }} />
+        <meta
+          name="twitter:card"
+          content="summary_large_image"
+        />
+
+        <link
+          rel="preconnect"
+          href="https://fonts.googleapis.com"
+        />
+
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+
+        <link
+          rel="preconnect"
+          href="https://open.spotify.com"
+        />
+
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@700;800&family=Unbounded:wght@700;900&display=swap"
+        />
+
+        <link
+          rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+        />
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(
+              jsonLd
+            ).replace(/</g, "\\u003c"),
+          }}
+        />
       </Head>
 
-      {!user ? (
-        <main>
-          <h1>Profile not found</h1>
-          <p className="bio">This username doesn't exist yet.</p>
-          <a className="foot" href="/create">
-            Create your profile
-          </a>
-        </main>
-      ) : (
+      <style jsx global>
+        {CSS}
+      </style>
+
+      <LoadingScreen ready={ready} />
+
+      {user && (
         <main
-          className={"profile" + (!user.avatar || broken ? " mono" : "")}
-          style={{ "--a": a, "--b": b, "--ink": ink }}
+          className={`profile ${
+            ready ? "is-ready" : ""
+          }`}
+          style={{
+            "--b": b,
+            "--ink": ink,
+          }}
+          aria-busy={!ready}
         >
-          <Entrance />
-          <div className="identity">
+          {/* IDENTITY */}
+
+          <section className="identity">
+
             <div
-              className={"photo" + (!user.avatar || broken ? " noPhoto" : "")}
+              className={
+                "photo" +
+                (
+                  !user.avatar || broken
+                    ? " noPhoto"
+                    : ""
+                )
+              }
             >
               {user.avatar && !broken ? (
                 <img
                   src={user.avatar}
-                  onError={() => setBroken(true)}
                   alt={name}
+                  loading="eager"
+                  fetchPriority="high"
+                  onError={() => {
+                    setBroken(true);
+                  }}
                 />
               ) : (
-                <>
-                  <svg
-                    className="etch"
-                    viewBox="0 0 500 180"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    {Array.from({ length: 28 }, (_, i) => (
-                      <path
-                        key={i}
-                        d={
-                          "M-30 " +
-                          (30 + i * 4) +
-                          " Q55 " +
-                          (165 - i * 6) +
-                          " 176 " +
-                          (55 + i * 3) +
-                          " T535 " +
-                          (108 - i * 4)
-                        }
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth=".8"
-                      />
-                    ))}
-                  </svg>
-                  <span className="seal">{Array.from(name)[0]}</span>
-                </>
+                name.charAt(0)
               )}
+
               <button
-                className="share"
+                className="share-button"
+                aria-label="Share profile"
+                aria-haspopup="dialog"
                 onClick={() => {
                   setShare(true);
-                  track(user.username, "share");
+
+                  track(
+                    user.username,
+                    "share"
+                  );
                 }}
-                aria-label="Share"
               >
-                <svg
-                  width="23"
-                  height="23"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 15V2m-4 4 4-4 4 4M7 10H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2" />
-                </svg>
+                <ShareIcon />
               </button>
             </div>
 
-            {clock && <p className="hello">{hello}</p>}
             <h1
-              className={name.length > 16 ? "up long" : "up"}
+              className={
+                name.length > 16
+                  ? "up long"
+                  : "up"
+              }
               style={delay(1)}
             >
               {name}
             </h1>
 
-            <div className="pills">
+            {user.greeting && clock && (
+              <p
+                className="hello up"
+                style={delay(2)}
+              >
+                {hello}
+              </p>
+            )}
+
+            <div
+              className="pills up"
+              style={delay(3)}
+            >
               {user.location && (
                 <span className="pill">
-                  <i className="fas fa-location-dot" /> {user.location}
+                  <i className="fas fa-location-dot" />
+
+                  {user.location}
                 </span>
               )}
+
               {age && (
-                <button className="pill" onClick={() => setBirthday(!birthday)}>
+                <button
+                  className="pill"
+                  onClick={() => {
+                    setBirthday(!birthday);
+                  }}
+                >
                   {birthday ? (
-                    new Date(user.dob + "T00:00:00").toLocaleDateString(
+                    new Date(
+                      user.dob + "T00:00:00"
+                    ).toLocaleDateString(
                       "en-US",
                       {
                         month: "short",
                         day: "numeric",
                         year: "numeric",
-                      },
+                      }
                     )
                   ) : (
                     <>
-                      <i className="fas fa-user" /> {age} y/o
+                      <i className="fas fa-user" />
+
+                      {age} y/o
                     </>
                   )}
                 </button>
               )}
+
               {role && (
                 <span className="pill role">
-                  <i className={"fas fa-" + badgeIcon} />
+                  <i
+                    className={
+                      "fas fa-" + badgeIcon
+                    }
+                  />
+
                   <span>{role}</span>
                 </span>
               )}
-              <ItinScoreBadge username={user.username} />
+
+              <ItinScoreBadge
+                username={user.username}
+              />
             </div>
-          </div>
-          <div className="content">
+          </section>
+
+          {/* MAIN CONTENT */}
+
+          <section className="content">
+
             {bio && (
-              <p className="bio up" style={delay(3)}>
+              <p
+                className="bio up"
+                style={delay(3)}
+              >
                 {bio}
               </p>
             )}
 
-            <div className="socials up" style={delay(5)}>
-              {socials.map(([k, v]) => (
-                <a
-                  key={k}
-                  className="soc"
-                  href={socialUrl(k, v)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={PLAT[k][3]}
-                  onClick={() => track(user.username, "social_click", k)}
-                >
-                  <i className={PLAT[k][0]} />
-                </a>
-              ))}
-            </div>
+            {/* SOCIAL LINKS */}
 
-            <MagicCard name={name} username={user.username} />
-            <div className="links">
-              {(user.links || [])
-                .filter((l) => visibleLink(l, clock?.date, clock?.small))
-                .map((l, i) => (
+            <div
+              className="socials up"
+              style={delay(4)}
+            >
+              {socials.map(
+                ([key, value]) => (
                   <a
-                    key={l.id || i}
-                    className="link up"
-                    style={delay(4 + Math.min(i, 4))}
-                    href={safeUrl(l.url)}
+                    key={key}
+                    className="soc"
+                    href={safeUrl(
+                      socialUrl(key, value)
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => track(user.username, "link_click", l.id)}
+                    aria-label={
+                      PLAT[key][3] || key
+                    }
+                    onClick={() => {
+                      track(
+                        user.username,
+                        "link_click"
+                      );
+                    }}
                   >
-                    <span className="ic">
-                      {/^(https:|data:)/.test(l.icon || "") ? (
-                        <img src={l.icon} alt="" />
+                    <i
+                      className={PLAT[key][0]}
+                    />
+                  </a>
+                )
+              )}
+            </div>
+
+            {/* MAGIC CARD */}
+
+            <MagicCard
+              username={user.username}
+              name={name}
+            />
+
+            {/* CUSTOM LINKS */}
+
+            <div className="links">
+              {(user.links || [])
+                .filter((link) =>
+                  visibleLink(
+                    link,
+                    clock?.date,
+                    clock?.small
+                  )
+                )
+                .map((link, index) => (
+                  <a
+                    key={link.id || index}
+                    className="link up"
+                    style={delay(
+                      6 + Math.min(index, 5)
+                    )}
+                    href={safeUrl(link.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      track(
+                        user.username,
+                        "link_click"
+                      );
+                    }}
+                  >
+                    <span className="link-icon">
+                      {/^(https:|data:)/.test(
+                        link.icon || ""
+                      ) ? (
+                        <img
+                          src={link.icon}
+                          alt=""
+                          loading="lazy"
+                        />
                       ) : (
                         <i
                           className={
-                            /^fa[sb] /.test(l.icon || "") &&
-                            l.icon !== "fas fa-link"
-                              ? l.icon
-                              : linkIcon(l.title)
+                            /^fa[sb] /.test(
+                              link.icon || ""
+                            ) &&
+                            link.icon !==
+                              "fas fa-link"
+                              ? link.icon
+                              : linkIcon(
+                                  link.title
+                                )
                           }
                         />
                       )}
                     </span>
-                    <span className="grow">{l.title}</span>
+
+                    <span className="link-title">
+                      {link.title}
+                    </span>
                   </a>
                 ))}
             </div>
 
-            {(user.sponsorEnabled ?? Boolean(user.sponsorAmount)) && (
-              <Sponsor key={"support:" + user.username} user={user} />
-            )}
-            <Music
-              key={
-                "music:" +
-                user.username +
-                ":" +
-                user.favSongTrackId +
-                ":" +
-                user.artistId
-              }
-              user={user}
-            />
-            <a href="/" className="foot">
-              <strong>Linkitin</strong>
-              <span>Create your free profile</span>
+            {/* SPOTIFY */}
+
+            <SpotifyPlayer user={user} />
+
+            {/* LINKITIN FOOTER */}
+
+            <a
+              href="/"
+              className="profile-footer up"
+              style={delay(10)}
+            >
+              <span className="footer-logo">
+                linkitin<span>.</span>
+              </span>
+
+              <span className="footer-caption">
+                Create your own profile — it's free
+              </span>
             </a>
-          </div>
-          {share && (
-            <div className="back" onClick={() => setShare(false)}>
-              <div
-                className="sheet"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Share"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="handle" />
-                <div className="head">
-                  <div className="grow">
-                    <b>Share</b>
-                    <small>{pageUrl}</small>
-                  </div>
-                  <button
-                    autoFocus
-                    className="x"
-                    onClick={() => setShare(false)}
-                    aria-label="Close"
-                  >
-                    ×
-                  </button>
-                </div>
-                {manual && (
-                  <input
-                    aria-label="Profile link"
-                    readOnly
-                    value={pageUrl}
-                    onFocus={(e) => e.target.select()}
-                    onClick={(e) => e.target.select()}
-                  />
-                )}
-                <div className="qrCenter">
-                  <QR url={pageUrl} />
-                </div>
-                <div className="grid">
-                  {typeof navigator !== "undefined" && navigator.share && (
-                    <button
-                      onClick={async () => {
-                        try {
-                          await navigator.share({ url: pageUrl, title: name });
-                        } catch (e) {
-                          if (e.name !== "AbortError") copy();
-                        }
-                      }}
-                    >
-                      <i className="fas fa-ellipsis" />
-                      More
-                    </button>
-                  )}
-                  <button onClick={copy}>
-                    <i
-                      className={copied ? "fas fa-check" : "fas fa-copy"}
-                      style={{ color: "inherit" }}
-                    />
-                    {copied ? "Copied!" : "Copy Link"}
-                  </button>
-                  {shares.map(([label, icon, href, color]) => (
-                    <a
-                      key={label}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <i className={icon} style={{ color: "inherit" }} />
-                      {label}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+
+          </section>
         </main>
+      )}
+
+      {/* SHARE PORTAL */}
+
+      {share && user && (
+        <ShareDialog
+          user={user}
+          pageUrl={pageUrl}
+          ink={ink}
+          tone={b}
+          onClose={() => {
+            setShare(false);
+          }}
+        />
       )}
     </>
   );
 }
 
-export async function getServerSideProps({ params }) {
-  const username = params.username.toLowerCase();
+/* =========================================================
+   SERVER SIDE PROFILE DATA
+   ========================================================= */
+
+export async function getServerSideProps({
+  params,
+}) {
+  const username = String(
+    params?.username || ""
+  ).toLowerCase();
+
+  if (!username) {
+    return {
+      notFound: true,
+    };
+  }
+
   const pageUrl =
-    (process.env.NEXT_PUBLIC_BASE_URL || "https://linkitin.site").replace(
-      /\/$/,
-      "",
-    ) +
-    "/" +
-    username;
-  const db = (await clientPromise).db(process.env.DB_NAME);
-  const fields =
-    "username sponsorEnabled sponsorAmount name location dob aboutme socialProfiles interests.role favSong favArtist favouriteArtist artistImage artistId favSongImage favSongTrackId links avatar greeting mood".split(
-      " ",
-    );
+    `${BASE_URL}/${encodeURIComponent(username)}`;
+
+  const db = (
+    await clientPromise
+  ).db(process.env.DB_NAME);
+
+  const fields = [
+    "username",
+    "name",
+    "location",
+    "dob",
+    "aboutme",
+    "socialProfiles",
+    "interests.role",
+    "favSong",
+    "favArtist",
+    "favSongImage",
+    "favSongTrackId",
+    "links",
+    "avatar",
+    "greeting",
+    "mood",
+  ];
+
   const projection = {
     _id: 0,
-    ...Object.fromEntries(fields.map((f) => [f, 1])),
+
+    ...Object.fromEntries(
+      fields.map((field) => [
+        field,
+        1,
+      ])
+    ),
   };
+
   const user = await db
     .collection("users")
-    .findOne(publicUser(username), { projection });
-  if (!user) return { notFound: true };
-  user.interests = { role: user.interests?.role || "" };
+    .findOne(
+      publicUser(username),
+      {
+        projection,
+      }
+    );
+
+  if (!user) {
+    return {
+      notFound: true,
+    };
+  }
+
+  user.interests = {
+    role: user.interests?.role || "",
+  };
+
   delete user.bio;
-  return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
+
+  return {
+    props: {
+      pageUrl,
+
+      user: JSON.parse(
+        JSON.stringify(user)
+      ),
+    },
+  };
 }
