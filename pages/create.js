@@ -5,7 +5,8 @@ const KEY = "mws_v6";
 const DRAFT = "linkitin_draft";
 
 const EMPTY = {
-  mood: "Dawn",
+  mood: "Calm",
+  favouriteArtist: "",
   greeting: true,
   username: "",
   name: "",
@@ -40,13 +41,7 @@ const TITLES = [
   ["Ready for the world?", "Review your details before publishing."],
 ];
 
-import {
-  roles as ROLES,
-  PLAT,
-  roleInfo,
-  moods,
-  categories,
-} from "../lib/design";
+import { roles as ROLES, PLAT, roleInfo, categories } from "../lib/design";
 import QR from "../components/QR";
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
@@ -132,13 +127,11 @@ function normalise(data) {
     ...data,
     username: clean(data?.username),
     links: Array.isArray(data?.links)
-      ? data.links
-          .filter(Boolean)
-          .map((v, i) => ({
-            ...v,
-            id: v.id || "saved-" + i,
-            icon: typeof v.icon === "string" ? v.icon : "fas fa-link",
-          }))
+      ? data.links.filter(Boolean).map((v, i) => ({
+          ...v,
+          id: v.id || "saved-" + i,
+          icon: typeof v.icon === "string" ? v.icon : "fas fa-link",
+        }))
       : [],
     socialProfiles: { ...data?.socialProfiles },
     interests: {
@@ -301,13 +294,61 @@ function Cover({ src }) {
   );
 }
 
+function SpotifyPaste({ url, choose }) {
+  const match = url.match(
+    /^https:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]{22})(?:[?#].*)?$/i,
+  );
+  const [name, title] = useState(""),
+    [artist, by] = useState("");
+  if (!match)
+    return (
+      <p className="hint">Paste the track link from Spotify’s Share menu.</p>
+    );
+  return (
+    <div>
+      <label>
+        Song name
+        <input
+          maxLength={150}
+          value={name}
+          onChange={(e) => title(e.target.value)}
+        />
+      </label>
+      <label>
+        Recording artist
+        <input
+          maxLength={100}
+          value={artist}
+          onChange={(e) => by(e.target.value)}
+        />
+      </label>
+      <button
+        className="textBtn"
+        disabled={!name.trim() || !artist.trim()}
+        onClick={() =>
+          choose({
+            name: name.trim(),
+            artist: artist.trim(),
+            id: match[1],
+            url: "https://open.spotify.com/track/" + match[1],
+          })
+        }
+      >
+        Add song
+      </button>
+    </div>
+  );
+}
 function Spotify({ form, patch }) {
   const [query, setQuery] = useState("");
   const [tracks, setTracks] = useState([]);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (query.trim().length < 2) {
+    if (
+      query.trim().length < 2 ||
+      query.trim().startsWith("https://open.spotify.com/")
+    ) {
       setTracks([]);
       setMessage("");
       return;
@@ -342,7 +383,9 @@ function Spotify({ form, patch }) {
         }
       } catch {
         if (current) {
-          setMessage("Spotify search is unavailable.");
+          setMessage(
+            "Search is unavailable. Paste a Spotify track link instead.",
+          );
         }
       }
     }, 450);
@@ -398,7 +441,7 @@ function Spotify({ form, patch }) {
       ) : (
         <>
           <input
-            placeholder="Search songs or artists"
+            placeholder="Search or paste a Spotify track URL"
             aria-label="Search Spotify"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -410,6 +453,9 @@ function Spotify({ form, patch }) {
             </p>
           )}
 
+          {query.trim().startsWith("https://open.spotify.com/") && (
+            <SpotifyPaste url={query.trim()} choose={choose} />
+          )}
           <div className="tracks">
             {tracks.map((track, i) => (
               <button
@@ -493,8 +539,9 @@ function KeyDialog({ value, close }) {
   return (
     <Modal title="Save your recovery key" close={close}>
       <p>
-        This private key lets you edit your page on another device. Save it in a
-        password manager. Anyone with it can take over your profile.
+        Use this single-use key if your IP changes or you forget your password.
+        Save it in a password manager. Anyone with it can take over your
+        profile.
       </p>
       <textarea
         ref={ref}
@@ -568,10 +615,16 @@ function Birthday({ value, change, invalid }) {
             />
           </label>
         ))}
-        <button aria-label="Clear birthday" onClick={() => put(["", "", ""])}>
-          <i className="fas fa-xmark" />
-        </button>
       </div>
+      {parts.some(Boolean) && (
+        <button
+          type="button"
+          className="clearDate"
+          onClick={() => put(["", "", ""])}
+        >
+          Clear date
+        </button>
+      )}
       {bad && parts[2].length === 4 && (
         <small role="alert">Check the date and year.</small>
       )}
@@ -579,7 +632,18 @@ function Birthday({ value, change, invalid }) {
   );
 }
 export default function Create() {
-  const [form, setForm] = useState(EMPTY);
+  const [mode, modeTo] = useState("login");
+  const [password, pw] = useState(""),
+    [confirm, again] = useState("");
+  const [more, expand] = useState(false);
+  function resetLogin(next) {
+    modeTo(next);
+    pw("");
+    again("");
+    setCode("");
+    setAccessMessage("");
+  }
+  const [form, setForm] = useState(() => normalise(EMPTY));
   const [saved, setSaved] = useState(null);
 
   const [view, setView] = useState("loading");
@@ -602,6 +666,44 @@ export default function Create() {
   const [linkError, setLinkError] = useState("");
   const [issued, setIssued] = useState("");
   const [accessMessage, setAccessMessage] = useState("");
+  const passwords = (
+    <>
+      <label>
+        {mode === "restore" ? "New password" : "Password"}
+        <input
+          type="password"
+          maxLength={128}
+          autoComplete={
+            restoreOpen && mode === "login"
+              ? "current-password"
+              : "new-password"
+          }
+          value={password}
+          onChange={(e) => pw(e.target.value)}
+          required
+        />
+      </label>
+      {(!restoreOpen || mode !== "login") && (
+        <>
+          <label>
+            Confirm password
+            <input
+              type="password"
+              maxLength={128}
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => again(e.target.value)}
+              required
+            />
+          </label>
+          <p className="hint">
+            Use at least 12 characters. Sign-in is tied to this network’s public
+            IP. Save your recovery key in case it changes.
+          </p>
+        </>
+      )}
+    </>
+  );
   async function access(action) {
     setBusy("access");
     setAccessMessage("");
@@ -611,12 +713,16 @@ export default function Create() {
       const result = await post("/api/access", {
         username: action === "issue" ? saved.username : restoreName,
         action,
-        key: code,
+        key: code.trim(),
+        password,
+        confirm,
       });
       if (action === "issue") {
         setIssued(result.key);
         return;
       }
+      if (result.recoveryKey) setIssued(result.recoveryKey);
+      resetLogin("login");
       const data = normalise(result.profile);
       setForm(data);
       setSaved(data);
@@ -629,8 +735,8 @@ export default function Create() {
       setConfirmDelete(false);
       setNote(
         write(KEY, data)
-          ? "Access restored. Save a fresh recovery key."
-          : "Access restored. This browser could not save the shortcut.",
+          ? "Signed in."
+          : "Signed in. This browser could not save the shortcut.",
       );
       window.scrollTo(0, 0);
     } catch (e) {
@@ -714,18 +820,39 @@ export default function Create() {
   useEffect(() => {
     const profile = read(KEY);
 
-    if (profile?.username) {
-      const restored = normalise(profile);
-
-      setSaved(restored);
-      setForm(restored);
-      setView("home");
-
-      return;
-    }
-
     const query = new URLSearchParams(window.location.search);
-
+    if (profile?.username && !query.has("login")) {
+      let active = true;
+      post("/api/access", { username: profile.username, action: "resume" })
+        .then((result) => {
+          if (!active) return;
+          if (result.needsPassword) {
+            setRestoreName(profile.username);
+            resetLogin("setup");
+            setRestoreOpen(true);
+            setView("form");
+            return;
+          }
+          const data = normalise(result.profile);
+          setForm(data);
+          setSaved(data);
+          setView("home");
+        })
+        .catch(() => {
+          if (active) {
+            setView("form");
+            setRestoreName(profile.username);
+            setRestoreOpen(true);
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }
+    if (query.has("login")) {
+      setRestoreName(profile?.username || "");
+      setRestoreOpen(true);
+    }
     const username = clean(query.get("username"));
 
     const draft = read(DRAFT);
@@ -743,18 +870,16 @@ export default function Create() {
   /* DRAFT AUTOSAVE */
 
   useEffect(() => {
-    if (view !== "form" || editing) return;
-
-    setDraftStatus("Saving…");
+    if (view !== "form" || editing || restoreOpen) return;
 
     const timer = setTimeout(() => {
       const success = write(DRAFT, form);
 
-      setDraftStatus(success ? "Draft saved" : "Draft couldn't be saved");
+      setDraftStatus(success ? "" : "Draft couldn't be saved");
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [form, view, editing]);
+  }, [form, view, editing, restoreOpen]);
 
   /* USERNAME CHECK */
 
@@ -814,6 +939,18 @@ export default function Create() {
     };
   }, [form.username, editing, view, retryCheck]);
 
+  useEffect(() => {
+    if (view !== "home") return;
+    const reload = () => {
+      if (!document.hidden) setRefreshStats((v) => v + 1);
+    };
+    window.addEventListener("focus", reload);
+    const timer = setInterval(reload, 60000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", reload);
+    };
+  }, [view]);
   /* ANALYTICS */
 
   useEffect(() => {
@@ -890,7 +1027,7 @@ export default function Create() {
         interests: Object.fromEntries(
           categories.map((k) => [
             k,
-            form.interests[k]
+            (form.interests[k] || [])
               .join(",")
               .split(",")
               .map((a) => a.trim())
@@ -906,8 +1043,8 @@ export default function Create() {
       patch({
         aboutme: data.bio.slice(0, 300),
       });
-    } catch {
-      setError("AI couldn't write your bio. Try again or write your own.");
+    } catch (e) {
+      setError(e.message || "Could not connect to the bio writer.");
     } finally {
       setBusy("");
     }
@@ -996,6 +1133,12 @@ export default function Create() {
   async function publish() {
     if (busy || !ready) return;
 
+    if (!editing && (password.trim().length < 12 || password !== confirm)) {
+      setError(
+        "Choose a password of at least 12 characters and enter it twice.",
+      );
+      return;
+    }
     setBusy("publish");
     setError("");
 
@@ -1014,6 +1157,7 @@ export default function Create() {
       const result = await post("/api/create", {
         ...data,
         _isEditing: editing,
+        ...(!editing ? { password, confirm } : {}),
       });
 
       const profile = normalise({
@@ -1024,6 +1168,8 @@ export default function Create() {
           result.url || window.location.origin + "/" + data.username,
       });
 
+      pw("");
+      again("");
       const stored = write(KEY, profile);
 
       if (stored) {
@@ -1129,13 +1275,13 @@ export default function Create() {
       setIssued("");
       setSaved(null);
       setStats(null);
-      setForm(EMPTY);
+      setForm(normalise(EMPTY));
       setConfirmDelete(false);
       setStep(0);
       setNote("");
       setView("form");
     } catch {
-      setError("Couldn’t delete. Restore editing access and try again.");
+      setError("Couldn’t delete. Log in again and retry.");
     } finally {
       setBusy("");
     }
@@ -1177,63 +1323,128 @@ export default function Create() {
               Linkitin
             </a>
 
-            {view === "form" && (
-              <span className="saved">
-                <i className="fas fa-check" />
-                {editing ? "Editing page" : draftStatus}
-              </span>
+            {view === "form" && !editing && (
+              <button
+                className="restoreTrigger"
+                onClick={() => {
+                  resetLogin("login");
+                  setRestoreOpen(true);
+                }}
+              >
+                Log in
+              </button>
+            )}
+            {view === "home" && (
+              <button
+                className="restoreTrigger"
+                disabled={!!busy}
+                onClick={async () => {
+                  try {
+                    await post("/api/access", { action: "clear" });
+                    write(KEY, null);
+                    window.location.replace("/");
+                  } catch {
+                    setError("Could not log out. Try again.");
+                  }
+                }}
+              >
+                Log out
+              </button>
             )}
           </header>
-          {((step === 0 && view === "form") || view === "home") && (
-            <button
-              className="restoreTrigger"
-              onClick={() => {
-                setAccessMessage("");
-                setRestoreOpen(true);
-              }}
-            >
-              <i className="fas fa-key" /> Restore profile
-            </button>
+          {draftStatus && view === "form" && (
+            <small role="status">{draftStatus}</small>
           )}
           {restoreOpen && (
             <Modal
-              title="Restore your profile"
+              title={
+                mode === "setup"
+                  ? "Secure your page"
+                  : mode === "restore"
+                    ? "Reset your password"
+                    : "Welcome back"
+              }
               close={() => {
-                setRestoreOpen(false);
-                setCode("");
+                if (!busy) {
+                  setRestoreOpen(false);
+                  resetLogin("login");
+                }
               }}
             >
-              <p>
-                On your original browser, enter just your username. On another
-                device, use your one-time key to move editing access here.
-              </p>
-              <label>
-                Username
-                <input
-                  value={restoreName}
-                  autoCapitalize="none"
-                  placeholder="yourname"
-                  onChange={(e) => setRestoreName(clean(e.target.value))}
-                />
-              </label>
-              <label>
-                Recovery key
-                <input
-                  type="password"
-                  autoComplete="off"
-                  placeholder="Paste key if switching devices"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.trim())}
-                />
-              </label>
-              <p role="status">{accessMessage}</p>
-              <button
-                className="primary"
-                disabled={!!busy || restoreName.length < 3}
-                onClick={() => access(code ? "restore" : "resume")}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!busy) access(mode);
+                }}
               >
-                Restore profile
-              </button>
+                <p>
+                  {mode === "setup"
+                    ? "Create a password for your existing profile."
+                    : mode === "restore"
+                      ? "Use your saved key to set a new password and register this network."
+                      : "Log in from the same public IP you used when setting your password."}
+                </p>
+                <label>
+                  Username
+                  <input
+                    autoComplete="username"
+                    required
+                    readOnly={mode === "setup"}
+                    autoCapitalize="none"
+                    value={restoreName}
+                    onChange={(e) => setRestoreName(clean(e.target.value))}
+                  />
+                </label>
+                {mode === "restore" && (
+                  <label>
+                    Recovery key
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={code}
+                      required
+                      onChange={(e) => setCode(e.target.value)}
+                    />
+                  </label>
+                )}
+                {passwords}
+                {accessMessage && (
+                  <p role="alert" className="error">
+                    {accessMessage}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={!!busy || restoreName.length < 3}
+                >
+                  {busy
+                    ? "Please wait…"
+                    : mode === "login"
+                      ? "Log in"
+                      : "Save password"}
+                </button>
+                <button
+                  type="button"
+                  className="textBtn"
+                  disabled={!!busy}
+                  onClick={() =>
+                    resetLogin(mode === "restore" ? "login" : "restore")
+                  }
+                >
+                  {mode === "restore" ? "Back to login" : "Use a recovery key"}
+                </button>
+                {mode === "login" && (
+                  <button
+                    className="textBtn"
+                    type="button"
+                    disabled={!!busy}
+                    onClick={() => resetLogin("setup")}
+                  >
+                    Set a password on my original device
+                  </button>
+                )}
+              </form>
             </Modal>
           )}
           {issued && <KeyDialog value={issued} close={() => setIssued("")} />}
@@ -1330,6 +1541,7 @@ export default function Create() {
                     {[
                       ["Profile views", stats.views],
                       ["Link clicks", stats.linkClicks],
+                      ["Social clicks", stats.socialClicks],
                       ["Song opens", stats.spotifyPlays],
                       ["Share actions", stats.shares],
                       ["Itin score", stats.itinScore],
@@ -1347,7 +1559,64 @@ export default function Create() {
               </div>
 
               <div className="subsection">
-                <h3>Editing access</h3>
+                {stats && !stats.unavailable && (
+                  <section className="detailStats">
+                    <h3>Where visitors go</h3>
+                    <p className="hint">
+                      Views count once per browser and network each day. Clicks
+                      and song opens count each tap. Breakdowns start with this
+                      update.
+                    </p>
+                    {[
+                      [
+                        "Social apps",
+                        Object.entries({
+                          ...Object.fromEntries(
+                            Object.keys(saved.socialProfiles || {})
+                              .filter((k) => saved.socialProfiles[k])
+                              .map((k) => [k, 0]),
+                          ),
+                          ...stats.apps,
+                        }).map(([k, n]) => [
+                          PLAT[k]?.[3] || k,
+                          n,
+                          PLAT[k]?.[0],
+                        ]),
+                      ],
+                      [
+                        "Current links",
+                        (stats.destinations || []).map((x) => [
+                          x.title,
+                          x.count,
+                          "fas fa-link",
+                        ]),
+                      ],
+                    ].map(([label, rows]) => (
+                      <div key={label}>
+                        <h4>{label}</h4>
+                        {!rows.length && (
+                          <p className="hint">None added yet.</p>
+                        )}
+                        {rows
+                          .sort((a, b) => b[1] - a[1])
+                          .map(([title, n, icon], i) => (
+                            <div key={i} className="countRow">
+                              <i className={icon} />
+                              <span>{title}</span>
+                              <b>{Number(n).toLocaleString()}</b>
+                              <meter
+                                min="0"
+                                max={Math.max(1, ...rows.map((x) => x[1]))}
+                                value={n}
+                                aria-label={title}
+                              />
+                            </div>
+                          ))}
+                      </div>
+                    ))}
+                  </section>
+                )}
+                <h3>Account access</h3>
                 <p className="hint">
                   Creating a new key cancels the previous one.
                 </p>
@@ -1360,8 +1629,8 @@ export default function Create() {
                 </button>
 
                 <p className="hint">
-                  Keep this browser's site data to retain your saved editing
-                  details.
+                  Use your recovery key if your IP address changes or you forget
+                  your password.
                 </p>
 
                 {!confirmDelete ? (
@@ -1372,8 +1641,12 @@ export default function Create() {
                     Delete my page
                   </button>
                 ) : (
-                  <>
-                    <p className="error">Permanently delete this profile?</p>
+                  <div className="deleteBox">
+                    <h3>Delete your page?</h3>
+                    <p>
+                      Your profile, links and analytics will be permanently
+                      removed. This cannot be undone.
+                    </p>
 
                     <div className="inline">
                       <button
@@ -1388,10 +1661,10 @@ export default function Create() {
                         disabled={Boolean(busy)}
                         onClick={remove}
                       >
-                        Confirm deletion
+                        Delete permanently
                       </button>
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
             </section>
@@ -1549,31 +1822,6 @@ export default function Create() {
                       them.
                     </p>
                     <div className="subsection">
-                      <h3>Set the mood</h3>
-                      <div className="chips">
-                        {Object.entries(moods).map(([label, c]) => (
-                          <button
-                            className="chip"
-                            key={label}
-                            aria-pressed={form.mood === label}
-                            style={{
-                              background:
-                                "linear-gradient(110deg," +
-                                c[0] +
-                                "," +
-                                c[1] +
-                                ")",
-                              outline:
-                                form.mood === label
-                                  ? "2px solid " + c[2]
-                                  : "none",
-                            }}
-                            onClick={() => patch({ mood: label })}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
                       <button
                         className="switch"
                         role="switch"
@@ -1585,6 +1833,17 @@ export default function Create() {
                     </div>
 
                     <Spotify form={form} patch={patch} />
+                    <label>
+                      Favourite artist (optional)
+                      <input
+                        maxLength={100}
+                        value={form.favouriteArtist || ""}
+                        placeholder="Artist or band name"
+                        onChange={(e) =>
+                          patch({ favouriteArtist: e.target.value })
+                        }
+                      />
+                    </label>
                   </>
                 )}
 
@@ -1661,7 +1920,7 @@ export default function Create() {
                             <input
                               placeholder={example}
                               maxLength={100}
-                              value={form.interests[k].join(", ")}
+                              value={(form.interests[k] || []).join(", ")}
                               onChange={(e) =>
                                 patchInterest({
                                   [k]: e.target.value ? [e.target.value] : [],
@@ -1836,29 +2095,39 @@ export default function Create() {
                 {step === 3 && (
                   <>
                     <div className="templateStrip" aria-label="Link shortcuts">
-                      {[TEMPLATES.at(-1), ...TEMPLATES.slice(0, -1)].map(
-                        ([title, icon]) => (
-                          <button
-                            key={title}
-                            aria-pressed={link.icon === icon}
-                            onClick={() => {
-                              setLinkError("");
-                              setLink({
-                                ...link,
-                                title: title === "Custom link" ? "" : title,
-                                icon,
-                              });
-                            }}
-                          >
-                            <i className={icon} />
-                            {title}
-                          </button>
-                        ),
-                      )}
+                      {[
+                        TEMPLATES.at(-1),
+                        ...TEMPLATES.slice(0, more ? -1 : 5),
+                      ].map(([title, icon]) => (
+                        <button
+                          key={title}
+                          aria-pressed={
+                            link.icon === icon &&
+                            (title === "Custom link" || link.title === title)
+                          }
+                          onClick={() => {
+                            setLinkError("");
+                            setLink({
+                              ...link,
+                              title: title === "Custom link" ? "" : title,
+                              icon,
+                            });
+                          }}
+                        >
+                          <i className={icon} />
+                          {title}
+                        </button>
+                      ))}
                     </div>
-                    <p className="hint">
-                      Swipe through shortcuts or paste any website below.
-                    </p>
+                    <button
+                      className="textBtn"
+                      aria-expanded={more}
+                      onClick={() => expand(!more)}
+                    >
+                      {more
+                        ? "Show fewer shortcuts"
+                        : "Show all " + TEMPLATES.length + " shortcuts"}
+                    </button>
                     <label>
                       Link title
                       <input
@@ -2067,7 +2336,7 @@ export default function Create() {
                         ["Photo", form.avatar ? "Added" : "", 0],
                         ["Location", form.location, 0],
                         ["Birthday", form.dob, 0],
-                        ["Mood", form.mood, 0],
+                        ["Favourite artist", form.favouriteArtist, 0],
                         ["Greeting", form.greeting ? "On" : "Off", 0],
                         ["Song", form.favSong, 0],
                         ["Badge", role, 1],
@@ -2095,6 +2364,12 @@ export default function Create() {
                       before sharing it.
                     </p>
 
+                    {!editing && (
+                      <section className="subsection">
+                        <h3>Secure your profile</h3>
+                        {passwords}
+                      </section>
+                    )}
                     {!ready && (
                       <p className="error">
                         Add your full name and confirm an available username
@@ -2984,4 +3259,39 @@ body{
 .editor .stats strong{font-size:29px}
 .editor .stats small{font-size:14px;color:#59505c}
 .editor .renew{margin:16px 0 30px}
+.editor{--accent:#235793;--heading:"DM Sans Variable",sans-serif;color:#191d25}
+.editor .editorBg{background:linear-gradient(#edf4fb,white);height:325px}
+.editor .wrap{max-width:660px;overflow-wrap:anywhere}
+.editor header{display:flex;align-items:center;justify-content:space-between;padding:24px 0}
+.editor .restoreTrigger,.editor .textBtn{color:#1a508c}
+.editor .restoreTrigger{padding:9px 18px;border-radius:40px;background:#fff;border:1px solid #dde4ed}
+.editor .stepBody h1,.editor .dashboard h1{font:680 clamp(33px,7vw,48px)/1.09 var(--heading);letter-spacing:-.045em;text-wrap:balance}
+.editor .accessBox{background:white}
+.editor .accessBox form>button{display:block;width:100%;margin:14px auto 0;min-height:44px}
+.editor .accessBox form>.primary,.editor .primary{background:#182538;color:white;box-shadow:none;border-radius:18px}
+.editor .photo{transform:none;background:#f2f6fa!important;border:1px solid #dce4ed!important;box-shadow:none;border-radius:32px}
+.editor .photo>i,.editor .accessBox i,.editor .aiButton{color:#245586}
+.editor .aiButton{background:#edf4ff;border-color:#d4e3f6}
+.editor .birth>div{grid-template-columns:1fr 1fr 1.3fr}
+.editor .birth .clearDate{display:block;margin-left:auto;color:#295988;font-size:14px;height:40px}
+.editor .templateStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr));overflow:visible}
+.editor .templateStrip button{display:flex;align-items:center;text-align:left;width:100%;min-width:0;padding:14px 10px;min-height:60px;background:#f3f6f9;color:#29394e;border-radius:15px}
+.editor .templateStrip i{width:24px;text-align:center;font-size:17px}
+.editor .templateStrip button[aria-pressed=true]{background:#dceaff;color:#143f72}
+.editor .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.editor .stats>div{background:#f3f6f9;border:0;box-shadow:none;text-align:left;border-radius:18px;padding:19px}
+.editor .stats strong{font-size:clamp(24px,5vw,34px);font-weight:640;color:#152638}
+.detailStats{margin-bottom:36px;text-align:left}
+.countRow{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:6px 10px;margin:16px 0;font-size:15px}
+.countRow meter{width:100%;height:9px;grid-column:2/-1;appearance:none;background:#edf1f6;border:0;border-radius:8px}
+.countRow meter::-webkit-meter-bar{background:#edf1f6;border:0}
+.countRow meter::-webkit-meter-optimum-value{background:#426794;border-radius:9px}
+.editor .danger{font-weight:650;color:#9c2623;min-height:46px;margin-top:15px;padding:10px 16px;background:#fff3f1;border-radius:16px}
+.editor .deleteBox{background:#fff6f4;border-radius:22px;padding:20px;margin-top:22px;text-align:left}
+.editor .deleteBox p{margin:10px 0 16px;color:#624744}
+.editor .deleteBox .inline{display:flex;gap:8px;flex-wrap:wrap}
+.editor .deleteBox .inline button{flex:1;margin:0;min-width:126px}
+.editor .deleteBox .danger{background:#a22420;color:white!important}
+@media(min-width:540px){.editor .stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 `;
