@@ -50,17 +50,19 @@ import { roles as ROLES, PLAT, roleInfo, categories } from "../lib/design";
 import QR from "../components/QR";
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
-  skills: "Design, coding",
-  hobbies: "Drawing, reading",
-  sports: "Cricket",
-  colours: "Midnight blue",
-  food: "Dosa",
-  music: "Indie pop",
-  movies: "Interstellar",
-  games: "Chess",
-  places: "Coorg",
-  vibes: "Quiet, curious",
-  passions: "Conservation",
+  skills: "Your skills",
+  hobbies: "Your hobbies",
+  sports: "Sports you follow",
+  iplTeam: "Your favourite IPL team",
+  food: "Your favourite food",
+  music: "Music you love",
+  movies: "Your favourite films",
+  books: "Your favourite books",
+  games: "Games you play",
+  places: "Places you love",
+  vibes: "Your personality",
+  passions: "What matters to you",
+  goals: "Your next goal",
 };
 const TEMPLATES = [
   ["My portfolio", "fas fa-briefcase"],
@@ -345,6 +347,7 @@ function SpotifyPaste({ url, choose }) {
   );
 }
 function Spotify({ form, patch }) {
+  const [replacing, replace] = useState(false);
   const [query, setQuery] = useState("");
   const [tracks, setTracks] = useState([]);
   const [message, setMessage] = useState("");
@@ -412,13 +415,14 @@ function Spotify({ form, patch }) {
       favSongImage: artwork(track),
     });
 
+    replace(false);
     setQuery("");
     setTracks([]);
     setMessage("");
   }
 
   return (
-    <div className="subsection">
+    <div className="subsection songPicker">
       <h3>
         <i className="fab fa-spotify" />
         Favourite song
@@ -426,7 +430,7 @@ function Spotify({ form, patch }) {
 
       <p className="hint">Choose the song you have on repeat.</p>
 
-      {form.favSong ? (
+      {form.favSong && !replacing ? (
         <div className="song">
           <Cover src={form.favSongImage} />
 
@@ -438,15 +442,26 @@ function Spotify({ form, patch }) {
           <button
             type="button"
             className="textBtn"
-            onClick={() => choose(null)}
+            onClick={() => replace(true)}
           >
             Change
           </button>
         </div>
       ) : (
         <>
+          {replacing && (
+            <PickerActions
+              cancel={() => {
+                replace(false);
+                setQuery("");
+              }}
+              remove={() => choose(null)}
+            />
+          )}
           <input
-            placeholder="Search or paste a Spotify track URL"
+            type="search"
+            autoComplete="off"
+            placeholder="Search songs or paste a Spotify link"
             aria-label="Search Spotify"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -478,8 +493,12 @@ function Spotify({ form, patch }) {
                     {track.artist ||
                       track.artists?.map((a) => a.name).join(", ")}
                   </small>
+                  <small>
+                    {[track.album !== track.name && track.album, track.year]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
                 </span>
-
                 <i className="fas fa-plus" />
               </button>
             ))}
@@ -527,7 +546,20 @@ function Modal({ title, close, children }) {
     </dialog>
   );
 }
+function PickerActions({ cancel, remove }) {
+  return (
+    <div className="pickerActions">
+      <button type="button" onClick={cancel}>
+        Cancel
+      </button>
+      <button type="button" onClick={remove}>
+        Remove selection
+      </button>
+    </div>
+  );
+}
 function ArtistPicker({ form, patch }) {
+  const [replacing, replace] = useState(false);
   const [query, set] = useState(""),
     [results, found] = useState([]),
     [status, say] = useState("");
@@ -554,7 +586,7 @@ function ArtistPicker({ form, patch }) {
         }
       } catch {
         if (!controller.signal.aborted)
-          say("Spotify search is unavailable. You can still save the name.");
+          say("Artist search is unavailable. Please try again later.");
       }
     }, 360);
     return () => {
@@ -563,6 +595,7 @@ function ArtistPicker({ form, patch }) {
     };
   }, [query]);
   function pick(item) {
+    replace(false);
     patch({
       favouriteArtist: item?.name || "",
       artistId: item?.id || "",
@@ -574,19 +607,36 @@ function ArtistPicker({ form, patch }) {
   return (
     <section className="subsection artists">
       <h3>Favourite artist</h3>
-      {form.favouriteArtist ? (
+      {form.favouriteArtist && !replacing ? (
         <div className="song">
           <Cover src={form.artistImage} />
           <div className="grow">
             <b>{form.favouriteArtist}</b>
-            <small>{form.artistId ? "Spotify artist" : "Name only"}</small>
+            <small>
+              {form.artistId
+                ? "Spotify artist"
+                : "Select an artist to add a photo"}
+            </small>
           </div>
-          <button type="button" className="textBtn" onClick={() => pick(null)}>
+          <button
+            type="button"
+            className="textBtn"
+            onClick={() => replace(true)}
+          >
             Change
           </button>
         </div>
       ) : (
         <>
+          {replacing && (
+            <PickerActions
+              cancel={() => {
+                replace(false);
+                set("");
+              }}
+              remove={() => pick(null)}
+            />
+          )}
           <input
             type="search"
             aria-label="Search Spotify artists"
@@ -608,20 +658,14 @@ function ArtistPicker({ form, patch }) {
                 onClick={() => pick(item)}
               >
                 <Cover src={item.image} />
-                <span className="grow">{item.name}</span>
+                <span className="grow">
+                  <b>{item.name}</b>
+                  <small>{item.genres?.join(" · ") || "Spotify artist"}</small>
+                </span>
                 <i className="fas fa-plus" />
               </button>
             ))}
           </div>
-          {query.trim() && (
-            <button
-              className="textBtn"
-              type="button"
-              onClick={() => pick({ name: query.trim() })}
-            >
-              Use name only · {query.trim()}
-            </button>
-          )}
         </>
       )}
     </section>
@@ -704,6 +748,62 @@ function Birthday({ value, change, invalid }) {
     </fieldset>
   );
 }
+function Activity({ stats, saved }) {
+  const apps = {
+    ...Object.fromEntries(
+      Object.keys(saved.socialProfiles || {})
+        .filter((k) => saved.socialProfiles[k])
+        .map((k) => [k, 0]),
+    ),
+    ...stats.apps,
+  };
+  const fmt = (n) => Number(n || 0).toLocaleString();
+  return (
+    <section className="activityPanel">
+      <dl>
+        {[
+          ["Views", stats.views],
+          ["Link taps", stats.linkClicks],
+          ["Social taps", stats.socialClicks],
+          ["Song opens", stats.spotifyPlays],
+          ["Shares", stats.shares],
+          ["Itin score", stats.itinScore],
+        ].map(([label, n]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{fmt(n)}</dd>
+          </div>
+        ))}
+      </dl>
+      {!!Object.keys(apps).length && (
+        <div className="appTotals" aria-label="Clicks by social app">
+          {Object.entries(apps)
+            .sort((a, b) => b[1] - a[1])
+            .map(([k, n]) => (
+              <span key={k} title={PLAT[k]?.[3] || k}>
+                <i
+                  aria-hidden="true"
+                  className={PLAT[k]?.[0] || "fas fa-link"}
+                />
+                <span>{PLAT[k]?.[3] || k}</span>
+                <b>{fmt(n)}</b>
+              </span>
+            ))}
+        </div>
+      )}
+      {!!stats.destinations?.length && (
+        <details>
+          <summary>Clicks by link</summary>
+          {stats.destinations.map((l, i) => (
+            <p key={i}>
+              {l.title} <b>{fmt(l.count)}</b>
+            </p>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
 export default function Create() {
   const [mode, modeTo] = useState("login");
   const [password, pw] = useState(""),
@@ -738,6 +838,7 @@ export default function Create() {
   const [dateError, setDateError] = useState(false);
   const [linkError, setLinkError] = useState("");
 
+  const [expoError, expoFail] = useState("");
   const [accessMessage, setAccessMessage] = useState("");
   const passwords = (
     <>
@@ -745,6 +846,7 @@ export default function Create() {
         Password
         <input
           type="password"
+          id="account-password"
           name="password"
           autoComplete={mode === "login" ? "current-password" : "new-password"}
           value={password}
@@ -758,6 +860,7 @@ export default function Create() {
             Confirm password
             <input
               type="password"
+              id="confirm-password"
               name="confirmation"
               autoComplete="new-password"
               value={confirm}
@@ -772,14 +875,14 @@ export default function Create() {
       )}
     </>
   );
-  async function access(action) {
+  async function access(action, username, password, confirm) {
     setBusy("access");
     setAccessMessage("");
 
     setError("");
     try {
       const result = await post("/api/access", {
-        username: restoreName,
+        username,
         action,
 
         password,
@@ -1073,12 +1176,12 @@ export default function Create() {
     )
       return;
 
+    expoFail("");
     setBusy("bio");
     setError("");
 
     try {
       const data = await post("/api/bio", {
-        name: form.name,
         role,
         about: form.bio,
         interests: Object.fromEntries(
@@ -1098,10 +1201,12 @@ export default function Create() {
       }
 
       patch({
-        aboutme: data.bio.slice(0, 300),
+        aboutme: data.bio.slice(0, 500),
       });
     } catch (e) {
-      setError(e.message || "Could not connect to the bio writer.");
+      expoFail(
+        "Expo is unavailable right now. Write your own About me or try again later.",
+      );
     } finally {
       setBusy("");
     }
@@ -1136,6 +1241,10 @@ export default function Create() {
         id: link.id || Date.now(),
       };
 
+      if (form.links.some((x) => x.id !== link.id && x.url === item.url)) {
+        setLinkError("That link is already on your page.");
+        return false;
+      }
       const updated = link.id
         ? form.links.map((l) => (l.id === link.id ? item : l))
         : [...form.links, item];
@@ -1170,24 +1279,9 @@ export default function Create() {
   const ready =
     validUsername && form.username.length >= 3 && form.name.trim().length > 0;
 
-  const checks = [
-    form.username,
-    form.name.trim(),
-    form.avatar,
-    form.aboutme,
-    role,
-    form.favSong,
-    Object.values(form.socialProfiles).some(Boolean),
-    form.links.length,
-  ];
-
-  const completion = Math.round(
-    (checks.filter(Boolean).length / checks.length) * 100,
-  );
-
   /* PUBLISH */
 
-  async function publish() {
+  async function publish(password, confirm) {
     if (busy || !ready) return;
 
     if (!editing && (!password.trim() || password !== confirm)) {
@@ -1424,12 +1518,26 @@ export default function Create() {
               }}
             >
               <form
+                method="post"
+                autoComplete="on"
+                id={mode === "login" ? "sign-in" : "sign-up"}
+                action={mode === "publish" ? "/api/create" : "/api/access"}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!busy) {
-                    if (mode === "publish") publish();
-                    else access(mode);
-                  }
+                  if (busy) return;
+                  const fields = new FormData(e.currentTarget);
+                  const uname = clean(fields.get("username") || "");
+                  const pass = fields.get("password") || "",
+                    repeat = fields.get("confirmation") || "";
+                  if (mode === "publish") {
+                    if (uname !== form.username) {
+                      setAccessMessage(
+                        "Use your chosen username, or close this window to edit your profile.",
+                      );
+                      return;
+                    }
+                    publish(pass, repeat);
+                  } else access(mode, uname, pass, repeat);
                 }}
               >
                 <p>
@@ -1442,10 +1550,14 @@ export default function Create() {
                 <label>
                   Username
                   <input
+                    id="account-username"
+                    type="text"
                     name="username"
+                    spellCheck={false}
+                    autoCorrect="off"
                     autoComplete="username"
                     required
-                    readOnly={mode === "publish"}
+                    maxLength={24}
                     autoCapitalize="none"
                     value={restoreName}
                     onChange={(e) => setRestoreName(clean(e.target.value))}
@@ -1457,11 +1569,7 @@ export default function Create() {
                     {accessMessage}
                   </p>
                 )}
-                <button
-                  type="submit"
-                  className="primary"
-                  disabled={!!busy || restoreName.length < 3}
-                >
+                <button type="submit" className="primary" disabled={!!busy}>
                   {busy
                     ? "Please wait…"
                     : mode === "login"
@@ -1521,7 +1629,7 @@ export default function Create() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open link <i className="fas fa-arrow-up-right-from-square" />
+                  Open <i className="fas fa-arrow-up-right-from-square" />
                 </a>
                 <button className="secondary" onClick={share}>
                   <i className="fas fa-share-nodes" />
@@ -1530,7 +1638,7 @@ export default function Create() {
 
                 <button className="secondary" onClick={copy}>
                   <i className="far fa-copy" />
-                  Copy link
+                  Copy
                 </button>
 
                 <button className="secondary" onClick={() => setQr(!qr)}>
@@ -1549,7 +1657,7 @@ export default function Create() {
                   }}
                 >
                   <i className="fas fa-pen" />
-                  Edit page
+                  Edit
                 </button>
               </div>
 
@@ -1574,85 +1682,10 @@ export default function Create() {
                 ) : stats.unavailable ? (
                   <p className="hint">Analytics are temporarily unavailable.</p>
                 ) : (
-                  <div className="stats">
-                    {[
-                      ["Profile views", stats.views],
-                      ["Link clicks", stats.linkClicks],
-                      ["Social clicks", stats.socialClicks],
-                      ["Song opens", stats.spotifyPlays],
-                      ["Share actions", stats.shares],
-                      ["Itin score", stats.itinScore],
-                    ].map(([name, value]) => (
-                      <div key={name}>
-                        <strong>
-                          {Number(value || 0).toLocaleString("en-US")}
-                        </strong>
-
-                        <small>{name}</small>
-                      </div>
-                    ))}
-                  </div>
+                  <Activity stats={stats} saved={saved} />
                 )}
               </div>
-
               <div className="subsection">
-                {stats && !stats.unavailable && (
-                  <section className="detailStats">
-                    <h3>Where visitors go</h3>
-                    <p className="hint">
-                      Views count once per browser and network each day. Clicks
-                      and song opens count each tap. Breakdowns start with this
-                      update.
-                    </p>
-                    {[
-                      [
-                        "Social apps",
-                        Object.entries({
-                          ...Object.fromEntries(
-                            Object.keys(saved.socialProfiles || {})
-                              .filter((k) => saved.socialProfiles[k])
-                              .map((k) => [k, 0]),
-                          ),
-                          ...stats.apps,
-                        }).map(([k, n]) => [
-                          PLAT[k]?.[3] || k,
-                          n,
-                          PLAT[k]?.[0],
-                        ]),
-                      ],
-                      [
-                        "Current links",
-                        (stats.destinations || []).map((x) => [
-                          x.title,
-                          x.count,
-                          "fas fa-link",
-                        ]),
-                      ],
-                    ].map(([label, rows]) => (
-                      <div key={label}>
-                        <h4>{label}</h4>
-                        {!rows.length && (
-                          <p className="hint">None added yet.</p>
-                        )}
-                        {rows
-                          .sort((a, b) => b[1] - a[1])
-                          .map(([title, n, icon], i) => (
-                            <div key={i} className="countRow">
-                              <i className={icon} />
-                              <span>{title}</span>
-                              <b>{Number(n).toLocaleString()}</b>
-                              <meter
-                                min="0"
-                                max={Math.max(1, ...rows.map((x) => x[1]))}
-                                value={n}
-                                aria-label={title}
-                              />
-                            </div>
-                          ))}
-                      </div>
-                    ))}
-                  </section>
-                )}
                 <h3>Manage profile</h3>
                 {!confirmDelete ? (
                   <button
@@ -1913,16 +1946,18 @@ export default function Create() {
                     </div>
 
                     <div className="subsection">
-                      <h3>Notes for your bio</h3>
+                      <h3>About me</h3>
                       <p className="hint">
-                        Optional. These notes stay in your local draft until you
-                        ask Groq to write a bio. Only the public biography below
-                        appears on your page.
+                        Expo by Samartha GS can turn a few details into a
+                        personal introduction. Fill in any fields you like. Only
+                        your finished bio appears on your page.
                       </p>
                       <div className="noteFields">
                         {Object.entries(INTERESTS).map(([k, example]) => (
                           <label key={k}>
-                            {k[0].toUpperCase() + k.slice(1)}
+                            {k === "iplTeam"
+                              ? "IPL team"
+                              : k[0].toUpperCase() + k.slice(1)}
                             <input
                               placeholder={example}
                               maxLength={100}
@@ -1941,7 +1976,7 @@ export default function Create() {
                         <input
                           value={form.bio}
                           maxLength={160}
-                          placeholder="I love coding, music and travelling"
+                          placeholder="What would you like people to know?"
                           onChange={(e) => patch({ bio: e.target.value })}
                         />
                       </label>
@@ -1959,23 +1994,32 @@ export default function Create() {
                         <i className="fas fa-wand-magic-sparkles" />
 
                         {busy === "bio"
-                          ? "Writing your bio…"
-                          : "Write my bio with AI"}
+                          ? "Expo is writing…"
+                          : "Write About me with Expo"}
                       </button>
 
+                      {expoError && (
+                        <p role="alert" className="error">
+                          {expoError}
+                        </p>
+                      )}
                       <label>
-                        Public biography
+                        Your About me
                         <textarea
-                          rows={5}
-                          maxLength={300}
+                          rows={7}
+                          readOnly={busy === "bio"}
+                          maxLength={500}
                           value={form.aboutme}
                           placeholder="Write your introduction here"
-                          onChange={(e) => patch({ aboutme: e.target.value })}
+                          onChange={(e) => {
+                            expoFail("");
+                            patch({ aboutme: e.target.value });
+                          }}
                         />
                       </label>
 
                       <p className="characterCount">
-                        {form.aboutme.length}/300
+                        {form.aboutme.length}/500
                       </p>
 
                       <p className="hint">
@@ -2139,7 +2183,7 @@ export default function Create() {
                       <input
                         value={link.title}
                         maxLength={60}
-                        placeholder="Optional · defaults to website name"
+                        placeholder="What should visitors see?"
                         onChange={(e) =>
                           setLink({
                             ...link,
@@ -2154,7 +2198,7 @@ export default function Create() {
                       <input
                         inputMode="url"
                         value={link.url}
-                        placeholder="https://example.com"
+                        placeholder="Paste your link"
                         autoCapitalize="none"
                         onChange={(e) =>
                           setLink({
@@ -2245,6 +2289,11 @@ export default function Create() {
 
                     <div className="subsection">
                       <h3>Your links · {form.links.length}</h3>
+                      {!form.links.length && (
+                        <p className="hint">
+                          Your first link will appear here.
+                        </p>
+                      )}
 
                       {form.links.map((item, index) => (
                         <div key={item.id} className="linkItem">
@@ -2325,50 +2374,84 @@ export default function Create() {
 
                 {step === 4 && (
                   <>
-                    <div className="completion">
-                      <strong>{completion}%</strong>
-
-                      <span>Profile completeness</span>
-                    </div>
-
-                    <div className="progress">
-                      <div style={{ width: completion + "%" }} />
-                    </div>
-
-                    <div className="review">
+                    <div className="pageCheck">
+                      <button className="checkHero" onClick={() => go(0)}>
+                        {form.avatar ? (
+                          <img alt="" src={form.avatar} />
+                        ) : (
+                          <span>{form.name.slice(0, 1)}</span>
+                        )}
+                        <div>
+                          <strong>{form.name}</strong>
+                          <small>linkitin.site/{form.username}</small>
+                        </div>
+                        <i className="fas fa-pen" />
+                      </button>
                       {[
-                        ["Name", form.name, 0],
-                        ["Username", form.username, 0],
-                        ["Photo", form.avatar ? "Added" : "", 0],
                         ["Location", form.location, 0],
                         ["Birthday", form.dob, 0],
-                        ["Favourite artist", form.favouriteArtist, 0],
-                        ["Song", form.favSong, 0],
                         ["Badge", role, 1],
-                        ["Bio", form.aboutme, 1],
+                        ["About me", form.aboutme, 1],
                         [
-                          "Socials",
-                          Object.values(form.socialProfiles).filter(Boolean)
-                            .length + " connected",
-                          2,
+                          "Song",
+                          [form.favSong, form.favArtist]
+                            .filter(Boolean)
+                            .join(" · "),
+                          0,
                         ],
-                        ["Links", form.links.length + " links", 3],
-                      ].map(([name, value, target]) => (
-                        <button key={name} onClick={() => go(target)}>
-                          <b>{name}</b>
-
-                          <span>{value || "Optional"}</span>
-
+                        ["Artist", form.favouriteArtist, 0],
+                      ].map(([k, v, target]) => (
+                        <button key={k} onClick={() => go(target)}>
+                          <small>{k}</small>
+                          <span>{v || "Add"}</span>
                           <i className="fas fa-chevron-right" />
                         </button>
                       ))}
+                      <button onClick={() => go(2)}>
+                        <small>Socials</small>
+                        <span>
+                          {Object.entries(form.socialProfiles)
+                            .filter(([, v]) => v)
+                            .map(([k, v]) => (
+                              <span className="reviewSocial" key={k}>
+                                <i className={PLAT[k]?.[0]} />
+                                {PLAT[k]?.[3] || k} · {v}
+                              </span>
+                            ))}
+                          {!Object.values(form.socialProfiles).some(Boolean) &&
+                            "Add"}
+                        </span>
+                        <i className="fas fa-chevron-right" />
+                      </button>
+                      <button onClick={() => go(3)}>
+                        <small>Links</small>
+                        <span>
+                          {form.links.length
+                            ? form.links.map((l) => (
+                                <span className="reviewLink" key={l.id}>
+                                  <strong>{l.title}</strong>
+                                  {l.url}
+                                  <small>
+                                    {l.device === "mobile"
+                                      ? "Mobile"
+                                      : l.device === "desktop"
+                                        ? "Desktop"
+                                        : "All screens"}
+                                    {l.start
+                                      ? " · " + l.start + " – " + l.end
+                                      : ""}
+                                  </small>
+                                </span>
+                              ))
+                            : "Add"}
+                        </span>
+                        <i className="fas fa-chevron-right" />
+                      </button>
                     </div>
-
                     <p className="hint">
-                      Your profile will be publicly accessible. Review your bio
-                      before sharing it.
+                      These details appear on your public page. Your notes for
+                      Expo stay out of your profile.
                     </p>
-
                     {!ready && (
                       <p className="error">
                         Add your full name and confirm an available username
@@ -3321,4 +3404,67 @@ body{
 .editor .tracks .song:hover{background:#f4f7fa}
 .editor .tracks .song{padding:10px 7px}
 .editor .pictureWell:hover{background:#dfeaf8}
+.editor .portraitEdit{flex-direction:column;align-items:center;gap:12px;text-align:center;padding-top:10px;padding-bottom:24px}
+.editor button.pictureWell{position:relative;width:clamp(148px,43vw,176px);border-radius:32px;background:#edf1f6;color:#425065;box-shadow:inset 0 0 0 1px #dce2ea}
+.portraitEdit .picActions{justify-content:center}
+.editor .portraitEdit h3{margin-bottom:0}
+.editor .songPicker .tracks,.editor .artists .tracks{max-height:360px;scrollbar-width:thin;overscroll-behavior:contain}
+.editor .tracks .song,.editor :is(.artists,.songPicker)>.song{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid #e9edf1!important;line-height:1.3}
+.editor .tracks .song:is(:hover,:focus-visible){background:#f5f7fa}
+.editor .tracks .song:focus-visible{outline-offset:-3px}
+.editor .song .grow{overflow:hidden;text-align:left}
+.editor .song .grow :is(small,b){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.editor .song .grow small{color:#616971;font-size:13px;margin-top:3px}
+.editor .song .cover{width:48px;height:48px}
+.editor .artists .cover{border-radius:50%}
+.editor .song>i{display:grid;place-items:center;background:#f0f3f6;width:32px;height:32px;border-radius:50%;font-size:13px;flex:none}
+.pickerActions{display:flex;justify-content:space-between;gap:8px}
+.editor .pickerActions button{font-size:14px;min-height:44px;color:#234874}
+.editor .pickerActions button+button{color:#932e25}
+.editor .noteFields{grid-template-columns:repeat(auto-fit,minmax(min(100%,208px),1fr))}
+.editor .aiButton{background:#1b2738!important;color:white!important;margin-top:18px}
+.editor .chip.selected,.editor .chosenBadge{background:#edf2f8!important;color:#25394d!important;border-color:#b0bfd0!important}
+.editor .dashboardHead{display:grid;grid-template-columns:auto 1fr;text-align:left;align-items:center;gap:3px 13px;padding:12px 0}
+.editor .dashboardHead .eyebrow{display:none}
+.editor .dashboardHead :is(h1,a){grid-column:2;margin:0!important;justify-self:start}
+.editor .dashboardHead h1{font-size:clamp(23px,5vw,32px)}
+.editor .dashboardHead .ownerPhoto{grid-row:1/3;width:54px;height:54px;margin:0;border-radius:50%}
+.editor .dashboardHead:not(:has(img)){column-gap:0}
+.editor .dashboard .notice{font-size:13px;color:#445060;text-align:left;margin:4px 0!important}
+.editor .dashboard .dashboardActions{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border-block:1px solid #e6e9ed;margin:15px 0 0;padding:8px 0;justify-content:space-between}
+.editor .dashboard .dashboardActions :is(a,button){display:flex;flex:1 0 44px;flex-direction:column;gap:5px;min-height:52px;padding:4px 0;font-size:12px!important;white-space:nowrap;color:#283244!important;border:0!important;background:none!important;border-radius:12px}
+.editor .dashboardActions i{font-size:16px;order:-1}
+.editor .dashboard .dashboardActions :is(a,button):hover{background:#f1f4f7!important}
+.editor .dashboard .subsection{padding-top:18px;margin-top:10px;border-top:0}
+.editor .dashboard h2{font-size:21px;letter-spacing:-.025em}
+.editor .activityPanel{margin-top:12px;text-align:left;background:#f5f7f9;border-radius:21px;padding:0 clamp(12px,4vw,22px)}
+.activityPanel dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 8px;margin:0;padding:16px 0}
+.activityPanel dt{font-size:12px;color:#525d69}
+.activityPanel dd{font-size:clamp(18px,4.5vw,24px);font-weight:660;margin:3px 0 0;line-height:1.2;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.appTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:12px 18px;padding:15px 0;border-top:1px solid #dde3e8}
+.appTotals>span{display:flex;align-items:center;gap:7px;font-size:13px}
+.appTotals i{width:19px;text-align:center;font-size:16px}
+.appTotals b{margin-left:auto;font-variant-numeric:tabular-nums}
+.activityPanel details{border-top:1px solid #dde3e8;padding:13px 0;font-size:14px}
+.activityPanel summary{cursor:pointer;font-weight:600}
+.editor .activityPanel p{display:flex;gap:8px;justify-content:space-between;margin-top:10px}
+.editor .linkActions{gap:6px;margin-top:8px}
+.editor .linkActions button{padding:7px 12px;background:#f2f5f8;border-radius:24px;color:#273645;font-size:13px}
+.editor .linkActions button:disabled{opacity:.42}
+.editor .linkActions button:last-child{color:#943c32}
+.editor .templateStrip button{min-height:48px;font-size:13px;border-radius:13px}
+.editor .templateStrip button[aria-pressed=true]{background:#202c39;color:white}
+.editor .pageCheck{margin:14px 0}
+.editor .pageCheck button{display:grid;grid-template-columns:72px 1fr 14px;align-items:center;gap:10px;padding:15px 0;text-align:left;border-bottom:1px solid #e5e9ec;width:100%;overflow-wrap:anywhere;line-height:1.5;font-size:15px}
+.editor .pageCheck button:hover{background:#f7f9fa}
+.editor .pageCheck button>i{font-size:11px;color:#67717a}
+.pageCheck small{color:#596674;display:block;font-size:13px}
+.pageCheck .checkHero strong{font-size:21px;letter-spacing:-.03em}
+.checkHero img,.checkHero>span{display:grid;place-items:center;width:62px;height:62px;object-fit:cover;background:#edf2f7;border-radius:18px;font-weight:700;font-size:24px}
+.reviewSocial,.reviewLink,.reviewLink strong{display:block}
+.reviewSocial i{width:22px}
+.reviewLink{font-size:13px;color:#536474}
+.reviewLink strong{font-size:15px;color:#15273a}
+.reviewLink+.reviewLink,.reviewSocial+.reviewSocial{margin-top:9px}
+
 `;
