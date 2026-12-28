@@ -1,5 +1,5 @@
 import { publicUser } from "../lib/publicUser";
-import CarbonSculpture from "../components/CarbonSculpture";
+
 import { useRouter } from "next/router";
 import { useRef } from "react";
 import Head from "next/head";
@@ -100,7 +100,7 @@ function MagicCard({ username, name }) {
 
     setOpening(true);
 
-    timerRef.current = setTimeout(navigate, 850);
+    timerRef.current = setTimeout(navigate, 350);
   }
 
   function prefetch() {
@@ -117,32 +117,29 @@ function MagicCard({ username, name }) {
       onFocus={prefetch}
       aria-label={`Experience Magic for ${name}`}
     >
-      <CarbonSculpture opening={opening} />
-
-      <div className="magic-shade" aria-hidden="true" />
-
-      <div className="magic-grain" aria-hidden="true" />
-
-      <div className="magic-words" aria-hidden="true">
-        <span>Heyyyy.</span>
-        <span>Wooow.</span>
-        <span>Ohhhh.</span>
-        <span>Magicc.</span>
+      <div className="coverType">
+        <small>LINKITIN　/　PRINT STUDIO</small>
+        <strong>
+          Magic<i>.</i>
+        </strong>
+        <span>
+          Remix my poster <b>↗</b>
+        </span>
       </div>
-
-      <div className="magic-footer">
-        <span className="magic-made">MADE FOR {name}</span>
-
-        <span className="magic-brand">MAGIC®</span>
-      </div>
-
-      <div className="magic-reveal" aria-hidden="true">
-        <small>THE ART OF</small>
-
-        <strong>{name}</strong>
-
-        <small>MAGIC®</small>
-      </div>
+      <svg viewBox="-125 -125 250 250" aria-hidden="true">
+        {Array.from({ length: 64 }, (_, i) => (
+          <ellipse
+            key={i}
+            rx={86 - i * 0.4}
+            ry={46 + Math.cos(i * 0.08) * 8}
+            cx={27}
+            stroke="currentColor"
+            strokeWidth=".9"
+            fill="none"
+            transform={"rotate(" + i * (5.4 + username.length * 0.02) + ")"}
+          />
+        ))}
+      </svg>
     </a>
   );
 }
@@ -231,12 +228,17 @@ function Sponsor({ user }) {
     [result, set] = useState(null);
   const valid =
     /^\d{2,4}$/.test(amount) && Number(amount) >= 10 && Number(amount) <= 1000;
+  const [copied, copyStatus] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!open || !valid) return;
     const stop = new AbortController();
     let alive = true;
-    const limit = setTimeout(() => stop.abort(), 10000);
+    const limit = setTimeout(() => {
+      alive = false;
+      stop.abort();
+      set({ error: true, amount });
+    }, 8500);
     const timer = setTimeout(async () => {
       try {
         const response = await fetch("/api/sponsor", {
@@ -251,13 +253,26 @@ function Sponsor({ user }) {
         if (!response.ok) throw Error();
         const { url } = await response.json();
         if (!url.startsWith("upi://pay?")) throw Error();
-        const qr = await import("qrcode");
-        const image = await qr.default
-          .toDataURL(url, { width: 440, margin: 4 })
-          .catch(() => null);
-        if (alive) set({ url, image, amount });
+        const id = new URL(url).searchParams.get("pa");
+        if (!id) throw Error();
+        if (!alive) return;
+        clearTimeout(limit);
+        set({ url, id, amount });
+        try {
+          const qr = await import("qrcode");
+          const image = await qr.default.toDataURL(url, {
+            width: 560,
+            margin: 4,
+          });
+          if (alive) set({ url, id, image, amount });
+        } catch {
+          if (alive) set({ url, id, image: false, amount });
+        }
       } catch {
-        if (alive) set({ error: true, amount });
+        if (alive) {
+          clearTimeout(limit);
+          set({ error: true, amount });
+        }
       }
     }, 300);
     return () => {
@@ -299,15 +314,38 @@ function Sponsor({ user }) {
           box.current.showModal();
         }}
       >
-        <i className="far fa-heart" />
-        Sponsor {user.name}
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        >
+          <path d="M12 21C9 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-7 10-10 13Z" />
+        </svg>
+        <span>Sponsor {user.name}</span>
+        <small>UPI</small>
       </button>
       <dialog
         ref={box}
         className="supportSheet"
+        onClick={(e) => {
+          if (e.target === box.current) {
+            const b = box.current.getBoundingClientRect();
+            if (
+              e.clientX < b.left ||
+              e.clientX > b.right ||
+              e.clientY < b.top ||
+              e.clientY > b.bottom
+            )
+              box.current.close();
+          }
+        }}
         aria-labelledby="tipHeading"
         onClose={() => {
           toggle(false);
+          copyStatus(false);
           set(null);
         }}
       >
@@ -318,12 +356,14 @@ function Sponsor({ user }) {
         >
           ×
         </button>
+        <small className="via">DIRECT UPI</small>
         <h2 id="tipHeading">Support {user.name}</h2>
         <label>
-          Choose ₹10 to ₹1,000
+          Enter an amount from ₹10 to ₹1,000
           <span className="rupees">
             ₹
             <input
+              onFocus={(e) => e.target.select()}
               inputMode="numeric"
               aria-label="Amount in rupees"
               maxLength={4}
@@ -360,7 +400,39 @@ function Sponsor({ user }) {
           </button>
         ) : (
           <>
-            {result.image && <img alt="Payment QR code" src={result.image} />}
+            <div className="payReady">
+              {result.image && <img alt="Payment QR code" src={result.image} />}
+              <div>
+                <strong>
+                  {result.image ? "Scan to pay" : "Pay directly"} · ₹{amount}
+                </strong>
+                <button
+                  className="upiCopy"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(result.id);
+                      copyStatus(true);
+                    } catch {
+                      copyStatus("manual");
+                    }
+                  }}
+                >
+                  {result.id} <i className="far fa-copy" />
+                </button>
+                {copied === "manual" ? (
+                  <input
+                    readOnly
+                    value={result.id}
+                    aria-label="UPI ID"
+                    onFocus={(e) => e.target.select()}
+                  />
+                ) : copied ? (
+                  <small role="status">UPI ID copied</small>
+                ) : (
+                  <small>Tap ID to copy</small>
+                )}
+              </div>
+            </div>
             <div className="payApps">
               {["Google Pay", "PhonePe"].map((app) => (
                 <a key={app} href={link(app)}>
@@ -368,12 +440,12 @@ function Sponsor({ user }) {
                 </a>
               ))}
               <a className="payNow" href={result.url}>
-                Other UPI apps · ₹{amount}
+                Pay ₹{amount} with UPI
               </a>
             </div>
             <p>
-              Scan or open an installed app. Verify the recipient and amount
-              before paying.
+              Check the recipient in your app before paying. If it doesn’t open,
+              copy the ID or scan the QR.
             </p>
           </>
         )}
@@ -406,278 +478,7 @@ function Entrance() {
     </div>
   );
 }
-const CSS = `.profile .magic-card {
-  position: relative;
-
-  display: block;
-
-  width: 100%;
-  height: clamp(155px, 42vw, 190px);
-
-  margin-top: 22px;
-
-  isolation: isolate;
-  overflow: hidden;
-
-  container-type: inline-size;
-
-  border: 1px solid #303030;
-  border-radius: 16px;
-
-  background: #080808;
-  color: #f7f7f5;
-
-  text-align: left;
-
-  cursor: pointer;
-
-  transition:
-    transform .5s var(--ease),
-    box-shadow .5s,
-    border-color .4s;
-}
-
-.carbon-canvas {
-  position: absolute;
-  inset: 0;
-
-  width: 100%;
-  height: 100%;
-
-  pointer-events: none;
-}
-
-.magic-shade {
-  position: absolute;
-  inset: 0;
-
-  pointer-events: none;
-
-  background: linear-gradient(
-    90deg,
-    #080808 0%,
-    #080808cc 22%,
-    #08080833 60%,
-    transparent 90%
-  );
-
-  transition: opacity .6s;
-}
-
-.magic-grain {
-  position: absolute;
-  inset: 0;
-
-  opacity: .065;
-  pointer-events: none;
-
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
-}
-
-.magic-words {
-  position: absolute;
-
-  top: 0;
-  left: 18px;
-  right: 12px;
-  bottom: 30px;
-
-  z-index: 3;
-
-  display: flex;
-  align-items: center;
-
-  font-family: "Syne", sans-serif;
-  font-weight: 800;
-  font-style: normal;
-
-  font-size: clamp(40px, 17cqw, 85px);
-
-  letter-spacing: -.095em;
-  line-height: 1;
-
-  transition:
-    opacity .4s,
-    transform .6s var(--ease);
-}
-
-.magic-words span {
-  position: absolute;
-
-  white-space: nowrap;
-  opacity: 0;
-
-  animation:
-    magicWord 16s var(--ease) infinite;
-}
-
-.magic-words span:nth-child(2) {
-  animation-delay: -12s;
-}
-
-.magic-words span:nth-child(3) {
-  animation-delay: -8s;
-}
-
-.magic-words span:nth-child(4) {
-  animation-delay: -4s;
-}
-
-@keyframes magicWord {
-  0% {
-    opacity: 0;
-
-    transform:
-      translateY(30px)
-      scale(.85, 1.3);
-
-    filter: blur(7px);
-  }
-
-  6%, 19% {
-    opacity: 1;
-
-    transform:
-      translateY(0)
-      scale(1);
-
-    filter: blur(0);
-  }
-
-  25%, 100% {
-    opacity: 0;
-
-    transform:
-      translateY(-25px)
-      scale(1.08, .7);
-
-    filter: blur(7px);
-  }
-}
-
-.magic-footer {
-  position: absolute;
-
-  left: 18px;
-  right: 17px;
-  bottom: 16px;
-
-  z-index: 4;
-
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  gap: 10px;
-
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 9px;
-  font-weight: 600;
-  font-style: normal;
-
-  letter-spacing: 1.6px;
-  line-height: 1.3;
-
-  color: #c7c7c7;
-
-  transition: opacity .4s;
-}
-
-.magic-made {
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-
-.magic-brand {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.magic-reveal {
-  position: absolute;
-  inset: 0;
-
-  z-index: 6;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  gap: 10px;
-
-  opacity: 0;
-  pointer-events: none;
-
-  background: radial-gradient(
-    ellipse,
-    #080808e0,
-    transparent 85%
-  );
-}
-
-.magic-reveal small {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 8px;
-  font-weight: 600;
-
-  letter-spacing: 3px;
-
-  color: #bbbbbb;
-}
-
-.magic-reveal strong {
-  max-width: 90%;
-
-  font-family: "Unbounded", sans-serif;
-  font-size: clamp(22px, 8cqw, 44px);
-  font-weight: 900;
-  font-style: normal;
-
-  letter-spacing: -.07em;
-  text-transform: uppercase;
-
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.magic-opening .magic-words {
-  opacity: 0;
-
-  transform:
-    translateY(-25px)
-    scale(.9);
-}
-
-.magic-opening .magic-footer {
-  opacity: 0;
-}
-
-.magic-opening .magic-shade {
-  opacity: .2;
-}
-
-.magic-opening .magic-reveal {
-  animation:
-    magicReveal .85s var(--ease) both;
-}
-
-@keyframes magicReveal {
-  0%, 15% {
-    opacity: 0;
-    transform: scale(.85);
-    filter: blur(10px);
-  }
-
-  55%, 100% {
-    opacity: 1;
-    transform: scale(1);
-    filter: blur(0);
-  }
-}
-
-
+const CSS = `
 .profile .supportBtn,.profile .payNow{display:flex;align-items:center;justify-content:center;gap:9px;margin:18px auto 0;background:#17181b;color:white;padding:13px 23px;border-radius:99px;font-size:15px;font-weight:650}
 .supportSheet{padding:24px;border:none;border-radius:26px;width:min(90vw,364px);margin:auto;text-align:center;color:#202126;overflow-wrap:anywhere}
 .supportSheet::backdrop{background:#0c0d1366;backdrop-filter:blur(6px)}
@@ -809,6 +610,61 @@ body{display:grid;align-items:center;min-height:100svh}
 @keyframes arrive{from{transform:translateY(14px);opacity:0}}
 @keyframes pulseTip{15%,35%{transform:scale(1.18)}25%{transform:none}}
 @media(prefers-reduced-motion:reduce){.entrance{display:none}.profile *{transition:none!important}}
+body{background:#edece8;color:#24221f}
+.profile{--accent:#a93e2a;--line:#e9e5de;--paper:#fffefa;background:var(--paper);color:#22221f}
+.profile .photo{background:#f5eee5}
+.profile .photo:after{background:linear-gradient(transparent 54%,#fffefa77 73%,var(--paper) 99%)}
+.profile .photo.noPhoto{height:185px;background:linear-gradient(#f4e9dc,var(--paper));isolation:isolate}
+.etch{width:100%;height:100%;position:absolute;inset:0;color:#c79873;opacity:.34}
+.seal{display:grid;place-items:center;width:102px;height:102px;position:relative;z-index:1;border-radius:50%;background:#78382d;color:#fff3de;font:italic 62px/1 Georgia,serif;box-shadow:0 0 0 5px var(--paper),0 0 0 6px #c2a899;letter-spacing:-.055em;padding-right:4px}
+.profile .share{background:var(--paper);color:#34271f;border-radius:50%;box-shadow:0 1px 5px #53301912}
+.profile .hello{position:relative;margin:-39px auto 7px;color:#73594c;font-size:14px;letter-spacing:.01em}
+.profile.mono .hello{margin-top:-18px}
+.profile .identity h1{font-weight:720;font-size:clamp(38px,9vw,53px);line-height:1.09;letter-spacing:-.048em;margin:0 18px;color:#211f1e}
+.profile .identity h1.long{font-size:clamp(29px,7vw,39px)}
+.profile .pills{margin-top:14px;gap:6px}
+.profile .pill,.profile .pills button[aria-label^="Itin Score"]{color:#514e49!important;background:#f3f1eb!important;border:0!important;border-radius:9px!important;padding:7px 10px!important;font:550 13px/1.3 "DM Sans Variable",system-ui!important;box-shadow:none!important}
+.profile .pills button[aria-label^="Itin Score"]:after{content:"Itin score";font-size:12px}
+.profile .bio{color:#57534c;line-height:1.55;font-size:16px}
+.profile .socials:not(:empty){background:transparent;border-radius:0;gap:6px}
+.profile .soc{border:1px solid var(--line);border-radius:12px;color:#35312f;background:#fff}
+.profile .magic-card{isolation:isolate;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;background:#242523;color:#fffaf1;border-radius:16px;text-align:left;padding:22px;margin:27px auto 0;height:clamp(150px,40vw,184px)}
+.magic-card svg{position:absolute;right:-7%;width:59%;color:#ece3cc;animation:engrave 36s linear infinite;z-index:-1}
+.coverType{display:grid;align-items:center;gap:10px}
+.coverType small,.via{font:600 10px/1.4 ui-monospace,monospace;letter-spacing:.09em}
+.coverType strong{font:italic 500 clamp(43px,11vw,61px)/.98 Georgia,serif;letter-spacing:-.065em}
+.coverType i{color:#f09874}.coverType span{font-size:13px;font-weight:550}.coverType b{margin-left:5px}
+.profile .magic-card:active,.profile .magic-opening{transform:scale(.975)}
+@keyframes engrave{to{transform:rotate(360deg)}}
+.profile .links{margin-top:12px;gap:10px}
+.profile .links .link{border-color:var(--line);box-shadow:none;border-radius:13px;background:#fff;font-size:16px}
+.profile .links .ic{background:#f4f2ed;color:#302f2b}
+.profile .give{background:#f6e9df;color:#713624;display:flex;align-items:center;text-align:left;gap:13px;border:1px solid #ebd9ca;border-radius:13px;padding:18px;font-size:16px;margin:12px 0 0}
+.give span{flex:1}.give small{font:bold 12px monospace;letter-spacing:.08em}
+.profile .give:hover{background:#f3dfcf}.give:hover svg{fill:#b45337;color:#b45337}
+.profile .supportSheet{width:min(410px,100%);max-height:93svh;overscroll-behavior:contain;background:var(--paper);color:#211f1e;padding:25px 22px max(24px,env(safe-area-inset-bottom));border-radius:20px;overflow:auto;box-shadow:0 10px 60px #28191022}
+.profile .supportSheet::backdrop{background:#20181273;backdrop-filter:blur(5px)}
+body:has(.supportSheet[open]){overflow:hidden}
+.profile .supportSheet .dismiss{width:42px;height:42px;top:10px;right:10px;padding:0;border-radius:50%;background:#f1eee8}
+.via{color:#914b35;letter-spacing:.15em}
+.profile .supportSheet h2{margin:6px 0 4px;font-size:26px;line-height:1.2}
+.profile .rupees{font-size:37px;gap:3px;margin:13px auto 16px}
+.profile .rupees input{background:none;width:4.4ch;text-align:center;border-color:#ab9586}
+.profile .quick button{background:#f1eee8}.profile .quick [aria-pressed=true]{background:#252321}
+.profile .payReady{display:flex;align-items:center;justify-content:center;gap:12px;border-block:1px solid var(--line);margin:17px 0;padding:11px 0;text-align:left;min-height:131px}
+.profile .payReady img{width:min(42%,137px);margin:0;border-radius:9px}
+.payReady>div{min-width:0;font-size:14px}.payReady small{display:block;color:#776f67}
+.profile .payReady button{font-size:14px;width:100%;margin:0;padding:7px 0;color:#834430;overflow-wrap:anywhere;text-align:left}
+.payReady input{width:100%}
+.profile .payApps a{border-radius:11px;background:#fff;border:1px solid var(--line)}
+.profile .payApps .payNow{background:#242523;color:white;font-size:16px}
+.profile .supportSheet p{font-size:12px;line-height:1.5}
+.profile .foot{display:grid;gap:3px;justify-items:center;width:fit-content;margin:30px auto 0;color:#787069;font-size:13px}
+.profile .foot strong{letter-spacing:-.065em;color:#2a2622;font-size:24px}
+@media(max-width:540px){.profile .supportSheet{margin:auto auto 0;border-radius:23px 23px 0 0}}
+@media(max-width:360px){.profile .magic-card{padding:16px}.coverType small{font-size:8px}.profile .supportSheet{padding-inline:15px}}
+@media(min-width:960px){.profile{border-radius:23px}.profile.mono .identity{justify-content:center;padding-bottom:42px;background:linear-gradient(#f6ebdc,#fffefa)}.profile.mono .photo{min-height:230px;flex:none;background:none}.profile.mono .photo:after{display:none}.profile.mono .hello{margin-top:0}.profile.mono .share{top:14px}.profile.mono .seal{width:134px;height:134px;font-size:77px}.profile .magic-card:first-of-type{margin-top:18px}}
+.profile .supportSheet .rupees input:focus-visible{outline:none;border-color:#834430;box-shadow:0 2px 0 #834430}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
@@ -990,7 +846,10 @@ export default function ProfilePage({ user, pageUrl }) {
           </a>
         </main>
       ) : (
-        <main className="profile" style={{ "--a": a, "--b": b, "--ink": ink }}>
+        <main
+          className={"profile" + (!user.avatar || broken ? " mono" : "")}
+          style={{ "--a": a, "--b": b, "--ink": ink }}
+        >
           <Entrance />
           <div className="identity">
             <div
@@ -1003,7 +862,34 @@ export default function ProfilePage({ user, pageUrl }) {
                   alt={name}
                 />
               ) : (
-                name.charAt(0)
+                <>
+                  <svg
+                    className="etch"
+                    viewBox="0 0 500 180"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    {Array.from({ length: 28 }, (_, i) => (
+                      <path
+                        key={i}
+                        d={
+                          "M-30 " +
+                          (30 + i * 4) +
+                          " Q55 " +
+                          (165 - i * 6) +
+                          " 176 " +
+                          (55 + i * 3) +
+                          " T535 " +
+                          (108 - i * 4)
+                        }
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth=".8"
+                      />
+                    ))}
+                  </svg>
+                  <span className="seal">{Array.from(name)[0]}</span>
+                </>
               )}
               <button
                 className="share"
@@ -1028,13 +914,14 @@ export default function ProfilePage({ user, pageUrl }) {
               </button>
             </div>
 
+            {clock && <p className="hello">{hello}</p>}
             <h1
               className={name.length > 16 ? "up long" : "up"}
               style={delay(1)}
             >
               {name}
             </h1>
-            {clock && <p className="hello">{hello}</p>}
+
             <div className="pills">
               {user.location && (
                 <span className="pill">
@@ -1125,14 +1012,22 @@ export default function ProfilePage({ user, pageUrl }) {
             </div>
 
             {(user.sponsorEnabled ?? Boolean(user.sponsorAmount)) && (
-              <Sponsor key={user.username} user={user} />
+              <Sponsor key={"support:" + user.username} user={user} />
             )}
             <Music
-              key={user.username + user.favSongTrackId + user.artistId}
+              key={
+                "music:" +
+                user.username +
+                ":" +
+                user.favSongTrackId +
+                ":" +
+                user.artistId
+              }
               user={user}
             />
             <a href="/" className="foot">
-              <strong>Linkitin</strong>Create your own profile — it's free
+              <strong>Linkitin</strong>
+              <span>Create your free profile</span>
             </a>
           </div>
           {share && (
