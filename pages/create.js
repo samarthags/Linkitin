@@ -7,6 +7,8 @@ const DRAFT = "linkitin_draft";
 const EMPTY = {
   mood: "Calm",
   favouriteArtist: "",
+  artistId: "",
+  artistImage: "",
   greeting: true,
   username: "",
   name: "",
@@ -38,7 +40,10 @@ const TITLES = [
   ["What makes you, you?", "Choose your badge and tell your story."],
   ["Stay connected.", "Add the platforms where people can find you."],
   ["Share your favourites.", "Promote your work, shop, videos and services."],
-  ["Ready for the world?", "Review your details before publishing."],
+  [
+    "Your page, at a glance.",
+    "Check your details. Tap any row to make a change.",
+  ],
 ];
 
 import { roles as ROLES, PLAT, roleInfo, categories } from "../lib/design";
@@ -512,7 +517,7 @@ function Modal({ title, close, children }) {
       }}
     >
       <div className="between">
-        <i className="fas fa-key" />
+        <i className="fas fa-lock" />
         <button aria-label="Close" onClick={close}>
           <i className="fas fa-xmark" />
         </button>
@@ -522,55 +527,108 @@ function Modal({ title, close, children }) {
     </dialog>
   );
 }
-function KeyDialog({ value, close }) {
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
-  const ref = useRef(null);
-  async function copyKey() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-    } catch {
-      ref.current.focus();
-      ref.current.select();
-      setManual(true);
-    }
+function ArtistPicker({ form, patch }) {
+  const [query, set] = useState(""),
+    [results, found] = useState([]),
+    [status, say] = useState("");
+  useEffect(() => {
+    const q = query.trim();
+    found([]);
+    say("");
+    if (q.length < 2) return;
+    const controller = new AbortController();
+    say("Searching Spotify…");
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(
+          "/api/spotify-search?type=artist&q=" + encodeURIComponent(q),
+          { signal: controller.signal },
+        );
+        if (!response.ok) throw Error();
+        const { artists = [] } = await response.json();
+        if (!controller.signal.aborted) {
+          found(artists);
+          say(
+            artists.length ? "" : "No artists found. Try a different spelling.",
+          );
+        }
+      } catch {
+        if (!controller.signal.aborted)
+          say("Spotify search is unavailable. You can still save the name.");
+      }
+    }, 360);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+  function pick(item) {
+    patch({
+      favouriteArtist: item?.name || "",
+      artistId: item?.id || "",
+      artistImage: item?.image || "",
+    });
+    set("");
+    found([]);
   }
   return (
-    <Modal title="Save your recovery key" close={close}>
-      <p>
-        Use this single-use key if your IP changes or you forget your password.
-        Save it in a password manager. Anyone with it can take over your
-        profile.
-      </p>
-      <textarea
-        ref={ref}
-        rows={3}
-        aria-label="Private key"
-        readOnly
-        value={value}
-        onFocus={(e) => e.target.select()}
-      />
-      <p role="status">
-        {manual
-          ? "Copy the selected key and save it somewhere private."
-          : copied
-            ? "Copied. Save it before closing."
-            : "This code hides after two minutes."}
-      </p>
-      <button className={copied ? "secondary" : "primary"} onClick={copyKey}>
-        <i className="far fa-copy" />
-        {copied ? "Copy again" : "Copy key"}
-      </button>
-      {(copied || manual) && (
-        <button className="primary" onClick={close}>
-          Done
-        </button>
+    <section className="subsection artists">
+      <h3>Favourite artist</h3>
+      {form.favouriteArtist ? (
+        <div className="song">
+          <Cover src={form.artistImage} />
+          <div className="grow">
+            <b>{form.favouriteArtist}</b>
+            <small>{form.artistId ? "Spotify artist" : "Name only"}</small>
+          </div>
+          <button type="button" className="textBtn" onClick={() => pick(null)}>
+            Change
+          </button>
+        </div>
+      ) : (
+        <>
+          <input
+            type="search"
+            aria-label="Search Spotify artists"
+            value={query}
+            placeholder="Search artists or bands"
+            autoComplete="off"
+            maxLength={100}
+            onChange={(e) => set(e.target.value)}
+          />
+          <p role="status" className="hint">
+            {status}
+          </p>
+          <div className="tracks">
+            {results.map((item) => (
+              <button
+                type="button"
+                className="song"
+                key={item.id}
+                onClick={() => pick(item)}
+              >
+                <Cover src={item.image} />
+                <span className="grow">{item.name}</span>
+                <i className="fas fa-plus" />
+              </button>
+            ))}
+          </div>
+          {query.trim() && (
+            <button
+              className="textBtn"
+              type="button"
+              onClick={() => pick({ name: query.trim() })}
+            >
+              Use name only · {query.trim()}
+            </button>
+          )}
+        </>
       )}
-    </Modal>
+    </section>
   );
 }
 function Birthday({ value, change, invalid }) {
+  const fields = useRef([]);
   const [parts, setParts] = useState(() =>
     value ? value.split("-").reverse() : ["", "", ""],
   );
@@ -604,14 +662,29 @@ function Birthday({ value, change, invalid }) {
               inputMode="numeric"
               placeholder={["DD", "MM", "YYYY"][i]}
               maxLength={i === 2 ? 4 : 2}
+              ref={(el) => {
+                fields.current[i] = el;
+              }}
               value={parts[i]}
-              onChange={(e) =>
-                put(
-                  parts.map((v, j) =>
-                    i === j ? e.target.value.replace(/[^0-9]/g, "") : v,
-                  ),
+              autoComplete={["bday-day", "bday-month", "bday-year"][i]}
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => {
+                if (e.key === "Backspace" && !parts[i] && i > 0) {
+                  e.preventDefault();
+                  fields.current[i - 1].focus();
+                }
+              }}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9]/g, "");
+                put(parts.map((prev, j) => (i === j ? v : prev)));
+                if (
+                  i < 2 &&
+                  v.length === 2 &&
+                  +v >= 1 &&
+                  +v <= (i === 0 ? 31 : 12)
                 )
-              }
+                  fields.current[i + 1].focus();
+              }}
             />
           </label>
         ))}
@@ -640,7 +713,7 @@ export default function Create() {
     modeTo(next);
     pw("");
     again("");
-    setCode("");
+
     setAccessMessage("");
   }
   const [form, setForm] = useState(() => normalise(EMPTY));
@@ -660,36 +733,32 @@ export default function Create() {
   const [limit, setLimit] = useState(8);
   const [platform, setPlatform] = useState("");
   const [restoreName, setRestoreName] = useState("");
-  const [code, setCode] = useState("");
+
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [dateError, setDateError] = useState(false);
   const [linkError, setLinkError] = useState("");
-  const [issued, setIssued] = useState("");
+
   const [accessMessage, setAccessMessage] = useState("");
   const passwords = (
     <>
       <label>
-        {mode === "restore" ? "New password" : "Password"}
+        Password
         <input
           type="password"
-          maxLength={128}
-          autoComplete={
-            restoreOpen && mode === "login"
-              ? "current-password"
-              : "new-password"
-          }
+          name="password"
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
           value={password}
           onChange={(e) => pw(e.target.value)}
           required
         />
       </label>
-      {(!restoreOpen || mode !== "login") && (
+      {mode !== "login" && (
         <>
           <label>
             Confirm password
             <input
               type="password"
-              maxLength={128}
+              name="confirmation"
               autoComplete="new-password"
               value={confirm}
               onChange={(e) => again(e.target.value)}
@@ -697,8 +766,7 @@ export default function Create() {
             />
           </label>
           <p className="hint">
-            Use at least 12 characters. Sign-in is tied to this network’s public
-            IP. Save your recovery key in case it changes.
+            Save your password somewhere safe. You’ll need it to sign in again.
           </p>
         </>
       )}
@@ -707,21 +775,16 @@ export default function Create() {
   async function access(action) {
     setBusy("access");
     setAccessMessage("");
-    setIssued("");
+
     setError("");
     try {
       const result = await post("/api/access", {
-        username: action === "issue" ? saved.username : restoreName,
+        username: restoreName,
         action,
-        key: code.trim(),
+
         password,
         confirm,
       });
-      if (action === "issue") {
-        setIssued(result.key);
-        return;
-      }
-      if (result.recoveryKey) setIssued(result.recoveryKey);
       resetLogin("login");
       const data = normalise(result.profile);
       setForm(data);
@@ -729,7 +792,7 @@ export default function Create() {
       setStats(null);
       setView("home");
       setRestoreOpen(false);
-      setCode("");
+
       setLink(NEW_LINK);
       setStep(0);
       setConfirmDelete(false);
@@ -740,8 +803,7 @@ export default function Create() {
       );
       window.scrollTo(0, 0);
     } catch (e) {
-      if (action === "issue") setError(e.message);
-      else setAccessMessage(e.message);
+      setAccessMessage(e.message);
     } finally {
       setBusy("");
     }
@@ -753,11 +815,6 @@ export default function Create() {
   const [qr, setQr] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
 
-  useEffect(() => {
-    if (!issued) return;
-    const timer = setTimeout(() => setIssued(""), 120000);
-    return () => clearTimeout(timer);
-  }, [issued]);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [refreshStats, setRefreshStats] = useState(0);
@@ -1133,18 +1190,18 @@ export default function Create() {
   async function publish() {
     if (busy || !ready) return;
 
-    if (!editing && (password.trim().length < 12 || password !== confirm)) {
-      setError(
-        "Choose a password of at least 12 characters and enter it twice.",
-      );
+    if (!editing && (!password.trim() || password !== confirm)) {
+      setAccessMessage("Enter the same password in both fields.");
       return;
     }
+    setAccessMessage("");
     setBusy("publish");
     setError("");
 
     try {
       const data = {
         ...form,
+        greeting: true,
         name: form.name.trim(),
         aboutme: form.aboutme.trim(),
         bio: "",
@@ -1176,7 +1233,8 @@ export default function Create() {
         write(DRAFT, null);
       }
 
-      if (result.recoveryKey) setIssued(result.recoveryKey);
+      setRestoreOpen(false);
+      resetLogin("login");
       setSaved(profile);
       setForm(profile);
 
@@ -1193,7 +1251,8 @@ export default function Create() {
 
       window.scrollTo(0, 0);
     } catch (e) {
-      setError(e.message || "Publishing failed.");
+      if (editing) setError(e.message || "Publishing failed.");
+      else setAccessMessage(e.message || "Publishing failed.");
     } finally {
       setBusy("");
     }
@@ -1272,7 +1331,6 @@ export default function Create() {
       write(KEY, null);
       write(DRAFT, null);
 
-      setIssued("");
       setSaved(null);
       setStats(null);
       setForm(normalise(EMPTY));
@@ -1357,13 +1415,7 @@ export default function Create() {
           )}
           {restoreOpen && (
             <Modal
-              title={
-                mode === "setup"
-                  ? "Secure your page"
-                  : mode === "restore"
-                    ? "Reset your password"
-                    : "Welcome back"
-              }
+              title={mode === "login" ? "Welcome back" : "Set your password"}
               close={() => {
                 if (!busy) {
                   setRestoreOpen(false);
@@ -1374,39 +1426,31 @@ export default function Create() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!busy) access(mode);
+                  if (!busy) {
+                    if (mode === "publish") publish();
+                    else access(mode);
+                  }
                 }}
               >
                 <p>
-                  {mode === "setup"
-                    ? "Create a password for your existing profile."
-                    : mode === "restore"
-                      ? "Use your saved key to set a new password and register this network."
-                      : "Log in from the same public IP you used when setting your password."}
+                  {mode === "publish"
+                    ? "Your draft is ready. Set a password to publish your page and open your dashboard."
+                    : mode === "setup"
+                      ? "Use the browser where you created this profile."
+                      : "Sign in to manage your page and see activity."}
                 </p>
                 <label>
                   Username
                   <input
+                    name="username"
                     autoComplete="username"
                     required
-                    readOnly={mode === "setup"}
+                    readOnly={mode === "publish"}
                     autoCapitalize="none"
                     value={restoreName}
                     onChange={(e) => setRestoreName(clean(e.target.value))}
                   />
                 </label>
-                {mode === "restore" && (
-                  <label>
-                    Recovery key
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={code}
-                      required
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                  </label>
-                )}
                 {passwords}
                 {accessMessage && (
                   <p role="alert" className="error">
@@ -1422,33 +1466,26 @@ export default function Create() {
                     ? "Please wait…"
                     : mode === "login"
                       ? "Log in"
-                      : "Save password"}
+                      : mode === "publish"
+                        ? "Publish & open dashboard"
+                        : "Save password"}
                 </button>
-                <button
-                  type="button"
-                  className="textBtn"
-                  disabled={!!busy}
-                  onClick={() =>
-                    resetLogin(mode === "restore" ? "login" : "restore")
-                  }
-                >
-                  {mode === "restore" ? "Back to login" : "Use a recovery key"}
-                </button>
-                {mode === "login" && (
+                {mode !== "publish" && (
                   <button
                     className="textBtn"
                     type="button"
-                    disabled={!!busy}
-                    onClick={() => resetLogin("setup")}
+                    onClick={() =>
+                      resetLogin(mode === "setup" ? "login" : "setup")
+                    }
                   >
-                    Set a password on my original device
+                    {mode === "setup"
+                      ? "Back to login"
+                      : "First password for an older profile"}
                   </button>
                 )}
               </form>
             </Modal>
           )}
-          {issued && <KeyDialog value={issued} close={() => setIssued("")} />}
-
           {view === "loading" && (
             <div className="loading">Preparing your editor…</div>
           )}
@@ -1616,23 +1653,7 @@ export default function Create() {
                     ))}
                   </section>
                 )}
-                <h3>Account access</h3>
-                <p className="hint">
-                  Creating a new key cancels the previous one.
-                </p>
-                <button
-                  className="secondary renew"
-                  disabled={!!busy}
-                  onClick={() => access("issue")}
-                >
-                  <i className="fas fa-key" /> New recovery key
-                </button>
-
-                <p className="hint">
-                  Use your recovery key if your IP address changes or you forget
-                  your password.
-                </p>
-
+                <h3>Manage profile</h3>
                 {!confirmDelete ? (
                   <button
                     className="danger"
@@ -1683,60 +1704,71 @@ export default function Create() {
 
                 {step === 0 && (
                   <>
-                    <div className="photoArea">
+                    <div className="portraitEdit">
                       <button
-                        className="photo"
-                        disabled={Boolean(busy)}
-                        aria-label="Choose profile photo"
+                        type="button"
+                        className="pictureWell"
+                        disabled={!!busy}
                         onClick={() => photoInput.current?.click()}
+                        aria-label="Choose profile photo"
                       >
                         {form.avatar ? (
                           <img src={form.avatar} alt="" />
                         ) : (
-                          <>
-                            <i className="far fa-image" />
-                            <span className="addPhoto">
-                              <i className="fas fa-plus" />
-                            </span>
-                          </>
+                          <svg
+                            viewBox="0 0 48 48"
+                            width="42"
+                            height="42"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <rect x="5" y="7" width="38" height="34" rx="8" />
+                            <circle cx="17" cy="18" r="4" />
+                            <path d="M6 34l9-8q2-2 4 0l6 6 7-9q2-2 4 0l7 8" />
+                          </svg>
                         )}
                       </button>
-
                       <input
                         ref={photoInput}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         hidden
                         onChange={(e) => {
                           upload(e.target.files?.[0]);
                           e.target.value = "";
                         }}
                       />
-
-                      <button
-                        className="photoText"
-                        onClick={() => photoInput.current?.click()}
-                        disabled={!!busy}
-                      >
-                        {busy === "image"
-                          ? "Processing…"
-                          : form.avatar
-                            ? "Replace photo"
-                            : "Upload a photo"}
-                      </button>
-                      {!form.avatar && (
-                        <small>Square crop · JPG, PNG or WebP</small>
-                      )}
-                      {form.avatar && (
-                        <button
-                          className="textBtn"
-                          onClick={() => patch({ avatar: "" })}
-                        >
-                          Remove
-                        </button>
-                      )}
+                      <div>
+                        <h3>Profile photo</h3>
+                        <p>JPG, PNG or WebP</p>
+                        <div className="picActions">
+                          <button
+                            type="button"
+                            onClick={() => photoInput.current?.click()}
+                            disabled={!!busy}
+                          >
+                            {busy === "image"
+                              ? "Preparing…"
+                              : form.avatar
+                                ? "Replace"
+                                : "Choose photo"}
+                          </button>
+                          {form.avatar && (
+                            <button
+                              type="button"
+                              disabled={!!busy}
+                              onClick={() => patch({ avatar: "" })}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
-
                     <label>
                       Full name
                       <input
@@ -1817,36 +1849,10 @@ export default function Create() {
                       change={(dob) => patch({ dob })}
                       invalid={setDateError}
                     />
-                    <p className="hint">
-                      Your location and full birthday will be public if you add
-                      them.
-                    </p>
-                    <div className="subsection">
-                      <button
-                        className="switch"
-                        role="switch"
-                        aria-checked={!!form.greeting}
-                        onClick={() => patch({ greeting: !form.greeting })}
-                      >
-                        Greet visitors in their local time <span />
-                      </button>
-                    </div>
-
                     <Spotify form={form} patch={patch} />
-                    <label>
-                      Favourite artist (optional)
-                      <input
-                        maxLength={100}
-                        value={form.favouriteArtist || ""}
-                        placeholder="Artist or band name"
-                        onChange={(e) =>
-                          patch({ favouriteArtist: e.target.value })
-                        }
-                      />
-                    </label>
+                    <ArtistPicker form={form} patch={patch} />
                   </>
                 )}
-
                 {/* STEP 2 */}
 
                 {step === 1 && (
@@ -2337,7 +2343,6 @@ export default function Create() {
                         ["Location", form.location, 0],
                         ["Birthday", form.dob, 0],
                         ["Favourite artist", form.favouriteArtist, 0],
-                        ["Greeting", form.greeting ? "On" : "Off", 0],
                         ["Song", form.favSong, 0],
                         ["Badge", role, 1],
                         ["Bio", form.aboutme, 1],
@@ -2364,12 +2369,6 @@ export default function Create() {
                       before sharing it.
                     </p>
 
-                    {!editing && (
-                      <section className="subsection">
-                        <h3>Secure your profile</h3>
-                        {passwords}
-                      </section>
-                    )}
                     {!ready && (
                       <p className="error">
                         Add your full name and confirm an available username
@@ -2451,7 +2450,14 @@ export default function Create() {
                   <button
                     className="primary grow"
                     disabled={Boolean(busy) || !ready}
-                    onClick={publish}
+                    onClick={() => {
+                      if (editing) return publish();
+                      setError("");
+                      write(DRAFT, form);
+                      setRestoreName(form.username);
+                      resetLogin("publish");
+                      setRestoreOpen(true);
+                    }}
                   >
                     <i className="fas fa-globe" />
 
@@ -2459,7 +2465,7 @@ export default function Create() {
                       ? "Publishing…"
                       : editing
                         ? "Save changes"
-                        : "Publish my Linkitin"}
+                        : "Create profile"}
                   </button>
                 )}
               </div>
@@ -3203,10 +3209,6 @@ body{
 .editor .socialEntry{position:sticky;bottom:12px;background:white;border-radius:22px;box-shadow:0 8px 46px #35263c2b;padding:17px;z-index:6}
 .editor .socialEntry label{margin:0}
 .editor .socialEntry .between{margin-top:12px}
-.editor .recovery{border-top:1px solid #ebe7ef;padding:21px 0;margin-top:32px;text-align:left;font-size:14px}
-.editor .recovery summary{font-weight:600;cursor:pointer}
-.editor .recovery p,.editor .recovery code{display:block;margin:13px 0;overflow-wrap:anywhere;color:#61596b;line-height:1.5}
-.editor .recovery button{margin-top:15px}
 .editor .chip{display:inline-flex;gap:7px;align-items:center}
 .editor button:focus-visible{outline:3px solid #8960bd;outline-offset:2px}
 @media(max-width:365px){.editor .platforms button{font-size:12px;gap:5px;padding:13px 7px}}
@@ -3294,4 +3296,29 @@ body{
 .editor .deleteBox .danger{background:#a22420;color:white!important}
 @media(min-width:540px){.editor .stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
+
+.editor .portraitEdit{display:flex;align-items:center;gap:clamp(14px,4vw,24px);padding:6px 0 22px;border-bottom:1px solid #e4e8ef;text-align:left}
+.editor .portraitEdit h3{font-size:18px;letter-spacing:-.03em}
+.editor .portraitEdit p{font-size:13px;color:#646c78;margin:3px 0 12px}
+.editor button.pictureWell{display:grid;place-items:center;flex:none;background:#eaf0f7;color:#41607e;width:clamp(104px,31vw,146px);aspect-ratio:1;border-radius:26px;overflow:hidden;padding:0}
+.pictureWell img{width:100%;height:100%;object-fit:cover}
+.editor .picActions{display:flex;flex-wrap:wrap;gap:4px}
+.editor .picActions button{border-radius:18px;font-weight:620;padding:11px 15px;font-size:14px;background:#1c293a;color:white}
+.editor .picActions button+button{color:#973428;background:transparent}
+.editor .artists .cover{border-radius:50%;width:44px;height:44px;font-size:20px}
+.editor .artists .textBtn{overflow-wrap:anywhere}
+.editor .song{min-width:0}
+.editor .stepBody label,.editor .accessBox label{color:#222934;font-weight:590;font-size:14px}
+.editor .wrap input:not([type=file]),.editor .wrap textarea,.editor .wrap select,.editor .wrap .usernameInput{font:450 16px/1.45 "DM Sans Variable",sans-serif;padding:14px 15px;background:#f7f9fc;border-radius:15px;border:1px solid #dde3eb;outline:0;min-width:0;max-width:100%;color:#172538;transition:border-color .2s,background .2s,box-shadow .2s}
+.editor .wrap input:not([type=file]):focus,.editor .wrap textarea:focus,.editor .wrap select:focus,.editor .wrap .usernameInput:focus-within{background:white;border-color:#40699b;box-shadow:0 0 0 3px #edf4fe}
+.editor .wrap :is(input,textarea)::placeholder{color:#78808b}
+.editor .wrap .usernameInput{padding-block:0}
+.editor .wrap .usernameInput input:not([type=file]){border:0;padding:0;background:transparent;margin:0}
+.editor .wrap .birth input:not([type=file]){padding-inline:4px;font-variant-numeric:tabular-nums}
+.editor .wrap :focus-visible:is(button,a){outline:3px solid #4173af;outline-offset:3px}
+.editor .accessBox .error{color:#a33129!important}
+.editor .accessBox .primary{display:flex;justify-content:center;align-items:center}
+.editor .tracks .song:hover{background:#f4f7fa}
+.editor .tracks .song{padding:10px 7px}
+.editor .pictureWell:hover{background:#dfeaf8}
 `;
