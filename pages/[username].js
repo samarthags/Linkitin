@@ -70,220 +70,234 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-const inks = [
-  ["Carbon", "#18191c", "#f8f7ee", "#c7c7bb"],
-  ["Cobalt", "#1a3390", "#f3efff", "#98b7ff"],
-  ["Clay", "#f4e4d4", "#501c1b", "#ca6141"],
-  ["Plum", "#3c1638", "#f7e0dc", "#ef9fa6"],
-];
-const tau = Math.PI * 2;
-function draw(c, user, seed, colors, phase, bend, qr, quality) {
-  const ctx = c.getContext("2d");
-  ctx.setTransform(c.width / 900, 0, 0, c.height / 1200, 0, 0);
-  const [, paper, ink, accent] = colors;
-  ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, 900, 1200);
-  function type(str, x, y, size, width = 760, font = "Arial", weight = 550) {
-    ctx.fillStyle = ink;
-    ctx.font = weight + " " + size + "px " + font;
-    while (ctx.measureText(str).width > width && size > 10)
-      ctx.font = weight + " " + --size + "px " + font;
-    ctx.fillText(str, x, y, width);
-  }
-  function line(y) {
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.42;
-    ctx.fillRect(54, y, 792, 1.5);
-    ctx.globalAlpha = 1;
-  }
-  type("Fraame", 54, 86, 42, 285, "Arial", 700);
-  type(
-    "MAGIC     /     " + String(seed % 10000).padStart(4, "0"),
-    572,
-    82,
-    24,
-    271,
-    "monospace",
-  );
-  line(116);
-  ctx.save();
-  ctx.translate(450, 480);
-  ctx.rotate(phase * 0.13 + bend.x * 0.46);
-  const grad = ctx.createLinearGradient(-235, -245, 208, 258);
-  grad.addColorStop(0, ink);
-  grad.addColorStop(0.52, accent);
-  grad.addColorStop(1, ink);
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = 1.45;
-  const count = quality ? 100 : 70,
-    steps = quality ? 420 : 210;
-  const lobes = 3 + (seed % 5);
-  for (let j = 0; j < count; j++) {
-    const z = j / count;
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const t = (i * tau) / steps;
-      const r =
-        191 +
-        74 * Math.cos(z * 3.9 + t * lobes + phase) +
-        37 * Math.sin(t * 2 - z * 6 + phase * 0.5) +
-        41 * z +
-        24 * bend.y * Math.cos(3 * t);
-      const a = t + z * (0.42 + bend.x * 0.45) + 0.06 * Math.cos(t * 3 + phase);
-      const x = r * Math.cos(a) * 1.05,
-        y =
-          r * Math.sin(a) * 0.95 +
-          38 * Math.sin(t * 2 + phase + z * 3) * bend.y;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-  }
-  ctx.restore();
-  type(user.name, 49, 928, 106, 793, "Arial", 700);
-  line(972);
-  type("fraa.me/" + user.username, 54, 1058, 32, 550, "monospace");
-  type("A one-of-a-kind print by Fraame", 54, 1112, 22, 530);
-  if (qr) ctx.drawImage(qr, 664, 994, 182, 182);
-}
-function PrintStudio({ user, active }) {
-  const canvas = useRef(null),
-    bend = useRef({ x: 0.28, y: -0.35 }),
-    qr = useRef(),
-    phase = useRef(0);
-  const hash = Array.from(user.username).reduce(
-    (n, c) => (n * 31 + c.charCodeAt(0)) >>> 0,
-    19,
-  );
-  const [index, select] = useState(0),
-    [edition, remix] = useState(0),
-    [paused, pause] = useState(false),
-    [ready, mark] = useState(false),
-    [error, fail] = useState(false),
-    [revision, refresh] = useState(0);
-  const seed = hash + edition * 137;
-  useEffect(() => {
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    pause(motion.matches);
-    let alive = true;
-    import("qrcode")
-      .then(async (m) => {
-        const link = new URL(
-          "/" + user.username,
-          process.env.NEXT_PUBLIC_BASE_URL || window.location.origin,
-        ).href;
-        const code = await m.default.toCanvas(link, { width: 420, margin: 4 });
-        if (alive) {
-          qr.current = code;
-          mark(true);
-        }
-      })
-      .catch(() => {
-        if (alive) fail(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [user.username]);
-  useEffect(() => {
-    if (!active) return;
-    let frame,
-      last = 0;
-    function paint(t) {
-      if (!last || t - last > 48) {
-        if (!paused && last) phase.current += Math.min(80, t - last) * 0.00055;
-        draw(
-          canvas.current,
-          user,
-          seed,
-          inks[index],
-          phase.current,
-          bend.current,
-          qr.current,
-          false,
-        );
-        last = t;
+const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
+const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
+const papers = { Peach:"#efb896", Mist:"#b9d6ef", Fern:"#b6d6bf", Iris:"#cec3ee", Linen:"#f6eddb" };
+
+async function makePortrait(src, signal, message) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = src;
+  await image.decode();
+  signal.throwIfAborted();
+  const input = document.createElement("canvas");
+  const ratio = Math.min(1,1024/Math.max(image.width,image.height));
+  const w = input.width = Math.max(1,Math.round(image.width*ratio));
+  const h = input.height = Math.max(1,Math.round(image.height*ratio));
+  const ctx = input.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(image,0,0,w,h);
+  const pixels = ctx.getImageData(0,0,w,h).data;
+  message("Loading portrait tools…");
+  const moduleURL = visionRoot+"/vision_bundle.mjs";
+  const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
+    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
+  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
+  signal.throwIfAborted();
+  const detector = await FaceLandmarker.createFromOptions(files,{
+    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
+    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
+  });
+  let faces;
+  try {
+    signal.throwIfAborted();
+    faces = detector.detect(input).faceLandmarks;
+    // Retry distant faces in overlapping crops.
+    if (!faces.length) {
+      const side = Math.round(Math.min(w,h)*.68);
+      const crop = document.createElement("canvas");
+      crop.width = crop.height = side;
+      for(const y of [.5,.96,.04]) {
+        const x0 = Math.round((w-side)/2), y0 = Math.round((h-side)*y);
+        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
+        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
+          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
+        })));
+        if(faces.length) break;
       }
-      if (!paused) frame = requestAnimationFrame(paint);
     }
-    paint(performance.now());
-    return () => cancelAnimationFrame(frame);
-  }, [user, seed, index, paused, ready, revision, active]);
-  function save() {
-    const c = document.createElement("canvas");
-    c.width = 1800;
-    c.height = 2400;
-    draw(
-      c,
-      user,
-      seed,
-      inks[index],
-      phase.current,
-      bend.current,
-      qr.current,
-      true,
-    );
-    const a = document.createElement("a");
-    a.href = c.toDataURL("image/png");
-    a.download = "Fraame-" + user.username + ".png";
-    a.click();
+  } finally { detector.close(); }
+  if (!faces.length) throw new Error("no-face");
+  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
+  const face = faces.sort((a,b)=>size(b)-size(a))[0];
+  const pts = face.map(p=>[p.x*w,p.y*h]);
+  message("Drawing the portrait…");
+  let mask;
+  try {
+    const hair = await ImageSegmenter.createFromOptions(files,{
+      baseOptions:{modelAssetPath:modelsRoot+"image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite"},
+      outputCategoryMask:true,outputConfidenceMasks:false,runningMode:"IMAGE"
+    });
+    try {
+      signal.throwIfAborted();
+      const result = hair.segment(input);
+      try {
+        const m = result.categoryMask;
+        mask = {w:m.width,h:m.height,data:m.getAsUint8Array().slice()};
+      } finally { result.close(); }
+    } finally { hair.close(); }
+  } catch { signal.throwIfAborted(); } // Use luminance when segmentation is unavailable.
+  return drawPortrait(pts,w,h,pixels,mask,FaceLandmarker.FACE_LANDMARKS_TESSELATION);
+}
+
+function drawPortrait(p,w,h,pixels,mask,mesh) {
+  const layer = document.createElement("canvas");
+  layer.width = layer.height = 1200;
+  const c = layer.getContext("2d");
+  const d = Math.hypot(p[152][0]-p[10][0],p[152][1]-p[10][1]);
+  const mid = (p[234][0]+p[454][0])/2, top = p[10][1];
+  const mix = (a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const light = a=>a[0]*.27+a[1]*.62+a[2]*.11;
+  const rgb = a=>"rgb("+a.map(v=>Math.round(v)).join(",")+")";
+  function sample([x,y],r=Math.max(1,Math.round(d*.012))) {
+    const sum=[0,0,0];
+    for (const dx of [-r,0,r]) for(const dy of [-r,0,r]){
+      const k=4*(Math.min(h-1,Math.max(0,Math.round(y+dy)))*w+Math.min(w-1,Math.max(0,Math.round(x+dx))));
+      for(let i=0;i<3;i++) sum[i]+=pixels[k+i]/9;
+    }
+    return sum;
   }
-  function move(e) {
-    const el = e.currentTarget;
-    if (e.type === "pointerdown") el.setPointerCapture(e.pointerId);
-    if (!el.hasPointerCapture(e.pointerId)) return;
-    const b = el.getBoundingClientRect();
-    const norm = (n) => Math.max(-1, Math.min(1, n * 2 - 1));
-    bend.current = {
-      x: norm((e.clientX - b.left) / b.width),
-      y: norm((e.clientY - b.top) / b.height),
-    };
-    if (paused) refresh((x) => x + 1);
+  const skin = [50,280,101,330,151,9,205,425].map(i=>sample(p[i])).sort((a,b)=>light(a)-light(b))[5];
+  const base = mix(skin,[253,187,151],.21);
+  const shade = t=>rgb(mix(base,[63,33,53],t));
+  const ink = [22,28,45];
+  const scale = 704/d;
+  c.setTransform(scale,0,0,scale,600-mid*scale,322-top*scale);
+  c.lineJoin="round";
+  c.lineCap="round";
+  function path(points) {
+    c.beginPath();
+    points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
   }
-  return (
-    <section
-      className="inlineMagic"
-      aria-label="Magic print studio"
-      hidden={!active}
-    >
-      <header>
-        <strong>Magic Studio</strong>
-        <button onClick={() => pause((v) => !v)}>
-          {paused ? "Play" : "Pause"}
-        </button>
-      </header>
-      <canvas
-        width="900"
-        height="1200"
-        ref={canvas}
-        onPointerDown={move}
-        onPointerMove={move}
-        aria-label={"Generative poster for " + user.name}
-      />
-      <p>Drag to reshape your print.</p>
-      <div className="palette">
-        {inks.map(([label, color], i) => (
-          <button
-            key={label}
-            aria-label={label}
-            title={label}
-            aria-pressed={i === index}
-            style={{ background: color }}
-            onClick={() => select(i)}
-          />
-        ))}
-        <span>{inks[index][0]}</span>
-      </div>
-      <div className="buttons">
-        <button onClick={() => remix((v) => v + 1)}>↻ Remix</button>
-        <button onClick={save} disabled={!ready}>
-          Save PNG ↓
-        </button>
-      </div>
-      {error && <p>QR unavailable. Reload to try again.</p>}
-    </section>
-  );
+  function fill(points,color){
+    path(points); c.closePath(); c.fillStyle=c.strokeStyle=color;
+    c.lineWidth=1.2/scale; c.fill(); c.stroke();
+  }
+  const ids = a=>a.map(i=>p[i]);
+  const poly = (a,col)=>fill(ids(a),col);
+  function line(a,col,width) {
+    path(ids(a)); c.strokeStyle=col; c.lineWidth=d*width; c.stroke();
+  }
+  const oval = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+  for (const i of [234,454]) {
+    const [x,y]=p[i], u=(i===234?-1:1)*d;
+    fill([[x-u*.03,y],[x+u*.045,y-.045*d],[x+u*.053,y+.08*d],[x+u*.025,y+.16*d],[x-u*.045,y+.18*d]],shade(.21));
+  }
+  // The mesh stops at the upper forehead. Extend it behind the hairline.
+  const upper=ids([234,127,162,21,54,103,67,109,10,338,297,332,284,251,389,356,454]);
+  fill(upper.map(([x,y],i)=>{
+    const lift=.205*Math.sin(Math.PI*i/16);
+    return [x+lift*(p[10][0]-p[152][0])+.076*(x-mid),y+lift*(top-p[152][1])];
+  }),rgb(base));
+  poly(oval,rgb(base));
+  c.save(); c.clip();
+  for(let j=0;j<mesh.length;j+=3){
+    const a = ids([mesh[j].start,mesh[j].end,mesh[j+1].end]);
+    const col=sample(mix(mix(a[0],a[1],.5),a[2],1/3));
+    const value=light(col)/Math.max(20,light(skin));
+    const strength=value<.43?.86:value<.6?.58:value<.76?.32:value<.9?.14:value<1.06?0:-.13;
+    fill(a,rgb(mix(base,strength>.45?mix(col,ink,.34):[58,29,49],strength)));
+  }
+  c.restore();
+  poly([168,49,98,2,1],shade(.08));
+  poly([168,279,327,2,1],shade(.15));
+  poly([168,45,1,275],rgb(mix(base,[255,241,211],.32)));
+  poly([98,97,2,326,327,1],shade(.32));
+  for(const a of [[98,60,97],[326,290,327]]) poly(a,shade(.77));
+  for(const a of [[70,63,105,66,107,55,65,52,53,46],[336,296,334,293,300,276,283,282,295,285]]) poly(a,rgb(mix(sample(p[a[2]]),ink,.72)));
+  for(const [a,i] of [[[33,160,159,158,133,153,145,144],468],[[362,385,386,387,263,373,374,380],473]]) {
+    const [x,y]=p[i], r=Math.hypot(x-p[i+1][0],y-p[i+1][1]);
+    c.save(); poly(a,"#fff7ed"); c.clip();
+    for(const [offset,radius,color] of [[0,1.06,"#302a33"],[0,.58,"#141621"],[-.32,.21,"white"]]){
+      c.beginPath();c.arc(x+offset*r,y+offset*r,r*radius,0,Math.PI*2);c.fillStyle=color;c.fill();
+    }
+    c.restore(); line(a.slice(0,5),"#312332",.009);
+  }
+  poly([61,40,37,0,267,270,291,321,314,17,84,91],rgb(mix(base,[184,60,73],.48)));
+  poly([61,40,37,0,267,270,291,13],rgb(mix(base,[117,33,46],.52)));
+  poly([78,81,13,311,308,402,14,178],p[14][1]-p[13][1]>d*.035?"#ffefe2":"#753e44");
+  line([61,81,13,311,291],"#793e47",.004);
+  // Trace the hair mask as small, flat angular planes.
+  const step=d/36;
+  const hairAt=([x,y])=>{
+    if(x<0||y<0||x>=w||y>=h) return false;
+    const u=(x-mid)/d, v=(y-top)/d;
+    if(u*u/.39+(v-.28)**2/.49>1.1) return false;
+    if(mask) return mask.data[Math.floor(y*mask.h/h)*mask.w+Math.floor(x*mask.w/w)]===1;
+    return (v<.03||Math.abs(u)>.39&&v<.48) && light(sample([x,y]))<light(skin)*.62;
+  };
+  for(let j=-15;j<38;j++) for(let i=-25;i<25;i++){
+    const x=mid+i*step,y=top+j*step;
+    const corners=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]];
+    const flags=corners.map(hairAt);
+    const shape=[];
+    corners.forEach((point,k)=>{
+      if(flags[k])shape.push(point);
+      if(flags[k]!==flags[(k+1)%4])shape.push(mix(point,corners[(k+1)%4],.5));
+    });
+    if(shape.length<3)continue;
+    const col=sample([x+step/2,y+step/2]);
+    const t=light(col)<85?.07:light(col)<162?.17:.42;
+    fill(shape,rgb(mix(ink,col,t)));
+  }
+  return layer;
+}
+
+function PrintStudio({ user }) {
+  const [file,pick]=useState(null);
+  const [attempt,retry]=useState(0);
+  const [paper,choose]=useState("Peach");
+  const [status,message]=useState("Reading the photo…");
+  const [art,setArt]=useState(null);
+  const [failed,fail]=useState(false);
+  const canvas=useRef(null), picker=useRef(null);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    const src=file?URL.createObjectURL(file):user.avatar;
+    setArt(null); fail(false);
+    const update=s=>{if(!ctrl.signal.aborted)message(s)};
+    update("Reading the photo…");
+    const stop=setTimeout(()=>{ctrl.abort();fail(true);message("Loading took too long. Check your connection and try again.")},45000);
+    async function run(){
+      try {
+        if(!src)throw new Error("missing");
+        const layer=await makePortrait(src,ctrl.signal,update);
+        if(!ctrl.signal.aborted)setArt(layer);
+      } catch(e){
+        if(ctrl.signal.aborted)return;
+        fail(true);
+        update(e.message==="missing"?"Choose a photo to create a portrait.":e.message==="no-face"?"No clear face found. Try a closer, front-facing photo.":"Couldn’t load the photo or portrait tools. Retry or choose another photo.");
+      } finally { clearTimeout(stop); }
+    }
+    run();
+    return ()=>{clearTimeout(stop);ctrl.abort();if(file)URL.revokeObjectURL(src)};
+  },[user.avatar,file,attempt]);
+  useEffect(()=>{
+    if(!art)return;
+    const c=canvas.current.getContext("2d");
+    c.fillStyle=papers[paper];c.fillRect(0,0,1200,1200);c.drawImage(art,0,0);
+  },[art,paper]);
+  function save(){
+    canvas.current.toBlob(blob=>{
+      if(!blob)return;
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);a.download="Fraame-"+user.username+".png";
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    });
+  }
+  return <section className="inlineMagic" aria-label="Magic portrait">
+    <header><strong>Magic portrait</strong>{file&&user.avatar&&<button onClick={()=>pick(null)}>Reset</button>}</header>
+    {art?<canvas ref={canvas} width="1200" height="1200" aria-label="Geometric portrait"/>:
+      <div className="artStatus" role="status">{!failed&&<span className="dotLoad"><i/><i/><i/></span>}{status}</div>}
+    {art&&<div className="palette">{Object.entries(papers).map(([name,bg])=>
+      <button key={name} aria-label={name} aria-pressed={paper===name} style={{background:bg}} onClick={()=>choose(name)}/>)}</div>}
+    <input type="file" hidden accept="image/*" ref={picker} onChange={e=>{if(e.target.files[0])pick(e.target.files[0]);e.target.value=""}}/>
+    <div className="buttons">
+      <button onClick={()=>picker.current.click()}>Choose photo</button>
+      {art?<button onClick={save}>Save PNG</button>:failed&&(file||user.avatar)?<button onClick={()=>retry(n=>n+1)}>Retry</button>:null}
+    </div>
+    <p>Photos are processed on this device. Your profile stays unchanged.</p>
+  </section>;
 }
 
 function ProfilePanel({ user, children }) {
@@ -322,7 +336,7 @@ function ProfilePanel({ user, children }) {
       </div>
       <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" hidden={current!==0} tabIndex={0}>{children}</div>
       <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden={current!==1} tabIndex={0}>
-        {visited && <PrintStudio user={user} active={current===1}/>}
+        {visited && <PrintStudio key={user.username} user={user}/>}
       </div>
       {enabled && <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden={current!==2} tabIndex={0}>
         {current===2 && <Sponsor user={user}/>}
@@ -848,10 +862,14 @@ body{background:var(--soft);color:var(--toneInk)}
 .inlineMagic header,.inlineMagic .palette,.inlineMagic .buttons{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .inlineMagic header{padding:0 6px 9px;font-size:19px;letter-spacing:-.04em}
 .profile .inlineMagic button{background:transparent;padding:10px;font-size:14px;font-weight:650;border-radius:12px}
-.inlineMagic canvas{display:block;width:min(100%,40svh);margin:auto;aspect-ratio:3/4;touch-action:none;box-shadow:0 8px 18px #41261820;cursor:grab}
-.inlineMagic canvas:active{cursor:grabbing}
+.inlineMagic canvas,.artStatus{display:block;width:min(100%,48svh);margin:auto;aspect-ratio:1;border-radius:22px}
+.artStatus{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;padding:28px;background:var(--soft);font-size:15px}
+.inlineMagic .dotLoad{display:flex;gap:6px}
+.inlineMagic .dotLoad i{height:7px;width:7px;border-radius:50%;background:currentColor;animation:fraamePulse 1s infinite alternate}
+.inlineMagic .dotLoad i:nth-child(2){animation-delay:.15s}
+.inlineMagic .dotLoad i:last-child{animation-delay:.3s}
 .profile .inlineMagic p{font-size:13px;color:var(--sub);margin:14px 0 8px}
-.inlineMagic .palette{justify-content:center;gap:4px;font-size:14px}
+.inlineMagic .palette{margin-top:12px;justify-content:center;gap:4px;font-size:14px}
 .profile .inlineMagic .palette button{width:44px;height:44px;border-radius:50%;border:7px solid var(--paper);box-shadow:inset 0 0 0 1px #40241020}
 .profile .inlineMagic .palette [aria-pressed=true]{outline:2px solid #482c18;outline-offset:-5px}
 .palette span{min-width:52px}
