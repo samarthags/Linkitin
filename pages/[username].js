@@ -949,11 +949,11 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .hello i{margin-right:4px;color:var(--toneAccent)}
 #__next .profile .identity h1.up{
   font-family:"Rammetto One","DM Sans Variable",sans-serif;font-style:normal;font-weight:800;font-synthesis:weight;
-  font-size:clamp(25px,10.5cqw,54px);letter-spacing:-.035em;line-height:1.29;
+  font-size:clamp(28px,11.7cqw,60px);letter-spacing:-.035em;line-height:1.29;
   margin:14px 14px 0;-webkit-text-stroke:0;text-shadow:none
 }
-#__next .profile .identity h1.up.medium{font-size:clamp(22px,8.75cqw,45px)}
-#__next .profile .identity h1.up.long{font-size:clamp(20px,6.8cqw,35px)}
+#__next .profile .identity h1.up.medium{font-size:clamp(23px,9.2cqw,48px)}
+#__next .profile .identity h1.up.long{font-size:clamp(21px,7.1cqw,37px)}
 .identity h1 span{position:relative}
 .identity h1 span:after{content:"";position:absolute;bottom:-.075em;right:.02em;width:min(100%,1.28em);height:.06em;border-radius:8px;background:color-mix(in srgb,var(--light) 72%,var(--toneAccent));transform-origin:left}
 .profile .identity .pills{margin-top:17px;gap:6px}
@@ -1047,22 +1047,21 @@ body{background:var(--soft);color:var(--toneInk)}
 }
 .profile .photo:not(.noPhoto)::after{
   content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:linear-gradient(to bottom,transparent 64%,var(--surface) 100%);
+  background:linear-gradient(to bottom,transparent 84%,var(--surface) 100%);
   background:linear-gradient(to bottom,
-    transparent 57%,
-    color-mix(in srgb,var(--surface) 4%,transparent) 65%,
-    color-mix(in srgb,var(--surface) 17%,transparent) 74%,
-    color-mix(in srgb,var(--surface) 43%,transparent) 82%,
-    color-mix(in srgb,var(--surface) 72%,transparent) 89%,
-    color-mix(in srgb,var(--surface) 94%,transparent) 96%,
+    transparent 80%,
+    color-mix(in srgb,var(--surface) 5%,transparent) 84%,
+    color-mix(in srgb,var(--surface) 22%,transparent) 88%,
+    color-mix(in srgb,var(--surface) 55%,transparent) 93%,
+    color-mix(in srgb,var(--surface) 90%,transparent) 97%,
     var(--surface) 100%)
 }
 @supports (mask-image:linear-gradient(transparent,black)) or (-webkit-mask-image:linear-gradient(transparent,black)){
   .profile .photo:not(.noPhoto)::before{
-    content:"";position:absolute;inset:59% 0 0;z-index:1;pointer-events:none;
-    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-    -webkit-mask-image:linear-gradient(to bottom,transparent,#0001 26%,#0006 53%,#000d 83%,black);
-    mask-image:linear-gradient(to bottom,transparent,#0001 26%,#0006 53%,#000d 83%,black)
+    content:"";position:absolute;inset:82% 0 0;z-index:1;pointer-events:none;
+    -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#0002 35%,#0009 72%,black);
+    mask-image:linear-gradient(to bottom,transparent,#0002 35%,#0009 72%,black)
   }
 }
 .profile .identity .share,.profile .identity .hello{z-index:5}
@@ -1075,7 +1074,10 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .identity .pill.cake{font-variant-numeric:tabular-nums;white-space:nowrap}
 .profile .identity .dateSwap{display:inline-grid;align-items:center;justify-items:center}
 .dateSwap>span{grid-area:1/1;transition:transform .22s ease}
-.dateSwap>span[data-on="false"]{visibility:hidden;transform:translateY(3px)}
+.dateSwap>span[data-on="false"]{display:none}
+.profile .identity .pills .pill.cake{width:fit-content;min-width:0;gap:5px;padding-inline:9px!important}
+@media(max-width:375px){.profile .identity .pills .pill.cake{padding-inline:6px!important;gap:4px}}
+
 @media(max-width:375px){
  .profile .identity .pills{padding:0 4px;gap:4px}
  .profile .identity .pill{padding:6px!important;gap:4px;font-size:11px!important}
