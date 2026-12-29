@@ -70,107 +70,301 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-// Print only what is visible in the original. No inferred features or face model.
-async function makePortrait(src,signal){
-  const img=new Image();
-  img.crossOrigin="anonymous";
-  img.src=src;
-  await img.decode();
+const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
+const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
+async function makePortrait(src, signal) {
+  const image = new Image();
+  image.referrerPolicy="no-referrer";
+  image.crossOrigin = "anonymous";
+  image.src = src;
+  await image.decode();
   signal.throwIfAborted();
-  const sheet=document.createElement("canvas");
-  const ratio=Math.min(1.6,980/Math.max(img.naturalWidth,img.naturalHeight));
-  const w=sheet.width=Math.max(1,Math.round(img.naturalWidth*ratio));
-  const h=sheet.height=Math.max(1,Math.round(img.naturalHeight*ratio));
-  const ctx=sheet.getContext("2d",{willReadFrequently:true});
-  ctx.drawImage(img,0,0,w,h);
-  const raw=ctx.getImageData(0,0,w,h).data;
-  const wash=ctx.createImageData(w,h), pencil=ctx.createImageData(w,h);
-  const L=new Float32Array(w*h);
-  const clamp=x=>Math.min(1,Math.max(0,x));
-  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
-  const unit=Math.max(1,Math.round(Math.min(w,h)/400));
-  for(let i=0;i<L.length;i++)L[i]=raw[i*4]*.27+raw[i*4+1]*.63+raw[i*4+2]*.1;
-  const offsets=[];
-  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-    if(dx*dx+dy*dy<=5)offsets.push((dy*w+dx)*unit);
-  }
-  const rng=n=>{const a=Math.sin(n*37.17+4.7)*17293;return a-Math.floor(a)};
-  let last=performance.now();
-  for(let y=0;y<h;y++){
-    if(y%24===0&&performance.now()-last>12){
-      await new Promise(resolve=>setTimeout(resolve,0));
-      signal.throwIfAborted();last=performance.now();
-    }
-    for(let x=0;x<w;x++){
-      const i=y*w+x,k=i*4;
-      const u=2*(x+.5)/w-1,v=2*(y+.5)/h-1;
-      const streak=(y+.30*x)/unit;
-      const grain=rng(i)-.5;
-      // Feathered dry-brush perimeter, with opaque detail through the centre.
-      const rim=Math.pow(u**4+(v>0?v*.90:v)**4,.25);
-      const tooth=.055*Math.sin(streak*.11)+.06*(rng(Math.floor(streak/5))-.5)+.075*(rng(Math.floor(streak))-.5);
-      const opacity=smooth((1.005-rim+tooth+grain*.048)/.16)*smooth((1-Math.max(Math.abs(u),Math.abs(v)))/.028);
-      if(opacity===0)continue;
-      const l=L[i];
-      let sum=0,r=0,g=0,b=0,local=0;
-      const border=x<unit*2||x>=w-unit*2||y<unit*2||y>=h-unit*2;
-      for(const off of offsets){
-        const j=border?i:i+off;
-        const delta=L[j]-l;
-        const weight=1/(1+delta*delta*.0015);
-        local+=L[j];sum+=weight;
-        r+=raw[j*4]*weight;g+=raw[j*4+1]*weight;b+=raw[j*4+2]*weight;
+  const input = document.createElement("canvas");
+  const ratio = Math.min(1,1280/Math.max(image.width,image.height));
+  const w = input.width = Math.max(1,Math.round(image.width*ratio));
+  const h = input.height = Math.max(1,Math.round(image.height*ratio));
+  const ctx = input.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(image,0,0,w,h);
+  
+  try {
+  const moduleURL = visionRoot+"/vision_bundle.mjs";
+  const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
+    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
+  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
+  signal.throwIfAborted();
+  const detector = await FaceLandmarker.createFromOptions(files,{
+    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
+    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
+  });
+  let faces;
+  try {
+    signal.throwIfAborted();
+    faces = detector.detect(input).faceLandmarks;
+    // Retry distant faces in overlapping crops.
+    if (!faces.length) {
+      const side = Math.round(Math.min(w,h)*.68);
+      const crop = document.createElement("canvas");
+      crop.width = crop.height = side;
+      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
+        signal.throwIfAborted();
+        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
+        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
+        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
+          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
+        })));
+        if(faces.length) break;
       }
-      r/=sum;g/=sum;b/=sum;
-      const lum=r*.27+g*.63+b*.1;
-      const edge=clamp((local/offsets.length-l-3)/48);
-      const hatch=Math.sin(streak*1.28)>.64?1:0;
-      const tone=clamp(lum/255);
-      const band=Math.round(tone*8)/8;
-      const print=(tone*.34+band*.66)*255;
-      const shift=print-lum+grain*9-hatch*(1-tone)*10;
-      const line=edge*.75;
-      wash.data[k]=((r+shift)*.96+14)*(1-line)+23*line;
-      wash.data[k+1]=((g+shift)*.92+12)*(1-line)+25*line;
-      wash.data[k+2]=((b+shift)*.84+22)*(1-line)+43*line;
-      wash.data[k+3]=raw[k+3]*opacity;
-      pencil.data[k]=34;pencil.data[k+1]=35;pencil.data[k+2]=59;
-      pencil.data[k+3]=raw[k+3]*opacity*clamp(edge*1.5+(1-tone)*(.13+hatch*.42));
     }
+  } finally { detector.close(); }
+  if (!faces.length) return flatPrint(input);
+  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
+  const face = faces.sort((a,b)=>size(b)-size(a))[0];
+  const pts = face.map(p=>[p.x*w,p.y*h]);
+
+
+  // Run segmentation on a close crop, even when the original is a full-body shot.
+  const span=Math.max(size(face),Math.hypot(pts[234][0]-pts[454][0],pts[234][1]-pts[454][1]));
+  if(span<36)return flatPrint(input);
+  const side=span*2.65;
+  const left=(pts[234][0]+pts[454][0])/2-side/2;
+  const top=(pts[10][1]+pts[152][1])/2-side*.62;
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=640;
+  tile.getContext("2d").drawImage(input,left,top,side,side,0,0,640,640);
+  const anchors=pts.map(([x,y])=>[(x-left)*640/side,(y-top)*640/side]);
+  let mask;
+  try {
+    const segmenter = await ImageSegmenter.createFromOptions(files,{
+      baseOptions:{modelAssetPath:modelsRoot+"image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"},
+      outputCategoryMask:true,outputConfidenceMasks:false,runningMode:"IMAGE"
+    });
+    try {
+      signal.throwIfAborted();
+      const result = segmenter.segment(tile);
+      try {
+        const m = result.categoryMask;
+        mask = {w:m.width,h:m.height,data:m.getAsUint8Array().slice()};
+      } finally { result.close(); }
+    } finally { segmenter.close(); }
+  } catch { signal.throwIfAborted(); } // Fall back to a geometric photo print.
+  if(!mask)return flatPrint(input);
+  return renderFacets(tile,anchors,mask) || flatPrint(input);
+  } catch {
+    signal.throwIfAborted();
+    return flatPrint(input);
   }
-  ctx.putImageData(wash,0,0);
-  const sketch=document.createElement("canvas");
-  sketch.width=w;sketch.height=h;
-  sketch.getContext("2d").putImageData(pencil,0,0);
-  return {sheet,sketch};
 }
 
-function animatePrint(canvas,{sheet,sketch}){
-  const w=canvas.width=sheet.width,h=canvas.height=sheet.height;
-  const ctx=canvas.getContext("2d");
-  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let frame,start;
+// Incremental Delaunay triangulation. Retire circles to the left of the sweep.
+function triangulate(points){
+  const open=[],done=[];
+  function add(a,b,c){
+    const u=b[0]-a[0],v=b[1]-a[1],s=c[0]-a[0],t=c[1]-a[1];
+    const det=2*(u*t-v*s);
+    if(Math.abs(det)<.0001)return;
+    const h=u*u+v*v,k=s*s+t*t;
+    const dx=(h*t-v*k)/det,dy=(u*k-h*s)/det;
+    open.push({a,b,c,x:a[0]+dx,y:a[1]+dy,r:dx*dx+dy*dy});
+  }
+  add(...[[-4000,-2000],[4000,-2000],[320,5000]].map((p,i)=>{p.id=i;return p}));
+  for(const pt of points.sort((a,b)=>a[0]-b[0])){
+    const edges=new Map();
+    function edge(a,b){
+      const key=a.id<b.id?a.id*100000+b.id:b.id*100000+a.id;
+      if(edges.has(key))edges.delete(key);else edges.set(key,[a,b]);
+    }
+    for(let j=open.length-1;j>=0;j--){
+      const tri=open[j],dx=pt[0]-tri.x,dy=pt[1]-tri.y;
+      if(dx>0&&dx*dx>tri.r){done.push(tri);open.splice(j,1)}
+      else if(dx*dx+dy*dy<=tri.r+.00001){
+        open.splice(j,1);edge(tri.a,tri.b);edge(tri.b,tri.c);edge(tri.c,tri.a);
+      }
+    }
+    for(const [a,b] of edges.values())add(a,b,pt);
+  }
+  return done.concat(open).filter(({a,b,c})=>a.id>=3&&b.id>=3&&c.id>=3);
+}
+
+function flatPrint(input){
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=640;
+  const scale=638/Math.max(input.width,input.height);
+  const w=input.width*scale,h=input.height*scale;
+  tile.getContext("2d").drawImage(input,(640-w)/2,(640-h)/2,w,h);
+  return renderFacets(tile,[],null);
+}
+
+function renderFacets(tile,anchors,mask){
+  const pixels=tile.getContext("2d").getImageData(0,0,640,640).data;
+  const keep=new Uint8Array(640*640);
+  const index=(x,y)=>Math.floor(y)*640+Math.floor(x);
+  let x0=640,y0=640,x1=0,y1=0;
+  const bits=new Uint8Array(640*640);
+  for(let y=0;y<640;y++)for(let x=0;x<640;x++){
+    const i=y*640+x;
+    if(pixels[i*4+3]<128)continue;
+    if(!mask){bits[i]=1;continue}
+    const id=mask.data[Math.floor(y*mask.h/640)*mask.w+Math.floor(x*mask.w/640)];
+    if(id===1||id===3||id===5){
+      const below=(y-anchors[152][1])/94;
+      const across=Math.abs(x-anchors[1][0])/228;
+      if(id===3||below<=0||below*below+across*across<1)bits[i]=id;
+    }
+  }
+  // Retain only the head connected to this face.
+  const stack=[];
+  if(mask){
+    for(const i of [1,6,50,280,10,4]){
+      const j=index(...anchors[i]);
+      if(bits[j]===3){stack.push(j);break}
+    }
+    if(!stack.length)return null;
+  }else{
+    // A print of the full photo also works for groups, logos and landscapes.
+    for(let i=0;i<bits.length;i++)if(bits[i]){
+      keep[i]=1;
+      const x=i%640,y=Math.floor(i/640);
+      x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+    }
+    if(x1<=x0||y1<=y0)throw Error("Empty photo");
+  }
+  while(stack.length){
+    const j=stack.pop();
+    if(!bits[j]||keep[j])continue;
+    keep[j]=bits[j];
+    const x=j%640,y=Math.floor(j/640);
+    x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+    if(x>0)stack.push(j-1);
+    if(x<639)stack.push(j+1);
+    stack.push(j-640,j+640);
+  }
+  if(mask&&(x1-x0<105||y1-y0<166||!keep[index(...anchors[1])]))return null;
+  const points=[],used=new Set();
+  // Refine only where the photograph actually has fine contrast.
+  if(mask){
+    for(const [l,r,vertical] of [[33,133,.46],[362,263,.46],[61,291,.34]]){
+      const [ax,ay]=anchors[l],[bx,by]=anchors[r];
+      const radius=Math.hypot(bx-ax,by-ay);
+      const cx=(ax+bx)/2,cy=(ay+by)/2;
+      for(let y=-vertical*radius;y<=vertical*radius;y+=3){
+        for(let x=-radius*.56;x<=radius*.56;x+=3){
+          const px=Math.round(cx+x),py=Math.round(cy+y);
+          const k=index(px,py)*4;
+          if(keep[k/4]===3&&Math.abs(pixels[k-4]-pixels[k+4])+Math.abs(pixels[k-2560]-pixels[k+2560])>17)
+            put(px,py);
+        }
+      }
+    }
+  }
+  function put(x,y){
+    x=Math.round(x);y=Math.round(y);
+    if(x<0||x>=640||y<0||y>=640)return;
+    const key=y*640+x;
+    if(used.has(key))return;
+    used.add(key);
+    const p=[x,y];p.id=points.length+3;points.push(p);
+  }
+  let seed=181;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const step=mask?20:12;
+  for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
+    const px=x+random()*step,py=y+random()*step;
+    if(keep[index(px,py)])put(px,py);
+  }
+  for(let y=1;y<639;y+=3)for(let x=1;x<639;x+=3){
+    const j=y*640+x;
+    if(!keep[j])continue;
+    if(keep[j]!==keep[j-3]||keep[j]!==keep[j+3]||keep[j]!==keep[j-1920]||keep[j]!==keep[j+1920]){
+      if(random()<.36)put(x,y);
+    }
+  }
+  for(const pt of anchors)put(...pt);
+  // More triangles on high-contrast contours. No synthetic eyes or skin overlays.
+  const light=j=>pixels[j*4]*.25+pixels[j*4+1]*.6+pixels[j*4+2]*.15;
+  for(let y=4;y<636;y+=5)for(let x=4;x<636;x+=5){
+    const j=y*640+x;
+    if(!keep[j])continue;
+    const gx=light(j+2)-light(j-2),gy=light(j+1280)-light(j-1280);
+    if(Math.abs(gx)+Math.abs(gy)>42&&random()<(keep[j]===3?.86:.25))put(x,y);
+  }
+  put(0,0);put(639,0);put(639,639);put(0,639);
+  const layer=document.createElement("canvas");
+  layer.width=layer.height=1200;
+  const c=layer.getContext("2d"),lines=[];
+  const scale=1080/Math.max(x1-x0,y1-y0,1);
+  const map=([x,y])=>[600+(x-(x1+x0)/2)*scale,600+(y-(y1+y0)/2)*scale];
+  c.lineWidth=1.55;c.lineJoin="round";
+  for(const {a,b,c:d} of triangulate(points)){
+    const x=(a[0]+b[0]+d[0])/3,y=(a[1]+b[1]+d[1])/3;
+    const id=keep[index(x,y)];
+    if(!id)continue;
+    const color=[0,0,0];let count=0;
+    for(const [px,py] of [[x,y],a,b,d]){
+      const j=index((x+px)/2,(y+py)/2);
+      if(!keep[j])continue;
+      for(let t=0;t<3;t++)color[t]+=pixels[j*4+t];
+      count++;
+    }
+    const [r,g,bv]=color.map(n=>n/count);
+    const lum=.25*r+.6*g+.15*bv;
+    const tone=Math.round(lum/13)*13-lum;
+    const fill=[r*.94+11,g*.91+10,bv*.86+19].map(n=>Math.round(n+tone*.64));
+    const tri=[a,b,d].map(map);
+    lines.push(tri);
+    c.beginPath();c.moveTo(...tri[0]);c.lineTo(...tri[1]);c.lineTo(...tri[2]);c.closePath();
+    c.fillStyle=c.strokeStyle="rgb("+fill.join(",")+")";c.fill();c.stroke();
+  }
+  return {layer,lines};
+}
+
+function animatePrint(canvas,{layer,lines}){
+  const c=canvas.getContext("2d");
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  let start;
+  let frame;
+  const facets=[];
+  for(let y=0;y<1200;y+=60)for(let x=0;x<1200;x+=60){
+    for(let k=0;k<2;k++){
+      const shape=new Path2D();
+      shape.moveTo(x,y+60);shape.lineTo(x+60,y);
+      shape.lineTo(x+60*k,y+60*k);shape.closePath();
+      facets.push({shape,when:.14+(y+.36*x)/2600+.105*Math.abs(Math.sin(x*3+y*7+k))});
+    }
+  }
+  facets.sort((a,b)=>a.when-b.when);
+  const mask=document.createElement("canvas");
+  mask.width=mask.height=1200;
+  const brush=mask.getContext("2d");
+  brush.lineWidth=2;
+  let next=0;
   function draw(now){
     start??=now;
-    const t=reduced.matches?1:Math.min(1,(now-start)/1800);
-    ctx.clearRect(0,0,w,h);
-    if(t===1){ctx.drawImage(sheet,0,0);return}
-    ctx.save();
-    ctx.globalAlpha=Math.min(1,.25+t*3);
-    ctx.drawImage(sketch,0,0);
-    ctx.restore();
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0,0);ctx.lineTo(w,0);
-    for(let i=100;i>=0;i--){
-      const x=i/100;
-      const y=1.68*t-.54+.25*(1-x)+.025*Math.sin(i*4.3)+.014*Math.cos(i*.62);
-      ctx.lineTo(w*x,Math.max(0,h*y));
+    const t=motion.matches?1:Math.min(1,(now-start)/1950);
+    c.clearRect(0,0,1200,1200);
+    if(t>=1){c.drawImage(layer,0,0);return}
+    c.save();
+    c.globalAlpha=.13*(1-t);
+    c.drawImage(layer,0,0);
+    c.strokeStyle=getComputedStyle(canvas).color;
+    c.globalAlpha=.32*(1-t);
+    c.lineWidth=1.65;
+    c.beginPath();
+    for(let i=0;i<Math.min(lines.length,Math.floor(lines.length*t*3));i++){
+      const [a,b,d]=lines[i];
+      c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.closePath();
     }
-    ctx.closePath();ctx.clip();
-    ctx.clearRect(0,0,w,h);
-    ctx.drawImage(sheet,0,0);
-    ctx.restore();
+    c.stroke();
+    brush.globalCompositeOperation="source-over";
+    while(next<facets.length&&facets[next].when<=t){
+      const {shape}=facets[next++];
+      brush.fill(shape);brush.stroke(shape);
+    }
+    brush.globalCompositeOperation="source-in";
+    brush.drawImage(layer,0,0);
+    c.globalAlpha=1;
+    c.drawImage(mask,0,0);
+    c.restore();
+    if(t>.76){c.globalAlpha=(t-.76)/.24;c.drawImage(layer,0,0);c.globalAlpha=1}
     frame=requestAnimationFrame(draw);
   }
   frame=requestAnimationFrame(draw);
@@ -186,7 +380,7 @@ function PrintStudio({user,active}) {
     if(!user.avatar)return;
     const ctrl=new AbortController();
     fail(false);
-    const stop=setTimeout(()=>{ctrl.abort();fail(true)},9500);
+    const stop=setTimeout(()=>{ctrl.abort();fail(true)},45000);
     makePortrait(user.avatar,ctrl.signal).then(result=>{
       if(!ctrl.signal.aborted)setArt(result);
     }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(stop));
@@ -197,8 +391,8 @@ function PrintStudio({user,active}) {
   },[active,art]);
   return <figure className="magicPrint">
     <div className="magicDrawing">
-      {art?<canvas ref={canvas} className="printInk" role="img"
-        aria-label={"Illustrated photo of "+user.name}/>:
+      {art?<canvas ref={canvas} width="1200" height="1200" className="printInk" role="img"
+        aria-label={"Geometric portrait of "+user.name}/>:
        (!user.avatar||unavailable)?<p>This profile has no photo to illustrate.</p>:
        failed?<img src={user.avatar} alt={user.name} onError={()=>setUnavailable(true)} className="inkFallback"/>:
        <div className="magicSketch" role="status">
@@ -206,7 +400,7 @@ function PrintStudio({user,active}) {
            <path pathLength="1" d="M60 7 91 17 108 46 100 92 81 119 60 133 39 119 20 92 12 46 29 17Z"/>
            <path pathLength="1" d="M12 46 44 34 60 56 76 34 108 46 84 65 60 56 36 65 12 46M29 17 44 34 60 7 76 34 91 17M36 65 20 92 60 133 100 92 84 65M60 56 48 86 60 91 72 86 60 56M20 92 48 86 39 103 60 111 81 103 72 86 100 92M39 103 81 103"/>
          </svg>
-         Creating artwork…
+         Drawing portrait…
        </div>}
     </div>
     {user.avatar&&!unavailable&&<figcaption><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M19 0Q19 5 24 6Q19 7 19 12Q18 7 14 6Q18 5 19 0"/></svg>
