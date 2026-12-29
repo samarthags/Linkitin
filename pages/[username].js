@@ -70,271 +70,107 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
-const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
-async function makePortrait(src, signal) {
-  const image = new Image();
-  image.crossOrigin = "anonymous";
-  image.src = src;
-  await image.decode();
+// Print only what is visible in the original. No inferred features or face model.
+async function makePortrait(src,signal){
+  const img=new Image();
+  img.crossOrigin="anonymous";
+  img.src=src;
+  await img.decode();
   signal.throwIfAborted();
-  const input = document.createElement("canvas");
-  const ratio = Math.min(1,1024/Math.max(image.width,image.height));
-  const w = input.width = Math.max(1,Math.round(image.width*ratio));
-  const h = input.height = Math.max(1,Math.round(image.height*ratio));
-  const ctx = input.getContext("2d",{willReadFrequently:true});
-  ctx.drawImage(image,0,0,w,h);
-  const pixels = ctx.getImageData(0,0,w,h).data;
-  try {
-  const moduleURL = visionRoot+"/vision_bundle.mjs";
-  const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
-    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
-  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
-  signal.throwIfAborted();
-  const detector = await FaceLandmarker.createFromOptions(files,{
-    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
-    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
-  });
-  let faces;
-  try {
-    signal.throwIfAborted();
-    faces = detector.detect(input).faceLandmarks;
-    // Retry distant faces in overlapping crops.
-    if (!faces.length) {
-      const side = Math.round(Math.min(w,h)*.68);
-      const crop = document.createElement("canvas");
-      crop.width = crop.height = side;
-      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
-        signal.throwIfAborted();
-        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
-        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
-        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
-          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
-        })));
-        if(faces.length) break;
+  const sheet=document.createElement("canvas");
+  const ratio=Math.min(1.6,980/Math.max(img.naturalWidth,img.naturalHeight));
+  const w=sheet.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+  const h=sheet.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+  const ctx=sheet.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(img,0,0,w,h);
+  const raw=ctx.getImageData(0,0,w,h).data;
+  const wash=ctx.createImageData(w,h), pencil=ctx.createImageData(w,h);
+  const L=new Float32Array(w*h);
+  const clamp=x=>Math.min(1,Math.max(0,x));
+  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+  const unit=Math.max(1,Math.round(Math.min(w,h)/400));
+  for(let i=0;i<L.length;i++)L[i]=raw[i*4]*.27+raw[i*4+1]*.63+raw[i*4+2]*.1;
+  const offsets=[];
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    if(dx*dx+dy*dy<=5)offsets.push((dy*w+dx)*unit);
+  }
+  const rng=n=>{const a=Math.sin(n*37.17+4.7)*17293;return a-Math.floor(a)};
+  let last=performance.now();
+  for(let y=0;y<h;y++){
+    if(y%24===0&&performance.now()-last>12){
+      await new Promise(resolve=>setTimeout(resolve,0));
+      signal.throwIfAborted();last=performance.now();
+    }
+    for(let x=0;x<w;x++){
+      const i=y*w+x,k=i*4;
+      const u=2*(x+.5)/w-1,v=2*(y+.5)/h-1;
+      const streak=(y+.30*x)/unit;
+      const grain=rng(i)-.5;
+      // Feathered dry-brush perimeter, with opaque detail through the centre.
+      const rim=Math.pow(u**4+(v>0?v*.90:v)**4,.25);
+      const tooth=.055*Math.sin(streak*.11)+.06*(rng(Math.floor(streak/5))-.5)+.075*(rng(Math.floor(streak))-.5);
+      const opacity=smooth((1.005-rim+tooth+grain*.048)/.16)*smooth((1-Math.max(Math.abs(u),Math.abs(v)))/.028);
+      if(opacity===0)continue;
+      const l=L[i];
+      let sum=0,r=0,g=0,b=0,local=0;
+      const border=x<unit*2||x>=w-unit*2||y<unit*2||y>=h-unit*2;
+      for(const off of offsets){
+        const j=border?i:i+off;
+        const delta=L[j]-l;
+        const weight=1/(1+delta*delta*.0015);
+        local+=L[j];sum+=weight;
+        r+=raw[j*4]*weight;g+=raw[j*4+1]*weight;b+=raw[j*4+2]*weight;
       }
+      r/=sum;g/=sum;b/=sum;
+      const lum=r*.27+g*.63+b*.1;
+      const edge=clamp((local/offsets.length-l-3)/48);
+      const hatch=Math.sin(streak*1.28)>.64?1:0;
+      const tone=clamp(lum/255);
+      const band=Math.round(tone*8)/8;
+      const print=(tone*.34+band*.66)*255;
+      const shift=print-lum+grain*9-hatch*(1-tone)*10;
+      const line=edge*.75;
+      wash.data[k]=((r+shift)*.96+14)*(1-line)+23*line;
+      wash.data[k+1]=((g+shift)*.92+12)*(1-line)+25*line;
+      wash.data[k+2]=((b+shift)*.84+22)*(1-line)+43*line;
+      wash.data[k+3]=raw[k+3]*opacity;
+      pencil.data[k]=34;pencil.data[k+1]=35;pencil.data[k+2]=59;
+      pencil.data[k+3]=raw[k+3]*opacity*clamp(edge*1.5+(1-tone)*(.13+hatch*.42));
     }
-  } finally { detector.close(); }
-  if (!faces.length) return mosaic(input);
-  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
-  const face = faces.sort((a,b)=>size(b)-size(a))[0];
-  const pts = face.map(p=>[p.x*w,p.y*h]);
-
-  let mask;
-  try {
-    const hair = await ImageSegmenter.createFromOptions(files,{
-      baseOptions:{modelAssetPath:modelsRoot+"image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite"},
-      outputCategoryMask:true,outputConfidenceMasks:false,runningMode:"IMAGE"
-    });
-    try {
-      signal.throwIfAborted();
-      const result = hair.segment(input);
-      try {
-        const m = result.categoryMask;
-        mask = {w:m.width,h:m.height,data:m.getAsUint8Array().slice()};
-      } finally { result.close(); }
-    } finally { hair.close(); }
-  } catch { signal.throwIfAborted(); } // Use luminance when segmentation is unavailable.
-  return drawPortrait(pts,w,h,pixels,mask,FaceLandmarker.FACE_LANDMARKS_TESSELATION);
-  } catch {
-    signal.throwIfAborted();
-    return mosaic(input);
   }
+  ctx.putImageData(wash,0,0);
+  const sketch=document.createElement("canvas");
+  sketch.width=w;sketch.height=h;
+  sketch.getContext("2d").putImageData(pencil,0,0);
+  return {sheet,sketch};
 }
 
-function drawPortrait(p,w,h,pixels,mask,mesh) {
-  const layer = document.createElement("canvas");
-  layer.width = layer.height = 1200;
-  const c = layer.getContext("2d");
-  const d = Math.hypot(p[152][0]-p[10][0],p[152][1]-p[10][1]);
-  const mid = (p[234][0]+p[454][0])/2, top = p[10][1];
-  const mix = (a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-  const light = a=>a[0]*.27+a[1]*.62+a[2]*.11;
-  const rgb = a=>"rgb("+a.map(v=>Math.round(v)).join(",")+")";
-  function sample([x,y],r=Math.max(1,Math.round(d*.012))) {
-    const sum=[0,0,0];
-    for (const dx of [-r,0,r]) for(const dy of [-r,0,r]){
-      const k=4*(Math.min(h-1,Math.max(0,Math.round(y+dy)))*w+Math.min(w-1,Math.max(0,Math.round(x+dx))));
-      for(let i=0;i<3;i++) sum[i]+=pixels[k+i]/9;
-    }
-    return sum;
-  }
-  const skin = [50,280,101,330,151,9,205,425].map(i=>sample(p[i])).sort((a,b)=>light(a)-light(b))[5];
-  const base = mix(skin,[253,187,151],.21);
-  const shade = t=>rgb(mix(base,[63,33,53],t));
-  const ink = [22,28,45];
-  const lines=[];
-  const scale = 660/d;
-  c.setTransform(scale,0,0,scale,600-mid*scale,361-top*scale);
-  c.lineJoin="round";
-  c.lineCap="round";
-  function path(points) {
-    c.beginPath();
-    points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
-  }
-  function fill(points,color){
-    path(points); c.closePath(); c.fillStyle=c.strokeStyle=color;
-    c.lineWidth=1.2/scale; c.fill(); c.stroke();
-  }
-  const ids = a=>a.map(i=>p[i]);
-  const poly = (a,col)=>fill(ids(a),col);
-  function line(a,col,width) {
-    path(ids(a)); c.strokeStyle=col; c.lineWidth=d*width; c.stroke();
-  }
-  const oval = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
-  for (const i of [234,454]) {
-    const [x,y]=p[i], u=(i===234?-1:1)*d;
-    fill([[x-u*.03,y],[x+u*.045,y-.045*d],[x+u*.053,y+.08*d],[x+u*.025,y+.16*d],[x-u*.045,y+.18*d]],shade(.21));
-  }
-  // The mesh stops at the upper forehead. Extend it behind the hairline.
-  const upper=ids([234,127,162,21,54,103,67,109,10,338,297,332,284,251,389,356,454]);
-  fill(upper.map(([x,y],i)=>{
-    const lift=.205*Math.sin(Math.PI*i/16);
-    return [x+lift*(p[10][0]-p[152][0])+.076*(x-mid),y+lift*(top-p[152][1])];
-  }),rgb(base));
-  poly(oval,rgb(base));
-  c.save(); c.clip();
-  for(let j=0;j<mesh.length;j+=3){
-    const a = ids([mesh[j].start,mesh[j].end,mesh[j+1].end]);
-    lines.push(a.map(([x,y])=>[600+(x-mid)*scale,361+(y-top)*scale]));
-    const col=sample(mix(mix(a[0],a[1],.5),a[2],1/3));
-    const value=light(col)/Math.max(20,light(skin));
-    const strength=value<.43?.86:value<.6?.58:value<.76?.32:value<.9?.14:value<1.06?0:-.13;
-    fill(a,rgb(mix(base,strength>.45?mix(col,ink,.34):[58,29,49],strength)));
-  }
-  c.restore();
-  poly([168,49,98,2,1],shade(.08));
-  poly([168,279,327,2,1],shade(.15));
-  poly([168,45,1,275],rgb(mix(base,[255,241,211],.32)));
-  poly([98,97,2,326,327,1],shade(.32));
-  for(const a of [[98,60,97],[326,290,327]]) poly(a,shade(.77));
-  for(const a of [[70,63,105,66,107,55,65,52,53,46],[336,296,334,293,300,276,283,282,295,285]]) poly(a,rgb(mix(sample(p[a[2]]),ink,.72)));
-  for(const [a,i] of [[[33,160,159,158,133,153,145,144],468],[[362,385,386,387,263,373,374,380],473]]) {
-    const [x,y]=p[i], r=Math.hypot(x-p[i+1][0],y-p[i+1][1]);
-    c.save(); poly(a,"#fff7ed"); c.clip();
-    for(const [offset,radius,color] of [[0,1.06,"#302a33"],[0,.58,"#141621"],[-.32,.21,"white"]]){
-      c.beginPath();c.arc(x+offset*r,y+offset*r,r*radius,0,Math.PI*2);c.fillStyle=color;c.fill();
-    }
-    c.restore(); line(a.slice(0,5),"#312332",.009);
-  }
-  poly([61,40,37,0,267,270,291,321,314,17,84,91],rgb(mix(base,[184,60,73],.48)));
-  poly([61,40,37,0,267,270,291,13],rgb(mix(base,[117,33,46],.52)));
-  poly([78,81,13,311,308,402,14,178],p[14][1]-p[13][1]>d*.035?"#ffefe2":"#753e44");
-  line([61,81,13,311,291],"#793e47",.004);
-  // Trace the hair mask as small, flat angular planes.
-  // Keep the fringe above the brows and reject mask islands inside the face.
-  const protectedArea=ids([70,63,105,66,107,9,336,296,334,293,300,345,352,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,123,116]);
-  function inside(x,y){
-    let hit=false;
-    for(let i=0,j=protectedArea.length-1;i<protectedArea.length;j=i++){
-      const [ax,ay]=protectedArea[i], [bx,by]=protectedArea[j];
-      if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)hit=!hit;
-    }
-    return hit;
-  }
-  const step=d/60;
-  const hairAt=([x,y])=>{
-    if(x<0||y<0||x>=w||y>=h) return false;
-    const u=(x-mid)/d, v=(y-top)/d;
-    if(u*u/.39+(v-.28)**2/.49>1.1) return false;
-    if(inside(x,y)||inside(x,y+d*.045))return false;
-    if(mask) return mask.data[Math.floor(y*mask.h/h)*mask.w+Math.floor(x*mask.w/w)]===1;
-    return (v<.03||Math.abs(u)>.39&&v<.48) && light(sample([x,y]))<light(skin)*.62;
-  };
-  for(let j=-31;j<66;j++) for(let i=-42;i<42;i++){
-    const x=mid+i*step,y=top+j*step;
-    const corners=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]];
-    const flags=corners.map(hairAt);
-    const shape=[];
-    corners.forEach((point,k)=>{
-      if(flags[k])shape.push(point);
-      if(flags[k]!==flags[(k+1)%4])shape.push(mix(point,corners[(k+1)%4],.5));
-    });
-    if(shape.length<3)continue;
-    const col=sample([x+step/2,y+step/2]);
-    const t=light(col)<85?.07:light(col)<162?.17:.42;
-    fill(shape,rgb(mix(ink,col,t)));
-  }
-  return {layer,lines};
-}
-
-// Draw the photograph as a cut-paper mosaic when a face is obscured.
-function mosaic(input) {
-  const layer=document.createElement("canvas");
-  layer.width=layer.height=1200;
-  const ctx=layer.getContext("2d");
-  const small=document.createElement("canvas");
-  const ratio=94/Math.max(input.width,input.height);
-  const w=small.width=Math.max(1,Math.round(input.width*ratio));
-  const h=small.height=Math.max(1,Math.round(input.height*ratio));
-  const sc=small.getContext("2d");
-  sc.drawImage(input,0,0,w,h);
-  const data=sc.getImageData(0,0,w,h).data;
-  const s=1120/Math.max(w,h);
-  ctx.translate(600,600);
-  ctx.scale(s,s);
-  ctx.translate(-w/2,-h/2);
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-    const r=Math.hypot((x+.5-w/2)/(.5*w),(y+.5-h/2)/(.5*h));
-    if(r>.95+.05*Math.sin(31*x+13*y))continue;
-    const a=4*(w*y+x), b=4*(w*y+Math.min(x+1,w-1));
-    const color=i=>"rgb("+[0,1,2].map(j=>Math.round(data[i+j]/18)*18).join(",")+")";
-    ctx.fillStyle=color(a);ctx.fillRect(x,y,1.08,1.08);
-    ctx.beginPath();ctx.moveTo(x+1,y);ctx.lineTo(x,y+1);ctx.lineTo(x+1,y+1);
-    ctx.fillStyle=color(b);ctx.fill();
-  }
-  return {layer,lines:[]};
-}
-
-// The first pass traces the actual landmark mesh. The next fills the
-// planes in a staggered sweep, then leaves the original artwork intact.
-function animatePrint(canvas,{layer,lines}){
-  const c=canvas.getContext("2d");
-  const motion=matchMedia("(prefers-reduced-motion: reduce)");
-  const start=performance.now();
-  let frame;
-  const facets=[];
-  for(let y=0;y<1200;y+=60)for(let x=0;x<1200;x+=60){
-    for(let k=0;k<2;k++){
-      const shape=new Path2D();
-      shape.moveTo(x,y+60);shape.lineTo(x+60,y);
-      shape.lineTo(x+60*k,y+60*k);shape.closePath();
-      facets.push({shape,when:.14+(y+.36*x)/2600+.105*Math.abs(Math.sin(x*3+y*7+k))});
-    }
-  }
-  facets.sort((a,b)=>a.when-b.when);
-  const mask=document.createElement("canvas");
-  mask.width=mask.height=1200;
-  const brush=mask.getContext("2d");
-  brush.lineWidth=2;
-  let next=0;
+function animatePrint(canvas,{sheet,sketch}){
+  const w=canvas.width=sheet.width,h=canvas.height=sheet.height;
+  const ctx=canvas.getContext("2d");
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  let frame,start;
   function draw(now){
-    const t=motion.matches?1:Math.min(1,(now-start)/1950);
-    c.clearRect(0,0,1200,1200);
-    if(t>=1){c.drawImage(layer,0,0);return}
-    c.save();
-    c.globalAlpha=.13*(1-t);
-    c.drawImage(layer,0,0);
-    c.strokeStyle=getComputedStyle(canvas).color;
-    c.globalAlpha=.32*(1-t);
-    c.lineWidth=1.65;
-    c.beginPath();
-    for(let i=0;i<Math.min(lines.length,Math.floor(lines.length*t*3));i++){
-      const [a,b,d]=lines[i];
-      c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.closePath();
+    start??=now;
+    const t=reduced.matches?1:Math.min(1,(now-start)/1800);
+    ctx.clearRect(0,0,w,h);
+    if(t===1){ctx.drawImage(sheet,0,0);return}
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,.25+t*3);
+    ctx.drawImage(sketch,0,0);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(w,0);
+    for(let i=100;i>=0;i--){
+      const x=i/100;
+      const y=1.68*t-.54+.25*(1-x)+.025*Math.sin(i*4.3)+.014*Math.cos(i*.62);
+      ctx.lineTo(w*x,Math.max(0,h*y));
     }
-    c.stroke();
-    brush.globalCompositeOperation="source-over";
-    while(next<facets.length&&facets[next].when<=t){
-      const {shape}=facets[next++];
-      brush.fill(shape);brush.stroke(shape);
-    }
-    brush.globalCompositeOperation="source-in";
-    brush.drawImage(layer,0,0);
-    c.globalAlpha=1;
-    c.drawImage(mask,0,0);
-    c.restore();
-    if(t>.76){c.globalAlpha=(t-.76)/.24;c.drawImage(layer,0,0);c.globalAlpha=1}
+    ctx.closePath();ctx.clip();
+    ctx.clearRect(0,0,w,h);
+    ctx.drawImage(sheet,0,0);
+    ctx.restore();
     frame=requestAnimationFrame(draw);
   }
   frame=requestAnimationFrame(draw);
@@ -342,7 +178,7 @@ function animatePrint(canvas,{layer,lines}){
 }
 
 function PrintStudio({user,active}) {
-  const [attempt,retry]=useState(0);
+  const [unavailable,setUnavailable]=useState(false);
   const [art,setArt]=useState(null);
   const [failed,fail]=useState(false);
   const canvas=useRef(null);
@@ -350,22 +186,21 @@ function PrintStudio({user,active}) {
     if(!user.avatar)return;
     const ctrl=new AbortController();
     fail(false);
-    const stop=setTimeout(()=>{ctrl.abort();fail(true)},40000);
+    const stop=setTimeout(()=>{ctrl.abort();fail(true)},9500);
     makePortrait(user.avatar,ctrl.signal).then(result=>{
       if(!ctrl.signal.aborted)setArt(result);
     }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(stop));
     return ()=>{clearTimeout(stop);ctrl.abort()};
-  },[user.avatar,attempt]);
+  },[user.avatar]);
   useEffect(()=>{
     if(active&&art&&canvas.current)return animatePrint(canvas.current,art);
   },[active,art]);
   return <figure className="magicPrint">
     <div className="magicDrawing">
-      {art?<canvas ref={canvas} width="1200" height="1200" className={art.lines.length?"portraitInk":"photoInk"} role="img"
-        aria-label={"Geometric artwork of "+user.name}/>:
-       !user.avatar?<p>This profile has no photo yet.</p>:
-       failed?<div role="status">The portrait couldn’t be drawn.<br/>
-         <button type="button" onClick={()=>retry(n=>n+1)}>Try again</button></div>:
+      {art?<canvas ref={canvas} className="printInk" role="img"
+        aria-label={"Illustrated photo of "+user.name}/>:
+       (!user.avatar||unavailable)?<p>This profile has no photo to illustrate.</p>:
+       failed?<img src={user.avatar} alt={user.name} onError={()=>setUnavailable(true)} className="inkFallback"/>:
        <div className="magicSketch" role="status">
          <svg viewBox="0 0 120 140" aria-hidden="true">
            <path pathLength="1" d="M60 7 91 17 108 46 100 92 81 119 60 133 39 119 20 92 12 46 29 17Z"/>
@@ -374,7 +209,7 @@ function PrintStudio({user,active}) {
          Creating artwork…
        </div>}
     </div>
-    {art&&<figcaption><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M19 0Q19 5 24 6Q19 7 19 12Q18 7 14 6Q18 5 19 0"/></svg>
+    {user.avatar&&!unavailable&&<figcaption><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M19 0Q19 5 24 6Q19 7 19 12Q18 7 14 6Q18 5 19 0"/></svg>
       <strong>Magic</strong><span>Fraame/{user.username}</span></figcaption>}
   </figure>;
 }
@@ -940,24 +775,22 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile [role=tabpanel][hidden]{display:none}
 .profile [role=tabpanel]:not([hidden]){animation:driftIn .3s backwards}
 
-.profile .magicPrint{margin:0;display:grid;grid-template-rows:1fr auto;min-height:calc(100svh - 158px);color:var(--toneInk)}
-.profile .actionRail:has(#tab-1[aria-selected=true]){scroll-margin-top:82px}
-.magicDrawing{display:grid;place-items:center;min-width:0;position:relative;overflow:clip;margin-inline:calc(-1 * clamp(12px,4.2vw,22px))}
-.magicDrawing canvas.portraitInk{position:absolute;width:min(122%,77svh);max-width:none;max-height:100%;object-fit:contain}
-@media(min-width:570px){.magicDrawing{min-height:330px}}
-.magicDrawing canvas{display:block;width:100%;max-width:74svh;height:auto;background:transparent}
+.profile .magicPrint{margin:0;display:grid;gap:14px;color:var(--toneInk);padding:clamp(14px,3svh,30px) 0 4px}
+.profile .actionRail:has(#tab-1[aria-selected=true]){scroll-margin-top:12px}
+.magicDrawing{display:grid;place-items:center;min-width:0;position:relative;margin-inline:calc(-1 * clamp(12px,4.2vw,22px));height:clamp(220px,min(112vw,100svh - 165px),650px)}
+.magicDrawing .printInk,.magicDrawing .inkFallback{width:100%;height:100%;position:absolute;object-fit:contain;display:block;background:transparent}
+.magicDrawing .inkFallback{filter:contrast(1.06) saturate(.8);mask-image:radial-gradient(ellipse closest-side,#000 76%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse closest-side,#000 76%,transparent 100%)}
+@media(min-width:570px){.magicDrawing{height:clamp(310px,61svh,545px)}}
 .magicPrint figcaption{display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:-.03em;text-align:left;margin:0 4px 6px}
-.magicPrint figcaption span{font-size:12px;opacity:.75;letter-spacing:0;overflow-wrap:anywhere}
+.magicPrint figcaption span{font-size:12px;opacity:.78;letter-spacing:0;overflow-wrap:anywhere}
 .magicSketch{display:grid;justify-items:center;gap:18px;font-size:13px;font-weight:550}
 .magicSketch svg{width:112px;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linejoin:round}
 .magicSketch path{stroke-dasharray:1;animation:inkTrace 2.4s ease-in-out infinite alternate}
 .magicSketch path+path{animation-delay:.22s;opacity:.56}
 @keyframes inkTrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.magicPrint button{margin-top:12px;min-height:44px;padding:0 18px;border-radius:30px;background:var(--toneInk);color:white}
 .profile #panel-1:not([hidden]) ~ .foot{display:none}
-@media(min-width:570px){.profile .magicPrint{min-height:min(66svh,570px)}}
 @media(prefers-reduced-motion:reduce){.magicSketch path{animation:none}}
-@media(prefers-reduced-motion:no-preference){.magicPrint figcaption{animation:driftIn .45s 1.35s backwards}}
+@media(prefers-reduced-motion:no-preference){.magicPrint figcaption{animation:driftIn .45s .6s backwards}}
 @media(prefers-reduced-motion:reduce){.actionRail:before{transition:none}}
 @media(max-width:400px){.profile .pills{gap:5px}.profile .pills .pill{padding:7px 9px!important;font-size:12px!important}}
 .links:not(:empty){display:grid;gap:9px;margin-top:13px}
