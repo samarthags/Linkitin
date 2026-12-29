@@ -116,7 +116,7 @@ async function makePortrait(src, signal) {
       }
     }
   } finally { detector.close(); }
-  if (!faces.length) return flatPrint(input);
+  if (!faces.length) return null;
   const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
   const face = faces.sort((a,b)=>size(b)-size(a))[0];
   const pts = face.map(p=>[p.x*w,p.y*h]);
@@ -124,7 +124,7 @@ async function makePortrait(src, signal) {
 
   // Run segmentation on a close crop, even when the original is a full-body shot.
   const span=Math.max(size(face),Math.hypot(pts[234][0]-pts[454][0],pts[234][1]-pts[454][1]));
-  if(span<36)return flatPrint(input);
+  if(span<36)return null;
   const side=span*2.65;
   const left=(pts[234][0]+pts[454][0])/2-side/2;
   const top=(pts[10][1]+pts[152][1])/2-side*.62;
@@ -147,252 +147,157 @@ async function makePortrait(src, signal) {
       } finally { result.close(); }
     } finally { segmenter.close(); }
   } catch { signal.throwIfAborted(); } // Fall back to a geometric photo print.
-  if(!mask)return flatPrint(input);
-  return renderFacets(tile,anchors,mask) || flatPrint(input);
+  if(!mask)return null;
+  const contourURL="https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/+esm";
+  const arrayURL="https://cdn.jsdelivr.net/npm/d3-array@3.2.1/+esm";
+  const [{contours},{blur2}]=await Promise.all([
+    import(/* webpackIgnore: true */ /* turbopackIgnore: true */ contourURL),
+    import(/* webpackIgnore: true */ /* turbopackIgnore: true */ arrayURL)
+  ]);
+  signal.throwIfAborted();
+  return drawLayers(tile.getContext("2d").getImageData(0,0,640,640).data,mask,anchors,contours,blur2);
   } catch {
     signal.throwIfAborted();
-    return flatPrint(input);
+    return null;
   }
 }
 
-// Incremental Delaunay triangulation. Retire circles to the left of the sweep.
-function triangulate(points){
-  const open=[],done=[];
-  function add(a,b,c){
-    const u=b[0]-a[0],v=b[1]-a[1],s=c[0]-a[0],t=c[1]-a[1];
-    const det=2*(u*t-v*s);
-    if(Math.abs(det)<.0001)return;
-    const h=u*u+v*v,k=s*s+t*t;
-    const dx=(h*t-v*k)/det,dy=(u*k-h*s)/det;
-    open.push({a,b,c,x:a[0]+dx,y:a[1]+dy,r:dx*dx+dy*dy});
+function drawLayers(pixels,mask,pts,contours,blur2){
+  const n=320, len=n*n;
+  const lum=new Float32Array(len),head=new Float32Array(len),hair=new Float32Array(len);
+  const tones=[], hairTones=[],colors=[0,0,0];
+  const blur=(values,r)=>blur2({width:n,height:n,data:values},r).data;
+  for(let i=0;i<len;i++){
+    const x=i%n,y=Math.floor(i/n),k=8*(y*640+x);
+    const id=mask.data[Math.floor(y*mask.h/n)*mask.w+Math.floor(x*mask.w/n)];
+    if(!pixels[k+3]||![1,3,5].includes(id))continue;
+    if(y*2>pts[152][1]+85)continue;
+    head[i]=1;
+    const r=pixels[k],g=pixels[k+1],b=pixels[k+2];
+    lum[i]=r*.27+g*.62+b*.11;
+    if(id===1){hair[i]=1;hairTones.push(lum[i])}
+    if(id===3){tones.push(lum[i]);colors[0]+=r;colors[1]+=g;colors[2]+=b}
   }
-  add(...[[-4000,-2000],[4000,-2000],[320,5000]].map((p,i)=>{p.id=i;return p}));
-  for(const pt of points.sort((a,b)=>a[0]-b[0])){
-    const edges=new Map();
-    function edge(a,b){
-      const key=a.id<b.id?a.id*100000+b.id:b.id*100000+a.id;
-      if(edges.has(key))edges.delete(key);else edges.set(key,[a,b]);
-    }
-    for(let j=open.length-1;j>=0;j--){
-      const tri=open[j],dx=pt[0]-tri.x,dy=pt[1]-tri.y;
-      if(dx>0&&dx*dx>tri.r){done.push(tri);open.splice(j,1)}
-      else if(dx*dx+dy*dy<=tri.r+.00001){
-        open.splice(j,1);edge(tri.a,tri.b);edge(tri.b,tri.c);edge(tri.c,tri.a);
+  if(tones.length<450)return null;
+  tones.sort((a,b)=>a-b);hairTones.sort((a,b)=>a-b);
+  const q=t=>tones[Math.floor(t*tones.length)];
+  const gray=(Math.max(...colors)-Math.min(...colors))/tones.length<8;
+  const base=colors.map(v=>v/tones.length);
+  const middle=q(.55),delta=Math.max(32,q(.89)-q(.12));
+  const ink=gray?"#1b1b24":"#211d2b";
+  function tint(offset){
+    const mean=base[0]*.27+base[1]*.62+base[2]*.11;
+    return "rgb("+base.map((v,j)=>Math.round(Math.min(255,Math.max(12,
+      (v-mean)*.86+mean*.76+39+offset+(gray?[1,1,5]:[10,2,0])[j])))).join(",")+")";
+  }
+  const shape=contours().size([n,n]);
+  const layers=[];
+  const fmt=p=>p.map(x=>Math.round(x*10)/10).join(" ");
+  function path(points,step){
+    const a=points.filter((_,i)=>i%step===0);
+    if(a.length<3)return "";
+    const mid=(p,q)=>fmt([(p[0]+q[0])/2,(p[1]+q[1])/2]);
+    return "M"+mid(a.at(-1),a[0])+a.map((p,i)=>"Q"+fmt(p)+" "+mid(p,a[(i+1)%a.length])).join("")+"Z";
+  }
+  const outline=shape.contour(blur(head,2.4),.45).coordinates.map(o=>o[0]).sort((a,b)=>b.length-a.length)[0];
+  if(!outline||outline.length<80)return null;
+  const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
+  const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;
+  const border=path(outline,7);
+  layers.push({d:border,fill:tint(4)});
+  function band(field,limit,fill,min,step){
+    const rings=shape.contour(field,limit).coordinates.flat();
+    const d=rings.filter(r=>r.length>=min).map(r=>path(r,step)).join("");
+    if(d)layers.push({d,fill});
+  }
+  const soft=blur(lum.slice(),1.5);
+  const shade=soft.map((v,i)=>head[i]?(middle-v)/delta:-2);
+  band(shade,.035,tint(-20),45,5);
+  band(shade,.26,tint(-35),28,4);
+  band(shade,.48,tint(-54),24,3);
+  band(soft,middle+.23*delta,tint(30),38,5);
+  band(soft,middle+.47*delta,tint(52),28,4);
+  const details=blur(lum.slice(),.61);
+  const dark=details.map((v,i)=>head[i]?(middle-v)/delta:-2);
+  band(dark,.65,gray?"#41404c":"#543637",17,2);
+  band(dark,.94,ink,12,2);
+  // Preserve the photographed mouth shape. Clip the colour to the lip edges.
+  const ids=a=>a.map(i=>pts[i].map(v=>v/2));
+  const lip=ids([61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]);
+  const mouth=ids([78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95]);
+  const smile=pts[14][1]-pts[13][1]>7;
+  layers.push({d:path(lip,1),fill:gray?"#595762":"#a45050",opacity:.8});
+  layers.push({d:path(mouth,1),fill:smile&&lum[Math.round((pts[13][1]+pts[14][1])/4)*n+Math.round(pts[13][0]/2)]>middle?"#fff4e7":ink});
+  const category=i=>mask.data[Math.floor(pts[i][1]*mask.h/640)*mask.w+Math.floor(pts[i][0]*mask.w/640)];
+  const dot=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+(2*r)+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0";
+  if(category(468)===5&&category(473)===5){
+    const [l,r]=ids([468,473]),dx=r[0]-l[0],dy=r[1]-l[1];
+    const at=(u,v)=>fmt([l[0]+u*dx-v*dy,l[1]+v*dx+u*dy]);
+    layers.push({d:"M"+at(.31,-.04)+"Q"+at(.5,-.16)+" "+at(.69,-.04)+"L"+at(.69,.04)+"Q"+at(.5,-.06)+" "+at(.31,.04)+"Z",fill:ink});
+    for(const side of [0,1]){
+      const lens=(x,y)=>at(side+x,y);
+      for(const [size,color] of [[1.08,"#77665f"],[1.02,"#191928"],[.91,"#343443"]]){
+        const shape=[[-.44,-.32],[0,-.37],[.44,-.31],[.4,.18],[.28,.32],[-.29,.32],[-.41,.18]].map(([x,y])=>lens(x*size,y*size).split(" ").map(Number));
+        layers.push({d:path(shape,1),fill:color});
       }
+      layers.push({d:"M"+lens(-.32,-.2)+"L"+lens(.03,-.27)+"L"+lens(-.25,.16)+"Z",fill:"#ffffff",opacity:.13});
     }
-    for(const [a,b] of edges.values())add(a,b,pt);
-  }
-  return done.concat(open).filter(({a,b,c})=>a.id>=3&&b.id>=3&&c.id>=3);
-}
-
-function flatPrint(input){
-  const tile=document.createElement("canvas");
-  tile.width=tile.height=640;
-  const scale=638/Math.max(input.width,input.height);
-  const w=input.width*scale,h=input.height*scale;
-  tile.getContext("2d").drawImage(input,(640-w)/2,(640-h)/2,w,h);
-  return renderFacets(tile,[],null);
-}
-
-function renderFacets(tile,anchors,mask){
-  const pixels=tile.getContext("2d").getImageData(0,0,640,640).data;
-  const keep=new Uint8Array(640*640);
-  const index=(x,y)=>Math.floor(y)*640+Math.floor(x);
-  let x0=640,y0=640,x1=0,y1=0;
-  const bits=new Uint8Array(640*640);
-  for(let y=0;y<640;y++)for(let x=0;x<640;x++){
-    const i=y*640+x;
-    if(pixels[i*4+3]<128)continue;
-    if(!mask){bits[i]=1;continue}
-    const id=mask.data[Math.floor(y*mask.h/640)*mask.w+Math.floor(x*mask.w/640)];
-    if(id===1||id===3||id===5){
-      const below=(y-anchors[152][1])/94;
-      const across=Math.abs(x-anchors[1][0])/228;
-      if(id===3||below<=0||below*below+across*across<1)bits[i]=id;
+  }else for(const [eye,brow,iris] of [
+    [[33,160,159,158,133,153,145,144],[70,63,105,66,107,55,65,52,53,46],468],
+    [[362,385,386,387,263,373,374,380],[336,296,334,293,300,276,283,282,295,285],473]
+  ]){
+    if(category(iris)!==3||category(brow[2])===1)continue;
+    const a=ids(eye),[x,y]=ids([iris])[0],width=a[4][0]-a[0][0];
+    if(width<5)continue;
+    layers.push({d:path(ids(brow),1),fill:ink});
+    const upper="M"+fmt(a[0])+"Q"+fmt([a[2][0],a[2][1]-width*.11])+" "+fmt(a[4]);
+    if(a[6][1]-a[2][1]>width*.135){
+      const rim=upper+"Q"+fmt([a[6][0],a[6][1]+width*.09])+" "+fmt(a[0])+"Z";
+      layers.push({d:rim,fill:"#f8eee2"});
+      layers.push({d:dot(x,y,width*.19),fill:ink,clip:rim});
+      layers.push({d:dot(x-width*.055,y-width*.045,width*.046),fill:"white",clip:rim});
     }
+    layers.push({d:upper,fill:"none",stroke:ink,weight:width*.078});
   }
-  // Retain only the head connected to this face.
-  const stack=[];
-  if(mask){
-    for(const i of [1,6,50,280,10,4]){
-      const j=index(...anchors[i]);
-      if(bits[j]===3){stack.push(j);break}
-    }
-    if(!stack.length)return null;
-  }else{
-    // A print of the full photo also works for groups, logos and landscapes.
-    for(let i=0;i<bits.length;i++)if(bits[i]){
-      keep[i]=1;
-      const x=i%640,y=Math.floor(i/640);
-      x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
-    }
-    if(x1<=x0||y1<=y0)throw Error("Empty photo");
+  for(const a of [[98,60,97],[326,290,327]])layers.push({d:path(ids(a),1),fill:ink,opacity:.73});
+  if(hairTones.length){
+    const hairShape=blur(hair,1.75);
+    band(hairShape,.43,ink,45,5);
+    const streak=soft.map((v,i)=>hairShape[i]>.6?v:0);
+    band(streak,hairTones[Math.floor(hairTones.length*.48)],gray?"#30313c":"#2e2c38",42,6);
+    band(streak,hairTones[Math.floor(hairTones.length*.83)],gray?"#494956":"#44414f",30,5);
   }
-  while(stack.length){
-    const j=stack.pop();
-    if(!bits[j]||keep[j])continue;
-    keep[j]=bits[j];
-    const x=j%640,y=Math.floor(j/640);
-    x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
-    if(x>0)stack.push(j-1);
-    if(x<639)stack.push(j+1);
-    stack.push(j-640,j+640);
-  }
-  if(mask&&(x1-x0<105||y1-y0<166||!keep[index(...anchors[1])]))return null;
-  const points=[],used=new Set();
-  // Refine only where the photograph actually has fine contrast.
-  if(mask){
-    for(const [l,r,vertical] of [[33,133,.46],[362,263,.46],[61,291,.34]]){
-      const [ax,ay]=anchors[l],[bx,by]=anchors[r];
-      const radius=Math.hypot(bx-ax,by-ay);
-      const cx=(ax+bx)/2,cy=(ay+by)/2;
-      for(let y=-vertical*radius;y<=vertical*radius;y+=3){
-        for(let x=-radius*.56;x<=radius*.56;x+=3){
-          const px=Math.round(cx+x),py=Math.round(cy+y);
-          const k=index(px,py)*4;
-          if(keep[k/4]===3&&Math.abs(pixels[k-4]-pixels[k+4])+Math.abs(pixels[k-2560]-pixels[k+2560])>17)
-            put(px,py);
-        }
-      }
-    }
-  }
-  function put(x,y){
-    x=Math.round(x);y=Math.round(y);
-    if(x<0||x>=640||y<0||y>=640)return;
-    const key=y*640+x;
-    if(used.has(key))return;
-    used.add(key);
-    const p=[x,y];p.id=points.length+3;points.push(p);
-  }
-  let seed=181;
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const step=mask?20:12;
-  for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
-    const px=x+random()*step,py=y+random()*step;
-    if(keep[index(px,py)])put(px,py);
-  }
-  for(let y=1;y<639;y+=3)for(let x=1;x<639;x+=3){
-    const j=y*640+x;
-    if(!keep[j])continue;
-    if(keep[j]!==keep[j-3]||keep[j]!==keep[j+3]||keep[j]!==keep[j-1920]||keep[j]!==keep[j+1920]){
-      if(random()<.36)put(x,y);
-    }
-  }
-  for(const pt of anchors)put(...pt);
-  // More triangles on high-contrast contours. No synthetic eyes or skin overlays.
-  const light=j=>pixels[j*4]*.25+pixels[j*4+1]*.6+pixels[j*4+2]*.15;
-  for(let y=4;y<636;y+=5)for(let x=4;x<636;x+=5){
-    const j=y*640+x;
-    if(!keep[j])continue;
-    const gx=light(j+2)-light(j-2),gy=light(j+1280)-light(j-1280);
-    if(Math.abs(gx)+Math.abs(gy)>42&&random()<(keep[j]===3?.86:.25))put(x,y);
-  }
-  put(0,0);put(639,0);put(639,639);put(0,639);
-  const layer=document.createElement("canvas");
-  layer.width=layer.height=1200;
-  const c=layer.getContext("2d"),lines=[];
-  const scale=1080/Math.max(x1-x0,y1-y0,1);
-  const map=([x,y])=>[600+(x-(x1+x0)/2)*scale,600+(y-(y1+y0)/2)*scale];
-  c.lineWidth=1.55;c.lineJoin="round";
-  for(const {a,b,c:d} of triangulate(points)){
-    const x=(a[0]+b[0]+d[0])/3,y=(a[1]+b[1]+d[1])/3;
-    const id=keep[index(x,y)];
-    if(!id)continue;
-    const color=[0,0,0];let count=0;
-    for(const [px,py] of [[x,y],a,b,d]){
-      const j=index((x+px)/2,(y+py)/2);
-      if(!keep[j])continue;
-      for(let t=0;t<3;t++)color[t]+=pixels[j*4+t];
-      count++;
-    }
-    const [r,g,bv]=color.map(n=>n/count);
-    const lum=.25*r+.6*g+.15*bv;
-    const tone=Math.round(lum/13)*13-lum;
-    const fill=[r*.94+11,g*.91+10,bv*.86+19].map(n=>Math.round(n+tone*.64));
-    const tri=[a,b,d].map(map);
-    lines.push(tri);
-    c.beginPath();c.moveTo(...tri[0]);c.lineTo(...tri[1]);c.lineTo(...tri[2]);c.closePath();
-    c.fillStyle=c.strokeStyle="rgb("+fill.join(",")+")";c.fill();c.stroke();
-  }
-  return {layer,lines};
-}
-
-function animatePrint(canvas,{layer,lines}){
-  const c=canvas.getContext("2d");
-  const motion=matchMedia("(prefers-reduced-motion: reduce)");
-  let start;
-  let frame;
-  const facets=[];
-  for(let y=0;y<1200;y+=60)for(let x=0;x<1200;x+=60){
-    for(let k=0;k<2;k++){
-      const shape=new Path2D();
-      shape.moveTo(x,y+60);shape.lineTo(x+60,y);
-      shape.lineTo(x+60*k,y+60*k);shape.closePath();
-      facets.push({shape,when:.14+(y+.36*x)/2600+.105*Math.abs(Math.sin(x*3+y*7+k))});
-    }
-  }
-  facets.sort((a,b)=>a.when-b.when);
-  const mask=document.createElement("canvas");
-  mask.width=mask.height=1200;
-  const brush=mask.getContext("2d");
-  brush.lineWidth=2;
-  let next=0;
-  function draw(now){
-    start??=now;
-    const t=motion.matches?1:Math.min(1,(now-start)/1950);
-    c.clearRect(0,0,1200,1200);
-    if(t>=1){c.drawImage(layer,0,0);return}
-    c.save();
-    c.globalAlpha=.13*(1-t);
-    c.drawImage(layer,0,0);
-    c.strokeStyle=getComputedStyle(canvas).color;
-    c.globalAlpha=.32*(1-t);
-    c.lineWidth=1.65;
-    c.beginPath();
-    for(let i=0;i<Math.min(lines.length,Math.floor(lines.length*t*3));i++){
-      const [a,b,d]=lines[i];
-      c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.closePath();
-    }
-    c.stroke();
-    brush.globalCompositeOperation="source-over";
-    while(next<facets.length&&facets[next].when<=t){
-      const {shape}=facets[next++];
-      brush.fill(shape);brush.stroke(shape);
-    }
-    brush.globalCompositeOperation="source-in";
-    brush.drawImage(layer,0,0);
-    c.globalAlpha=1;
-    c.drawImage(mask,0,0);
-    c.restore();
-    if(t>.76){c.globalAlpha=(t-.76)/.24;c.drawImage(layer,0,0);c.globalAlpha=1}
-    frame=requestAnimationFrame(draw);
-  }
-  frame=requestAnimationFrame(draw);
-  return ()=>cancelAnimationFrame(frame);
+  return {view:[x0-6,y0-6,w+12,h+12].join(" "),border,layers};
 }
 
 function PrintStudio({user,active}) {
   const [unavailable,setUnavailable]=useState(false);
   const [art,setArt]=useState(null);
   const [failed,fail]=useState(false);
-  const canvas=useRef(null);
+  const clipId="magic-"+user.username.replace(/[^a-zA-Z0-9_-]/g,"");
   useEffect(()=>{
     if(!user.avatar)return;
     const ctrl=new AbortController();
     fail(false);
     const stop=setTimeout(()=>{ctrl.abort();fail(true)},45000);
     makePortrait(user.avatar,ctrl.signal).then(result=>{
-      if(!ctrl.signal.aborted)setArt(result);
+      if(!ctrl.signal.aborted){if(result)setArt(result);else fail(true)}
     }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(stop));
     return ()=>{clearTimeout(stop);ctrl.abort()};
   },[user.avatar]);
-  useEffect(()=>{
-    if(active&&art&&canvas.current)return animatePrint(canvas.current,art);
-  },[active,art]);
   return <figure className="magicPrint">
     <div className="magicDrawing">
-      {art?<canvas ref={canvas} width="1200" height="1200" className="printInk" role="img"
-        aria-label={"Geometric portrait of "+user.name}/>:
+      {art?<svg key={String(active)} className="printInk" role="img" viewBox={art.view}
+        aria-label={"Illustration of "+user.name}>
+        <defs><clipPath id={clipId}><path d={art.border}/></clipPath></defs>
+        <g clipPath={"url(#"+clipId+")"}>
+          {art.layers.map(({d,fill,opacity=1,stroke,weight,clip},i)=><g key={i}>
+            {clip&&<clipPath id={clipId+i}><path d={clip}/></clipPath>}
+            <path className="magicPaint" stroke={stroke} strokeWidth={weight} strokeLinecap="round" clipPath={clip?"url(#"+clipId+i+")":undefined}
+            d={d} fill={fill} fillRule="evenodd" opacity={opacity} style={{animationDelay:(i*62+140)+"ms"}}/></g>)}
+        </g>
+        <path className="magicOutline" pathLength="1" d={art.border} fill="none" stroke="currentColor" strokeWidth=".75" strokeLinejoin="round"/>
+      </svg>:
        (!user.avatar||unavailable)?<p>This profile has no photo to illustrate.</p>:
        failed?<img src={user.avatar} alt={user.name} onError={()=>setUnavailable(true)} className="inkFallback"/>:
        <div className="magicSketch" role="status">
@@ -973,6 +878,15 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .actionRail:has(#tab-1[aria-selected=true]){scroll-margin-top:12px}
 .magicDrawing{display:grid;place-items:center;min-width:0;position:relative;margin-inline:calc(-1 * clamp(12px,4.2vw,22px));height:clamp(220px,min(112vw,100svh - 165px),650px)}
 .magicDrawing .printInk,.magicDrawing .inkFallback{width:100%;height:100%;position:absolute;object-fit:contain;display:block;background:transparent}
+
+.magicDrawing svg.printInk{width:90%;height:94%;overflow:visible}
+.magicOutline{opacity:.65}
+@media(prefers-reduced-motion:no-preference){
+ .magicPaint{animation:magicFill .54s cubic-bezier(.2,.65,.22,1) backwards}
+ .magicOutline{stroke-dasharray:1;animation:magicDraw 1.25s ease-out both}
+}
+@keyframes magicFill{from{opacity:0;transform:translateY(3px)}}
+@keyframes magicDraw{from{stroke-dashoffset:1;opacity:.95}to{stroke-dashoffset:0;opacity:.65}}
 .magicDrawing .inkFallback{filter:contrast(1.06) saturate(.8);mask-image:radial-gradient(ellipse closest-side,#000 76%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse closest-side,#000 76%,transparent 100%)}
 @media(min-width:570px){.magicDrawing{height:clamp(310px,61svh,545px)}}
 .magicPrint figcaption{display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:-.03em;text-align:left;margin:0 4px 6px}
