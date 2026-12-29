@@ -72,9 +72,7 @@ const track = (username, event, target) =>
 
 const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
 const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
-const papers = { Peach:"#efb896", Mist:"#b9d6ef", Fern:"#b6d6bf", Iris:"#cec3ee", Linen:"#f6eddb" };
-
-async function makePortrait(src, signal, message) {
+async function makePortrait(src, signal) {
   const image = new Image();
   image.crossOrigin = "anonymous";
   image.src = src;
@@ -87,7 +85,7 @@ async function makePortrait(src, signal, message) {
   const ctx = input.getContext("2d",{willReadFrequently:true});
   ctx.drawImage(image,0,0,w,h);
   const pixels = ctx.getImageData(0,0,w,h).data;
-  message("Loading portrait tools…");
+  try {
   const moduleURL = visionRoot+"/vision_bundle.mjs";
   const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
     await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
@@ -106,8 +104,9 @@ async function makePortrait(src, signal, message) {
       const side = Math.round(Math.min(w,h)*.68);
       const crop = document.createElement("canvas");
       crop.width = crop.height = side;
-      for(const y of [.5,.96,.04]) {
-        const x0 = Math.round((w-side)/2), y0 = Math.round((h-side)*y);
+      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
+        signal.throwIfAborted();
+        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
         crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
         faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
           x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
@@ -116,11 +115,11 @@ async function makePortrait(src, signal, message) {
       }
     }
   } finally { detector.close(); }
-  if (!faces.length) throw new Error("no-face");
+  if (!faces.length) return mosaic(input);
   const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
   const face = faces.sort((a,b)=>size(b)-size(a))[0];
   const pts = face.map(p=>[p.x*w,p.y*h]);
-  message("Drawing the portrait…");
+
   let mask;
   try {
     const hair = await ImageSegmenter.createFromOptions(files,{
@@ -137,6 +136,10 @@ async function makePortrait(src, signal, message) {
     } finally { hair.close(); }
   } catch { signal.throwIfAborted(); } // Use luminance when segmentation is unavailable.
   return drawPortrait(pts,w,h,pixels,mask,FaceLandmarker.FACE_LANDMARKS_TESSELATION);
+  } catch {
+    signal.throwIfAborted();
+    return mosaic(input);
+  }
 }
 
 function drawPortrait(p,w,h,pixels,mask,mesh) {
@@ -160,8 +163,9 @@ function drawPortrait(p,w,h,pixels,mask,mesh) {
   const base = mix(skin,[253,187,151],.21);
   const shade = t=>rgb(mix(base,[63,33,53],t));
   const ink = [22,28,45];
-  const scale = 704/d;
-  c.setTransform(scale,0,0,scale,600-mid*scale,322-top*scale);
+  const lines=[];
+  const scale = 660/d;
+  c.setTransform(scale,0,0,scale,600-mid*scale,361-top*scale);
   c.lineJoin="round";
   c.lineCap="round";
   function path(points) {
@@ -192,6 +196,7 @@ function drawPortrait(p,w,h,pixels,mask,mesh) {
   c.save(); c.clip();
   for(let j=0;j<mesh.length;j+=3){
     const a = ids([mesh[j].start,mesh[j].end,mesh[j+1].end]);
+    lines.push(a.map(([x,y])=>[600+(x-mid)*scale,361+(y-top)*scale]));
     const col=sample(mix(mix(a[0],a[1],.5),a[2],1/3));
     const value=light(col)/Math.max(20,light(skin));
     const strength=value<.43?.86:value<.6?.58:value<.76?.32:value<.9?.14:value<1.06?0:-.13;
@@ -217,15 +222,26 @@ function drawPortrait(p,w,h,pixels,mask,mesh) {
   poly([78,81,13,311,308,402,14,178],p[14][1]-p[13][1]>d*.035?"#ffefe2":"#753e44");
   line([61,81,13,311,291],"#793e47",.004);
   // Trace the hair mask as small, flat angular planes.
-  const step=d/36;
+  // Keep the fringe above the brows and reject mask islands inside the face.
+  const protectedArea=ids([70,63,105,66,107,9,336,296,334,293,300,345,352,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,123,116]);
+  function inside(x,y){
+    let hit=false;
+    for(let i=0,j=protectedArea.length-1;i<protectedArea.length;j=i++){
+      const [ax,ay]=protectedArea[i], [bx,by]=protectedArea[j];
+      if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)hit=!hit;
+    }
+    return hit;
+  }
+  const step=d/60;
   const hairAt=([x,y])=>{
     if(x<0||y<0||x>=w||y>=h) return false;
     const u=(x-mid)/d, v=(y-top)/d;
     if(u*u/.39+(v-.28)**2/.49>1.1) return false;
+    if(inside(x,y)||inside(x,y+d*.045))return false;
     if(mask) return mask.data[Math.floor(y*mask.h/h)*mask.w+Math.floor(x*mask.w/w)]===1;
     return (v<.03||Math.abs(u)>.39&&v<.48) && light(sample([x,y]))<light(skin)*.62;
   };
-  for(let j=-15;j<38;j++) for(let i=-25;i<25;i++){
+  for(let j=-31;j<66;j++) for(let i=-42;i<42;i++){
     const x=mid+i*step,y=top+j*step;
     const corners=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]];
     const flags=corners.map(hairAt);
@@ -239,65 +255,128 @@ function drawPortrait(p,w,h,pixels,mask,mesh) {
     const t=light(col)<85?.07:light(col)<162?.17:.42;
     fill(shape,rgb(mix(ink,col,t)));
   }
-  return layer;
+  return {layer,lines};
 }
 
-function PrintStudio({ user }) {
-  const [file,pick]=useState(null);
+// Draw the photograph as a cut-paper mosaic when a face is obscured.
+function mosaic(input) {
+  const layer=document.createElement("canvas");
+  layer.width=layer.height=1200;
+  const ctx=layer.getContext("2d");
+  const small=document.createElement("canvas");
+  const ratio=94/Math.max(input.width,input.height);
+  const w=small.width=Math.max(1,Math.round(input.width*ratio));
+  const h=small.height=Math.max(1,Math.round(input.height*ratio));
+  const sc=small.getContext("2d");
+  sc.drawImage(input,0,0,w,h);
+  const data=sc.getImageData(0,0,w,h).data;
+  const s=1120/Math.max(w,h);
+  ctx.translate(600,600);
+  ctx.scale(s,s);
+  ctx.translate(-w/2,-h/2);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const r=Math.hypot((x+.5-w/2)/(.5*w),(y+.5-h/2)/(.5*h));
+    if(r>.95+.05*Math.sin(31*x+13*y))continue;
+    const a=4*(w*y+x), b=4*(w*y+Math.min(x+1,w-1));
+    const color=i=>"rgb("+[0,1,2].map(j=>Math.round(data[i+j]/18)*18).join(",")+")";
+    ctx.fillStyle=color(a);ctx.fillRect(x,y,1.08,1.08);
+    ctx.beginPath();ctx.moveTo(x+1,y);ctx.lineTo(x,y+1);ctx.lineTo(x+1,y+1);
+    ctx.fillStyle=color(b);ctx.fill();
+  }
+  return {layer,lines:[]};
+}
+
+// The first pass traces the actual landmark mesh. The next fills the
+// planes in a staggered sweep, then leaves the original artwork intact.
+function animatePrint(canvas,{layer,lines}){
+  const c=canvas.getContext("2d");
+  const motion=matchMedia("(prefers-reduced-motion: reduce)");
+  const start=performance.now();
+  let frame;
+  const facets=[];
+  for(let y=0;y<1200;y+=60)for(let x=0;x<1200;x+=60){
+    for(let k=0;k<2;k++){
+      const shape=new Path2D();
+      shape.moveTo(x,y+60);shape.lineTo(x+60,y);
+      shape.lineTo(x+60*k,y+60*k);shape.closePath();
+      facets.push({shape,when:.14+(y+.36*x)/2600+.105*Math.abs(Math.sin(x*3+y*7+k))});
+    }
+  }
+  facets.sort((a,b)=>a.when-b.when);
+  const mask=document.createElement("canvas");
+  mask.width=mask.height=1200;
+  const brush=mask.getContext("2d");
+  brush.lineWidth=2;
+  let next=0;
+  function draw(now){
+    const t=motion.matches?1:Math.min(1,(now-start)/1950);
+    c.clearRect(0,0,1200,1200);
+    if(t>=1){c.drawImage(layer,0,0);return}
+    c.save();
+    c.globalAlpha=.13*(1-t);
+    c.drawImage(layer,0,0);
+    c.strokeStyle=getComputedStyle(canvas).color;
+    c.globalAlpha=.32*(1-t);
+    c.lineWidth=1.65;
+    c.beginPath();
+    for(let i=0;i<Math.min(lines.length,Math.floor(lines.length*t*3));i++){
+      const [a,b,d]=lines[i];
+      c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.closePath();
+    }
+    c.stroke();
+    brush.globalCompositeOperation="source-over";
+    while(next<facets.length&&facets[next].when<=t){
+      const {shape}=facets[next++];
+      brush.fill(shape);brush.stroke(shape);
+    }
+    brush.globalCompositeOperation="source-in";
+    brush.drawImage(layer,0,0);
+    c.globalAlpha=1;
+    c.drawImage(mask,0,0);
+    c.restore();
+    if(t>.76){c.globalAlpha=(t-.76)/.24;c.drawImage(layer,0,0);c.globalAlpha=1}
+    frame=requestAnimationFrame(draw);
+  }
+  frame=requestAnimationFrame(draw);
+  return ()=>cancelAnimationFrame(frame);
+}
+
+function PrintStudio({user,active}) {
   const [attempt,retry]=useState(0);
-  const [paper,choose]=useState("Peach");
-  const [status,message]=useState("Reading the photo…");
   const [art,setArt]=useState(null);
   const [failed,fail]=useState(false);
-  const canvas=useRef(null), picker=useRef(null);
+  const canvas=useRef(null);
   useEffect(()=>{
+    if(!user.avatar)return;
     const ctrl=new AbortController();
-    const src=file?URL.createObjectURL(file):user.avatar;
-    setArt(null); fail(false);
-    const update=s=>{if(!ctrl.signal.aborted)message(s)};
-    update("Reading the photo…");
-    const stop=setTimeout(()=>{ctrl.abort();fail(true);message("Loading took too long. Check your connection and try again.")},45000);
-    async function run(){
-      try {
-        if(!src)throw new Error("missing");
-        const layer=await makePortrait(src,ctrl.signal,update);
-        if(!ctrl.signal.aborted)setArt(layer);
-      } catch(e){
-        if(ctrl.signal.aborted)return;
-        fail(true);
-        update(e.message==="missing"?"Choose a photo to create a portrait.":e.message==="no-face"?"No clear face found. Try a closer, front-facing photo.":"Couldn’t load the photo or portrait tools. Retry or choose another photo.");
-      } finally { clearTimeout(stop); }
-    }
-    run();
-    return ()=>{clearTimeout(stop);ctrl.abort();if(file)URL.revokeObjectURL(src)};
-  },[user.avatar,file,attempt]);
+    fail(false);
+    const stop=setTimeout(()=>{ctrl.abort();fail(true)},40000);
+    makePortrait(user.avatar,ctrl.signal).then(result=>{
+      if(!ctrl.signal.aborted)setArt(result);
+    }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(stop));
+    return ()=>{clearTimeout(stop);ctrl.abort()};
+  },[user.avatar,attempt]);
   useEffect(()=>{
-    if(!art)return;
-    const c=canvas.current.getContext("2d");
-    c.fillStyle=papers[paper];c.fillRect(0,0,1200,1200);c.drawImage(art,0,0);
-  },[art,paper]);
-  function save(){
-    canvas.current.toBlob(blob=>{
-      if(!blob)return;
-      const a=document.createElement("a");
-      a.href=URL.createObjectURL(blob);a.download="Fraame-"+user.username+".png";
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-    });
-  }
-  return <section className="inlineMagic" aria-label="Magic portrait">
-    <header><strong>Magic portrait</strong>{file&&user.avatar&&<button onClick={()=>pick(null)}>Reset</button>}</header>
-    {art?<canvas ref={canvas} width="1200" height="1200" aria-label="Geometric portrait"/>:
-      <div className="artStatus" role="status">{!failed&&<span className="dotLoad"><i/><i/><i/></span>}{status}</div>}
-    {art&&<div className="palette">{Object.entries(papers).map(([name,bg])=>
-      <button key={name} aria-label={name} aria-pressed={paper===name} style={{background:bg}} onClick={()=>choose(name)}/>)}</div>}
-    <input type="file" hidden accept="image/*" ref={picker} onChange={e=>{if(e.target.files[0])pick(e.target.files[0]);e.target.value=""}}/>
-    <div className="buttons">
-      <button onClick={()=>picker.current.click()}>Choose photo</button>
-      {art?<button onClick={save}>Save PNG</button>:failed&&(file||user.avatar)?<button onClick={()=>retry(n=>n+1)}>Retry</button>:null}
+    if(active&&art&&canvas.current)return animatePrint(canvas.current,art);
+  },[active,art]);
+  return <figure className="magicPrint">
+    <div className="magicDrawing">
+      {art?<canvas ref={canvas} width="1200" height="1200" className={art.lines.length?"portraitInk":"photoInk"} role="img"
+        aria-label={"Geometric artwork of "+user.name}/>:
+       !user.avatar?<p>This profile has no photo yet.</p>:
+       failed?<div role="status">The portrait couldn’t be drawn.<br/>
+         <button type="button" onClick={()=>retry(n=>n+1)}>Try again</button></div>:
+       <div className="magicSketch" role="status">
+         <svg viewBox="0 0 120 140" aria-hidden="true">
+           <path pathLength="1" d="M60 7 91 17 108 46 100 92 81 119 60 133 39 119 20 92 12 46 29 17Z"/>
+           <path pathLength="1" d="M12 46 44 34 60 56 76 34 108 46 84 65 60 56 36 65 12 46M29 17 44 34 60 7 76 34 91 17M36 65 20 92 60 133 100 92 84 65M60 56 48 86 60 91 72 86 60 56M20 92 48 86 39 103 60 111 81 103 72 86 100 92M39 103 81 103"/>
+         </svg>
+         Creating artwork…
+       </div>}
     </div>
-    <p>Photos are processed on this device. Your profile stays unchanged.</p>
-  </section>;
+    {art&&<figcaption><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M19 0Q19 5 24 6Q19 7 19 12Q18 7 14 6Q18 5 19 0"/></svg>
+      <strong>Magic</strong><span>Fraame/{user.username}</span></figcaption>}
+  </figure>;
 }
 
 function ProfilePanel({ user, children }) {
@@ -311,8 +390,10 @@ function ProfilePanel({ user, children }) {
     select(i);
     if (i === 1) visit(true);
     const bar = rail.current;
-    if (i !== 0 && bar.getBoundingClientRect().top > innerHeight * .55) {
+    if (i === 1 || (i !== 0 && bar.getBoundingClientRect().top > innerHeight * .55)) {
+      requestAnimationFrame(()=>{
       bar.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+      });
     }
   }
   function navigate(e) {
@@ -336,7 +417,7 @@ function ProfilePanel({ user, children }) {
       </div>
       <div role="tabpanel" id="panel-0" aria-labelledby="tab-0" hidden={current!==0} tabIndex={0}>{children}</div>
       <div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden={current!==1} tabIndex={0}>
-        {visited && <PrintStudio key={user.username} user={user}/>}
+        {visited && <PrintStudio key={user.username+user.avatar} active={current===1} user={user}/>}
       </div>
       {enabled && <div role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden={current!==2} tabIndex={0}>
         {current===2 && <Sponsor user={user}/>}
@@ -858,25 +939,25 @@ body{background:var(--soft);color:var(--toneInk)}
 @media(max-width:319px){.profile .actionRail button i{display:none}}
 .profile [role=tabpanel][hidden]{display:none}
 .profile [role=tabpanel]:not([hidden]){animation:driftIn .3s backwards}
-.inlineMagic{max-width:380px;margin:20px auto 0}
-.inlineMagic header,.inlineMagic .palette,.inlineMagic .buttons{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.inlineMagic header{padding:0 6px 9px;font-size:19px;letter-spacing:-.04em}
-.profile .inlineMagic button{background:transparent;padding:10px;font-size:14px;font-weight:650;border-radius:12px}
-.inlineMagic canvas,.artStatus{display:block;width:min(100%,48svh);margin:auto;aspect-ratio:1;border-radius:22px}
-.artStatus{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;padding:28px;background:var(--soft);font-size:15px}
-.inlineMagic .dotLoad{display:flex;gap:6px}
-.inlineMagic .dotLoad i{height:7px;width:7px;border-radius:50%;background:currentColor;animation:fraamePulse 1s infinite alternate}
-.inlineMagic .dotLoad i:nth-child(2){animation-delay:.15s}
-.inlineMagic .dotLoad i:last-child{animation-delay:.3s}
-.profile .inlineMagic p{font-size:13px;color:var(--sub);margin:14px 0 8px}
-.inlineMagic .palette{margin-top:12px;justify-content:center;gap:4px;font-size:14px}
-.profile .inlineMagic .palette button{width:44px;height:44px;border-radius:50%;border:7px solid var(--paper);box-shadow:inset 0 0 0 1px #40241020}
-.profile .inlineMagic .palette [aria-pressed=true]{outline:2px solid #482c18;outline-offset:-5px}
-.palette span{min-width:52px}
-.inlineMagic .buttons{margin-top:14px}
-.profile .inlineMagic .buttons button{flex:1;min-height:45px;background:var(--soft)}
-.profile .inlineMagic .buttons button:last-child{background:var(--toneInk);color:white}
-.inlineMagic button:disabled{opacity:.5}
+
+.profile .magicPrint{margin:0;display:grid;grid-template-rows:1fr auto;min-height:calc(100svh - 158px);color:var(--toneInk)}
+.profile .actionRail:has(#tab-1[aria-selected=true]){scroll-margin-top:82px}
+.magicDrawing{display:grid;place-items:center;min-width:0;position:relative;overflow:clip;margin-inline:calc(-1 * clamp(12px,4.2vw,22px))}
+.magicDrawing canvas.portraitInk{position:absolute;width:min(122%,77svh);max-width:none;max-height:100%;object-fit:contain}
+@media(min-width:570px){.magicDrawing{min-height:330px}}
+.magicDrawing canvas{display:block;width:100%;max-width:74svh;height:auto;background:transparent}
+.magicPrint figcaption{display:flex;align-items:center;gap:6px;font-size:14px;letter-spacing:-.03em;text-align:left;margin:0 4px 6px}
+.magicPrint figcaption span{font-size:12px;opacity:.75;letter-spacing:0;overflow-wrap:anywhere}
+.magicSketch{display:grid;justify-items:center;gap:18px;font-size:13px;font-weight:550}
+.magicSketch svg{width:112px;stroke:currentColor;fill:none;stroke-width:1.3;stroke-linejoin:round}
+.magicSketch path{stroke-dasharray:1;animation:inkTrace 2.4s ease-in-out infinite alternate}
+.magicSketch path+path{animation-delay:.22s;opacity:.56}
+@keyframes inkTrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.magicPrint button{margin-top:12px;min-height:44px;padding:0 18px;border-radius:30px;background:var(--toneInk);color:white}
+.profile #panel-1:not([hidden]) ~ .foot{display:none}
+@media(min-width:570px){.profile .magicPrint{min-height:min(66svh,570px)}}
+@media(prefers-reduced-motion:reduce){.magicSketch path{animation:none}}
+@media(prefers-reduced-motion:no-preference){.magicPrint figcaption{animation:driftIn .45s 1.35s backwards}}
 @media(prefers-reduced-motion:reduce){.actionRail:before{transition:none}}
 @media(max-width:400px){.profile .pills{gap:5px}.profile .pills .pill{padding:7px 9px!important;font-size:12px!important}}
 .links:not(:empty){display:grid;gap:9px;margin-top:13px}
@@ -1111,10 +1192,6 @@ body{background:var(--soft);color:var(--toneInk)}
  .profile.ready .actionRail{animation-delay:.23s}
  .profile.ready .content .musicLine{animation:driftIn .44s .36s backwards}
  .profile.ready .content .foot{animation-delay:.44s}
- .profile.ready .inlineMagic:not([hidden]) :is(header,canvas,.palette,.buttons){animation:driftIn .37s backwards}
- .profile.ready .inlineMagic canvas{animation-delay:.05s}
- .profile.ready .inlineMagic .palette{animation-delay:.1s}
- .profile.ready .inlineMagic .buttons{animation-delay:.15s}
 }
 
 `;
