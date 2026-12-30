@@ -1,3 +1,4 @@
+import {echoKey,finishEcho} from "../../lib/echo";
 import clientPromise from "../../lib/mongodb";
 import { v2 as cloudinary } from "cloudinary";
 import { randomBytes } from "crypto";
@@ -327,7 +328,6 @@ async function saveProfile(
   tokenHash,
   login,
   sponsor,
-  upload,
 ) {
   const users = db.collection(USERS);
 
@@ -338,18 +338,6 @@ async function saveProfile(
   try {
     await session.withTransaction(async () => {
       const options = { session };
-      async function attach(profileId){
-        if(!upload)return;
-        const images=db.collection("personaImages");
-        const id=String(profileId);
-        const prev=await images.findOne({_id:id},{session,projection:{revision:1,count:1,until:1}});
-        if(prev?.revision||prev?.count||prev?.until>new Date())throw new ApiError(409,"A portrait already exists. Use your dashboard redraw.");
-        const staged=await images.findOneAndDelete({...upload,expiresAt:{$gt:new Date()}},{session,includeResultMetadata:false});
-        if(!staged?.revision)throw new ApiError(409,"Portrait expired. Retry before saving.");
-        await images.replaceOne({_id:id},{_id:id,source:hashToken("scene-v1:"+profile.avatar),count:1,
-          revision:staged.revision,data:staged.data,mimeType:staged.mimeType},{session,upsert:true});
-      }
-
       const now = new Date();
 
       /* -----------------------
@@ -395,7 +383,7 @@ async function saveProfile(
             sponsor ? { $set: { sponsor } } : { $unset: { sponsor: "" } },
             options,
           );
-        await attach(user._id);
+
         await users.updateOne(
           {
             _id: user._id,
@@ -432,7 +420,7 @@ async function saveProfile(
          SAVE OWNER ACCESS
       ----------------------- */
 
-      await attach(result.insertedId);
+
       await owners.insertOne(
         {
           _id: result.insertedId,
@@ -647,13 +635,6 @@ export default async function handler(req, res) {
        UPLOAD MEDIA
     ----------------------- */
 
-    let upload=null;
-    if(interests?.personaEnabled!==false&&typeof avatar==="string"&&avatar.startsWith("data:image/")&&(!editing||req.body.personaToken)){
-      if(typeof req.body.personaToken!=="string")throw new ApiError(400,"Finish the portrait or turn off Persona.");
-      upload={_id:"upload:"+hashToken(req.body.personaToken),source:hashToken("scene-v1:"+avatar)};
-      if(!await db.collection("personaImages").findOne({...upload,expiresAt:{$gt:new Date()}},{projection:{_id:1}}))
-        throw new ApiError(409,"Portrait expired. Retry before saving.");
-    }
     const [safeAvatar, safeLinks] = await Promise.all([
       maybeUpload(avatar),
 
@@ -728,8 +709,20 @@ export default async function handler(req, res) {
 
       editing || skip ? null : await credentials(req.body.password),
       sponsor,
-      upload,
     );
+    // AI failures must never roll back the profile or lose the owner cookie.
+    try{
+      const key=echoKey(req.body.echoToken,avatar);
+      if(key&&profile.avatar&&profile.interests.personaEnabled){
+        const account=await users.findOne({username:uname,avatar:profile.avatar},{projection:{_id:1}});
+        if(account){
+          const images=db.collection("personaImages");
+          await images.createIndex({expiresAt:1},{expireAfterSeconds:0});
+          await images.updateOne({_id:key,target:{$exists:false}},{$set:{target:account._id,bound:hashToken("scene-v1:"+profile.avatar)},$setOnInsert:{expiresAt:new Date(Date.now()+3600000)}},{upsert:true});
+          await finishEcho(client,db,key);
+        }
+      }
+    }catch(e){ console.warn("Echo unavailable",e.name) }
     res.setHeader("Cache-Control", "private, no-store");
 
     /* -----------------------
