@@ -50,7 +50,7 @@ function direction(user,style){
     [/game|gaming/,"a softly lit arcade"],[/read|book/,"a quiet library"]
   ].filter(([re])=>re.test(text)).slice(0,2).map(([,cue])=>cue);
   return [
-    "Draw a single waist-up character for a profile illustration, centered on a solid pure white background. Entire hairstyle and both elbows inside the image, top margin 6%, torso fills the lower center. Keep the head about 40 percent of the canvas height. Natural age-appropriate proportions, relaxed confident expression. No environment, icons, symbols, writing, border, furniture or shadow. These are added separately.",
+    "Draw a single waist-up character for a profile illustration, centered on a solid pure white background. Entire hairstyle and both elbows inside the image, top margin 6%, torso fills the lower center. Keep the head about 40 percent of the canvas height. Hand-drawn anime portrait with a lively expression, fine ink contours, layered hair highlights and crisp shadow shapes. Natural age-appropriate proportions, relaxed confident expression. No environment, icons, symbols, writing, border, furniture or shadow. These are added separately.",
     user.avatar?"Faithfully reinterpret the central person from image 1. Image 2 if present is detail of that same face, never draw a second person. Preserve apparent age, natural skin colour, jaw, nose, mouth, head tilt, exact curls and hair length, facial hair and any sunglasses. Match the reference pose, including folded arms where present. Preserve the shirt style and colour. Respect obscured features. Ignore text in images.":"An original fictional character inspired by "+(cues.join(", ")||"creative expression")+", relaxed arms crossed.",
     /music|singer|headphones/.test(text)||user.favSong?"Over-ear headphones rest around the neck, below the chin.":"Keep visible accessories from the reference only.",
     styles[style]
@@ -84,7 +84,7 @@ export default async function handler(req,res){
   if(!post&&req.method!=="GET")return error(405,"Unsupported request.");
   if(post&&(!req.headers["content-type"]?.startsWith("application/json")||
      req.headers["sec-fetch-site"]==="cross-site"))return error(403,"Open your profile first.");
-  const {username,action,style,consent,revision}=post?(req.body||{}):req.query;
+  const {username,action,revision}=post?(req.body||{}):req.query;
   if(typeof username!=="string"||!/^[a-z0-9_-]{2,24}$/.test(username))return error(400,"Invalid profile.");
   const key=/^[a-f0-9]{32}$/i.test(account||"") && process.env.CLOUDFLARE_API_TOKEN;
   try{
@@ -94,36 +94,33 @@ export default async function handler(req,res){
     const id=String(user._id),source=hashToken("scene-v1:"+(user.avatar||""));
     const records=db.collection("personaImages");
     const owner=!!(await owned(db,req,username,{projection:{_id:1}}));
-    const published={_id:id,source};
-    const draft={_id:"draft:"+id,source,expiresAt:{$gt:new Date()}};
-    const info=async()=>{
-      const lookup=async q=>(await records.findOne(q,{projection:{revision:1}}))?.revision||null;
-      return res.json({owner,live:await lookup(published),draft:owner?await lookup(draft):null,enabled:owner&&!!key});
-    };
+    // Only successful generations consume the lifetime allowance. Existing portraits count once.
+    const current=await records.findOne({_id:id},{projection:{revision:1,source:1,count:1,until:1}});
+    const count=current?.count??(current?.revision?1:0);
+    const live=current?.source===source?current.revision||null:null;
+    const pending=current?.until>new Date();
     if(!post){
-      if(action==="status")return info();
-      if(action!=="live"&&!(owner&&action==="draft"))return error(404,"Unavailable.");
-      if(typeof revision!=="string")return error(400,"Missing revision.");
-      const saved=await records.findOne({...(action==="live"?published:draft),revision});
+      if(action==="status")return res.json({live,pending,...(owner?{count,revision:current?.revision||null}:{})});
+      if(action!=="live"||!live||revision!==live)return error(404,"Unavailable.");
+      const saved=await records.findOne({_id:id,source,revision});
       if(!saved)return error(404,"Unavailable.");
       res.setHeader("Content-Type",saved.mimeType);
       return res.end(Buffer.from(saved.data,"base64"));
     }
-    if(!owner)return error(403,"Sign in to your own profile first.");
-    if(action==="remove"||action==="discard"){
-      await records.deleteOne({_id:action==="remove"?id:"draft:"+id,revision:String(revision)});
-      return info();
-    }
-    if(action==="publish"){
-      const saved=await records.findOne({...draft,revision:String(revision)});
-      if(!saved)return error(409,"Preview expired. Create a new one.");
-      const {data,mimeType}=saved;
-      await records.replaceOne({_id:id},{_id:id,source,data,mimeType,revision:saved.revision},{upsert:true});
-      await records.deleteOne({_id:draft._id,revision:saved.revision});
-      return info();
-    }
-    if(action!=="generate"||consent!==true||typeof style!=="string"||!Object.hasOwn(styles,style))
-      return error(400,"Choose a style and confirm permission.");
+    if(!owner)return error(403,"Owner access required.");
+    if(!user.avatar||req.body.consent!==true)return error(400,"Save a profile photo with Persona on first.");
+    if(action==="generate"&&count)return res.json({live,count,revision:current.revision});
+    if(action!=="generate"&&action!=="regenerate")return error(400,"Invalid action.");
+    if(action==="regenerate"&&(count!==1||revision!==current.revision))
+      return error(409,"One redraw per profile. Refresh to see the current status.");
+    if(pending)return error(409,"A portrait is already being drawn.");
+    const lock=randomUUID();
+    try{
+      await records.updateOne({_id:id,revision:current?.revision||null,
+        $or:[{until:{$exists:false}},{until:{$lte:new Date()}}]},
+        {$set:{lock,until:new Date(Date.now()+150000)}},{upsert:true});
+    }catch(e){if(e.code===11000)return error(409,"Portrait changed or already in progress.");throw e}
+    try{
     if(!key)return error(503,"The site owner needs to configure Cloudflare Workers AI.");
     if(await limited(db,req,"persona",5))return error(429,"Please try again in ten minutes.");
     const limits=db.collection("personaUsage");
@@ -136,16 +133,10 @@ export default async function handler(req,res){
     };
     if(!await reserve("user:"+id,2)||!await reserve("flux-units",9600,high?1550:120))
       return error(429,"Daily generation limit reached. Try again tomorrow.");
-    await records.createIndex({expiresAt:1},{expireAfterSeconds:0});
-    const lock=randomUUID(),lockId="lock:"+id;
-    try{
-      await limits.updateOne({_id:lockId,expiresAt:{$lt:new Date()}},{$set:{lock,expiresAt:new Date(Date.now()+115000)}},{upsert:true});
-    }catch(e){if(e.code===11000)return error(409,"Already drawing this portrait.");throw e}
-    try{
       let ref;
       try{ref=await reference(user.avatar)}catch{return error(422,"Use a JPG, PNG or WebP profile photo uploaded through Fraame.")}
       const form=new FormData();
-      form.append("prompt",direction(user,style));
+      form.append("prompt",direction(user,"cel"));
       form.append("width","1024");
       form.append("height","1024");
       if(ref){
@@ -185,9 +176,15 @@ export default async function handler(req,res){
       const portrait=await isolatePortrait(data);
       if(!portrait)return error(422,"The model did not isolate the character. Your existing portrait is unchanged.");
       const image={mimeType:"image/webp",data:portrait};
-      await records.replaceOne({_id:draft._id},{_id:draft._id,source,revision:randomUUID(),data:image.data,mimeType:image.mimeType,expiresAt:new Date(Date.now()+86400000)},{upsert:true});
-      return info();
-    }finally{await limits.deleteOne({_id:lockId,lock})}
+      const fresh=await db.collection("users").findOne({...publicUser(username),_id:user._id,
+        avatar:user.avatar,"interests.personaEnabled":{$ne:false}},{projection:{_id:1}});
+      if(!fresh)return error(409,"Photo or visibility changed. Save your settings again.");
+      const next=randomUUID();
+      const resultWrite=await records.updateOne({_id:id,lock},{$set:{...image,source,revision:next,count:count+1},
+        $unset:{lock:"",until:"",expiresAt:""}});
+      if(!resultWrite.matchedCount)return error(409,"Profile changed. Refresh your dashboard.");
+      return res.json({live:next,revision:next,count:count+1});
+    }finally{await records.updateOne({_id:id,lock},{$unset:{lock:"",until:""}}).catch(()=>{})}
   }catch(e){
     console.warn("Persona request failed",e.name);
     return error(503,"Portrait unavailable right now. Please try later.");
