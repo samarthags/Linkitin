@@ -91,6 +91,7 @@ function pencilEcho(img,canvas){
 }
 function Echo({user,src,onFail}){
   const [ready,show]=useState(false);
+  const [seen,setSeen]=useState(false);
   const ref=useRef(null),sketch=useRef(null);
   const [,badge,icon]=roleInfo(user.interests?.role);
   useEffect(()=>{
@@ -106,15 +107,16 @@ function Echo({user,src,onFail}){
   },[src]);
   function replay(e){
     if(!ready||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-    e.currentTarget.closest("figure").getAnimations?.({subtree:true}).forEach(a=>{a.cancel();a.play()});
+    setSeen(true);
+    e.currentTarget.closest("figure").getAnimations?.({subtree:true}).filter(a=>!["echoWord"].includes(a.animationName)).forEach(a=>{a.cancel();a.play()});
   }
-  return <figure className={"echoPortrait"+(ready?" revealed":"")} aria-busy={!ready}>
+  return <figure onAnimationEnd={e=>{if(e.animationName==="echoColor")setSeen(true)}} className={"echoPortrait"+(ready?" revealed":"")+(seen?" seen":"")} aria-busy={!ready}>
     <button type="button" className="sceneStage" aria-label={"Replay Echo portrait of "+user.name} onClick={replay}>
       <span className="echoPrelude" aria-hidden="true">
         <span className="echoIntro">Introducing</span>
         <span className="echoMark">
           <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round">
-            {[10,24,43,29,14].map((h,i)=><path key={i} d={`M${8+12*i} ${26-h/2}v${h}`} style={{animationDelay:-i*.13+"s"}}/>)}
+            {[10,24,43,29,14].map((h,i)=><path key={i} d={`M${8+12*i} ${26-h/2}v${h}`} />)}
           </svg>
           <strong>Echo</strong><span>Another version of you.</span>
         </span>
@@ -129,13 +131,13 @@ function Echo({user,src,onFail}){
           <canvas ref={sketch}/>
           <img className="personArt" ref={ref} src={src} loading="eager" alt="" onError={onFail}/>
         </span>
-        <span className="echoPin pinRole"><i className={"fas fa-"+(icon||"award")}/></span>
+        <span className="echoPin pinRole"><i className={"fas fa-"+(icon==="music"?"compact-disc":icon||"award")}/></span>
         <span className="echoPin pinLight"><svg viewBox="0 0 48 48" fill="#ffd464" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round"><path d="M22 3Q25 20 42 22Q25 25 22 43Q19 26 3 22Q19 20 22 3Z"/><path d="M39 2v9M34.5 6.5h9" strokeLinecap="round"/></svg></span>
         <span className="echoPin pinTiny">✦</span>
-        <span className="echoPin pinSound"><svg viewBox="0 0 54 54" fill="#ab9afc" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"><path d="M6 24Q8 6 26 6T48 24V37Q47 44 40 44H35V24H42C38 6 15 8 12 24H19V44H14Q6 44 6 36Z"/><path d="M11 26v11M43 26v11" fill="none"/></svg></span>
+        <span className="echoPin pinSound"><i className="fas fa-paper-plane"/></span>
       </span>
     </button>
-    <figcaption className="echoCredit"><b>✦ Echo</b> <span>Fraame/{user.username}</span></figcaption>
+    <figcaption className="echoCredit"><b><svg aria-hidden="true" width="19" height="18" viewBox="0 0 24 22" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M2 10v3M7 6v10M12 2v18M17 5v12M22 9v4"/></svg> Echo</b> <span>Fraame/{user.username}</span></figcaption>
   </figure>;
 }
 function ProfilePanel({ user, children }) {
@@ -161,7 +163,7 @@ function ProfilePanel({ user, children }) {
   },[src,user.username,user.echoPending]);
   const tabs=[["Home","fa-house"]];
   if(available)tabs.push(["Echo","fa-wave-square"]);
-  if (enabled) tabs.push(["Sponsor","fa-heart"]);
+  if (enabled) tabs.push(["Sponsor","fa-gift"]);
   const [tab, chooseTab] = useState("Home");
   const current=Math.max(0,tabs.findIndex(t=>t[0]===tab));
 
@@ -1096,7 +1098,7 @@ body{background:var(--soft);color:var(--toneInk)}
 .echoMark svg{width:15%;color:var(--toneAccent);margin-bottom:2cqw}
 .echoMark strong{font:850 14cqw/1.15 "Sora Variable",system-ui;letter-spacing:-.075em}
 .echoMark span{font:550 4.4cqw/1.4 "DM Sans Variable",system-ui;color:var(--sub);letter-spacing:-.015em;margin-top:2cqw}
-.echoMark path{transform-box:fill-box;transform-origin:center;animation:echoBeat .74s ease-in-out infinite alternate}
+.echoMark path{transform-box:fill-box;transform-origin:center;}
 .roseDisc{position:absolute;inset:13% 6% 14%;border-radius:49% 51% 42% 58%/57% 53% 47% 43%;background:linear-gradient(140deg,var(--soft),#ffddd38c)}
 .echoPortrait .paperFigure{position:absolute;inset:5% 4% 10%;transform-origin:center bottom;mix-blend-mode:multiply}
 .echoPortrait .paperFigure>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom}
@@ -1111,7 +1113,7 @@ body{background:var(--soft);color:var(--toneInk)}
 .echoCredit b{font-size:15px;font-weight:780;margin-right:3px}
 .echoCredit span{color:var(--sub)}
 .echoPortrait:not(.revealed) .echoCredit{visibility:hidden}
-@keyframes echoBeat{to{transform:scaleY(.42)}}
+
 @keyframes echoWord{0%{opacity:0;transform:translateY(12px) scale(.94);filter:blur(5px)}23%,74%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-12px) scale(1.03);filter:blur(4px)}}
 @keyframes echoEntry{from{opacity:0;transform:translateY(6px) scale(.84)}}
 @keyframes echoSketch{0%{opacity:0;clip-path:inset(0 0 100%)}12%,73%{opacity:.88}66%,100%{clip-path:inset(0)}100%{opacity:0}}
@@ -1138,6 +1140,26 @@ body{background:var(--soft);color:var(--toneInk)}
  .revealed .echoCredit{animation:echoEntry .58s 4.12s backwards;transform-origin:left}
 }
 @media(max-width:355px){.profile .actionRail[data-size="3"] button{font-size:11.5px;gap:3px}}
+#__next .profile .content .socials:not(:empty){width:fit-content;max-width:100%;margin:20px auto 0;gap:3px;justify-content:center;padding:5px 8px;background:rgb(255 255 255/.74);border:1px solid color-mix(in srgb,var(--toneInk) 10%,transparent);border-radius:22px;box-shadow:0 6px 22px #24285008}
+#__next .profile .content .socials .soc{border:0;border-radius:15px;box-shadow:none;background:none;position:relative}
+#__next .profile .content .socials .soc:is(:hover,:focus-visible){background:var(--soft);transform:translateY(-2px)}
+.echoCredit svg{vertical-align:-4px}
+.echoPortrait .pinSound{font-size:8cqw;color:#9381ea;-webkit-text-stroke:.52cqw #282346;paint-order:stroke fill}
+.echoPortrait.seen .echoPrelude{display:none}
+.echoPortrait.seen :is(.roseDisc,.sceneOrbit,.paperFigure canvas,img.personArt,.echoCredit){animation-delay:0s!important}
+.echoPortrait.seen img.personArt{animation-delay:.46s,.46s!important}
+.echoPortrait.seen .echoPin{--arrive:1s}
+.echoPortrait.seen .paperFigure{animation-delay:1.9s}
+@keyframes helloGlow{50%{transform:rotate(-12deg) translateY(-1px)}}
+@keyframes socialBounce{0%,16%,100%{transform:none}8%{transform:translateY(-3px) rotate(5deg)}}
+@keyframes echoGlint{0%,72%,100%{opacity:0;left:-20%}74%{opacity:.23}92%{opacity:0;left:120%}}
+@media(prefers-reduced-motion:no-preference){
+ .profile .hello i,.echoCredit svg{animation:helloGlow 3.5s ease-in-out infinite}
+ .profile .socials .soc i,.profile .actionRail [aria-selected=true] i,.profile .pills i{animation:socialBounce 6s var(--delay,0s) infinite}
+ .revealed .roseDisc{overflow:hidden}
+ .revealed .roseDisc:after{content:"";position:absolute;width:19%;height:100%;background:linear-gradient(90deg,transparent,white,transparent);transform:skewX(-22deg);animation:echoGlint 6.4s 1s infinite}
+}
+
 @keyframes bendIn{0%{opacity:0;transform:translateY(.4em) rotate(9deg)}65%{opacity:1;transform:translateY(-.08em) rotate(-3deg)}100%{transform:none}}
 @keyframes softWave{0%,12%,100%{transform:none}6%{transform:translateY(-.075em) rotate(-2deg)}}
 @media(prefers-reduced-motion:no-preference){
@@ -1238,8 +1260,20 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
     };
   }, []);
   const hour = clock?.date.getHours();
-  const hello =
-    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const [,hello,helloIcon]=[
+    [5,"Heyy, it’s "+(hour||12)+" am!","moon"],
+    [7,"Early bird?","cloud-sun"],
+    [9,"Gooood morning!","sun"],
+    [11,"Had breakfast?","bread-slice"],
+    [12,"How’s your morning?","sun"],
+    [14,"Lunch break?","utensils"],
+    [16,"Heyy, good afternoon!","cloud-sun"],
+    [17,"Had a coffee?","mug-hot"],
+    [19,"Golden hour!","sun"],
+    [21,"How was your day?","moon"],
+    [23,"Winding down?","moon"],
+    [24,"Still up?","moon"]
+  ].find(([until])=>hour<until)||[0,"Heyy!","hand-wave"];
   const socials = Object.entries(user?.socialProfiles || {}).filter(
     ([k, v]) => PLAT[k] && typeof v === "string" && v.trim(),
   );
@@ -1462,7 +1496,7 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
               </button>
             </div>
 
-            {clock && <p className="hello"><i className="fas fa-water" aria-hidden="true"/> {hello}</p>}
+            {clock && <p className="hello"><i className={"fas fa-"+helloIcon} aria-hidden="true"/> {hello}</p>}
             <h1 aria-label={name}
               className={
                 name.length > 15
@@ -1496,7 +1530,7 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
                   <a
                     key={"social:" + k}
                     className="soc"
-                    style={delay(4 + Math.min(index, 7))}
+                    style={{...delay(4 + Math.min(index, 7)),"--delay":(index%8)*.16+"s"}}
                     href={socialUrl(k, v)}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -1681,7 +1715,7 @@ export async function getServerSideProps({ params, res }) {
   if (!user) {
     res.statusCode = 404;
     res.setHeader("Cache-Control", "private, no-store");
-    const valid = /^[a-z0-9_-]{3,24}$/.test(username) &&
+    const valid = /^[a-z0-9_-]{1,24}$/.test(username) &&
       !["api","create","admin","_next","dashboard","settings","login","signup","privacy","terms"].includes(username);
     const requested = valid && !(await db.collection("users").findOne(
       { username }, { projection: { _id: 1 } }
