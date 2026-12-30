@@ -669,7 +669,7 @@ export default async function handler(req, res) {
 
       links: safeLinks,
 
-      interests: { role: safeInterests.role },
+      interests: { role: safeInterests.role, personaEnabled: interests?.personaEnabled !== false },
 
       favSong: text(favSong, 200),
 
@@ -789,3 +789,4 @@ export default async function handler(req, res) {
     });
   }
 }
+
