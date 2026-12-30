@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   const { username } = req.query;
   if (
     typeof username !== "string" ||
-    !/^[a-zA-Z0-9_-]{3,24}$/.test(username) ||
+    !/^[a-zA-Z0-9_-]{1,24}$/.test(username) ||
     [
       "api",
       "create",
