@@ -70,246 +70,65 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
-const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
-async function makePortrait(src, signal) {
-  const image = new Image();
-  image.referrerPolicy="no-referrer";
-  image.crossOrigin = "anonymous";
-  image.src = src;
-  await image.decode();
-  signal.throwIfAborted();
-  const input = document.createElement("canvas");
-  const ratio = Math.min(1,1280/Math.max(image.width,image.height));
-  const w = input.width = Math.max(1,Math.round(image.width*ratio));
-  const h = input.height = Math.max(1,Math.round(image.height*ratio));
-  const ctx = input.getContext("2d",{willReadFrequently:true});
-  ctx.drawImage(image,0,0,w,h);
-  
-  try {
-  const moduleURL = visionRoot+"/vision_bundle.mjs";
-  const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
-    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
-  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
-  signal.throwIfAborted();
-  const detector = await FaceLandmarker.createFromOptions(files,{
-    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
-    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
-  });
-  let faces;
-  try {
-    signal.throwIfAborted();
-    faces = detector.detect(input).faceLandmarks;
-    // Retry distant faces in overlapping crops.
-    if (!faces.length) {
-      const side = Math.round(Math.min(w,h)*.68);
-      const crop = document.createElement("canvas");
-      crop.width = crop.height = side;
-      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
-        signal.throwIfAborted();
-        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
-        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
-        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
-          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
-        })));
-        if(faces.length) break;
-      }
-    }
-  } finally { detector.close(); }
-  if (!faces.length) return null;
-  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
-  const face = faces.sort((a,b)=>size(b)-size(a))[0];
-  const pts = face.map(p=>[p.x*w,p.y*h]);
-
-
-  // Run segmentation on a close crop, even when the original is a full-body shot.
-  const span=Math.max(size(face),Math.hypot(pts[234][0]-pts[454][0],pts[234][1]-pts[454][1]));
-  if(span<36)return null;
-  const side=span*2.65;
-  const left=(pts[234][0]+pts[454][0])/2-side/2;
-  const top=(pts[10][1]+pts[152][1])/2-side*.62;
-  const tile=document.createElement("canvas");
-  tile.width=tile.height=640;
-  tile.getContext("2d").drawImage(input,left,top,side,side,0,0,640,640);
-  const anchors=pts.map(([x,y])=>[(x-left)*640/side,(y-top)*640/side]);
-  let mask;
-  try {
-    const segmenter = await ImageSegmenter.createFromOptions(files,{
-      baseOptions:{modelAssetPath:modelsRoot+"image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"},
-      outputCategoryMask:true,outputConfidenceMasks:false,runningMode:"IMAGE"
-    });
-    try {
-      signal.throwIfAborted();
-      const result = segmenter.segment(tile);
-      try {
-        const m = result.categoryMask;
-        mask = {w:m.width,h:m.height,data:m.getAsUint8Array().slice()};
-      } finally { result.close(); }
-    } finally { segmenter.close(); }
-  } catch { signal.throwIfAborted(); } // Fall back to a geometric photo print.
-  if(!mask)return null;
-  const contourURL="https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/+esm";
-  const arrayURL="https://cdn.jsdelivr.net/npm/d3-array@3.2.1/+esm";
-  const [{contours},{blur2}]=await Promise.all([
-    import(/* webpackIgnore: true */ /* turbopackIgnore: true */ contourURL),
-    import(/* webpackIgnore: true */ /* turbopackIgnore: true */ arrayURL)
-  ]);
-  signal.throwIfAborted();
-  return drawLayers(tile.getContext("2d").getImageData(0,0,640,640).data,mask,anchors,contours,blur2);
-  } catch {
-    signal.throwIfAborted();
-    return null;
-  }
-}
-
-function drawLayers(pixels,mask,pts,contours,blur2){
-  const n=320, len=n*n;
-  const lum=new Float32Array(len),head=new Float32Array(len),hair=new Float32Array(len);
-  const tones=[], hairTones=[],colors=[0,0,0];
-  const blur=(values,r)=>blur2({width:n,height:n,data:values},r).data;
-  for(let i=0;i<len;i++){
-    const x=i%n,y=Math.floor(i/n),k=8*(y*640+x);
-    const id=mask.data[Math.floor(y*mask.h/n)*mask.w+Math.floor(x*mask.w/n)];
-    if(!pixels[k+3]||![1,3,5].includes(id))continue;
-    if(y*2>pts[152][1]+85)continue;
-    head[i]=1;
-    const r=pixels[k],g=pixels[k+1],b=pixels[k+2];
-    lum[i]=r*.27+g*.62+b*.11;
-    if(id===1){hair[i]=1;hairTones.push(lum[i])}
-    if(id===3){tones.push(lum[i]);colors[0]+=r;colors[1]+=g;colors[2]+=b}
-  }
-  if(tones.length<450)return null;
-  tones.sort((a,b)=>a-b);hairTones.sort((a,b)=>a-b);
-  const q=t=>tones[Math.floor(t*tones.length)];
-  const gray=(Math.max(...colors)-Math.min(...colors))/tones.length<8;
-  const base=colors.map(v=>v/tones.length);
-  const middle=q(.55),delta=Math.max(32,q(.89)-q(.12));
-  const ink=gray?"#1b1b24":"#211d2b";
-  function tint(offset){
-    const mean=base[0]*.27+base[1]*.62+base[2]*.11;
-    return "rgb("+base.map((v,j)=>Math.round(Math.min(255,Math.max(12,
-      (v-mean)*.86+mean*.76+39+offset+(gray?[1,1,5]:[10,2,0])[j])))).join(",")+")";
-  }
-  const shape=contours().size([n,n]);
-  const layers=[];
-  const fmt=p=>p.map(x=>Math.round(x*10)/10).join(" ");
-  function path(points,step){
-    const a=points.filter((_,i)=>i%step===0);
-    if(a.length<3)return "";
-    const mid=(p,q)=>fmt([(p[0]+q[0])/2,(p[1]+q[1])/2]);
-    return "M"+mid(a.at(-1),a[0])+a.map((p,i)=>"Q"+fmt(p)+" "+mid(p,a[(i+1)%a.length])).join("")+"Z";
-  }
-  const outline=shape.contour(blur(head,2.4),.45).coordinates.map(o=>o[0]).sort((a,b)=>b.length-a.length)[0];
-  if(!outline||outline.length<80)return null;
-  const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
-  const x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;
-  const border=path(outline,7);
-  layers.push({d:border,fill:tint(4)});
-  function band(field,limit,fill,min,step){
-    const rings=shape.contour(field,limit).coordinates.flat();
-    const d=rings.filter(r=>r.length>=min).map(r=>path(r,step)).join("");
-    if(d)layers.push({d,fill});
-  }
-  const soft=blur(lum.slice(),1.5);
-  const shade=soft.map((v,i)=>head[i]?(middle-v)/delta:-2);
-  band(shade,.035,tint(-20),45,5);
-  band(shade,.26,tint(-35),28,4);
-  band(shade,.48,tint(-54),24,3);
-  band(soft,middle+.23*delta,tint(30),38,5);
-  band(soft,middle+.47*delta,tint(52),28,4);
-  const details=blur(lum.slice(),.61);
-  const dark=details.map((v,i)=>head[i]?(middle-v)/delta:-2);
-  band(dark,.65,gray?"#41404c":"#543637",17,2);
-  band(dark,.94,ink,12,2);
-  // Preserve the photographed mouth shape. Clip the colour to the lip edges.
-  const ids=a=>a.map(i=>pts[i].map(v=>v/2));
-  const lip=ids([61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]);
-  const mouth=ids([78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95]);
-  const smile=pts[14][1]-pts[13][1]>7;
-  layers.push({d:path(lip,1),fill:gray?"#595762":"#a45050",opacity:.8});
-  layers.push({d:path(mouth,1),fill:smile&&lum[Math.round((pts[13][1]+pts[14][1])/4)*n+Math.round(pts[13][0]/2)]>middle?"#fff4e7":ink});
-  const category=i=>mask.data[Math.floor(pts[i][1]*mask.h/640)*mask.w+Math.floor(pts[i][0]*mask.w/640)];
-  const dot=(x,y,r)=>"M"+(x-r)+" "+y+"a"+r+" "+r+" 0 1 0 "+(2*r)+" 0a"+r+" "+r+" 0 1 0 "+(-2*r)+" 0";
-  if(category(468)===5&&category(473)===5){
-    const [l,r]=ids([468,473]),dx=r[0]-l[0],dy=r[1]-l[1];
-    const at=(u,v)=>fmt([l[0]+u*dx-v*dy,l[1]+v*dx+u*dy]);
-    layers.push({d:"M"+at(.31,-.04)+"Q"+at(.5,-.16)+" "+at(.69,-.04)+"L"+at(.69,.04)+"Q"+at(.5,-.06)+" "+at(.31,.04)+"Z",fill:ink});
-    for(const side of [0,1]){
-      const lens=(x,y)=>at(side+x,y);
-      for(const [size,color] of [[1.08,"#77665f"],[1.02,"#191928"],[.91,"#343443"]]){
-        const shape=[[-.44,-.32],[0,-.37],[.44,-.31],[.4,.18],[.28,.32],[-.29,.32],[-.41,.18]].map(([x,y])=>lens(x*size,y*size).split(" ").map(Number));
-        layers.push({d:path(shape,1),fill:color});
-      }
-      layers.push({d:"M"+lens(-.32,-.2)+"L"+lens(.03,-.27)+"L"+lens(-.25,.16)+"Z",fill:"#ffffff",opacity:.13});
-    }
-  }else for(const [eye,brow,iris] of [
-    [[33,160,159,158,133,153,145,144],[70,63,105,66,107,55,65,52,53,46],468],
-    [[362,385,386,387,263,373,374,380],[336,296,334,293,300,276,283,282,295,285],473]
-  ]){
-    if(category(iris)!==3||category(brow[2])===1)continue;
-    const a=ids(eye),[x,y]=ids([iris])[0],width=a[4][0]-a[0][0];
-    if(width<5)continue;
-    layers.push({d:path(ids(brow),1),fill:ink});
-    const upper="M"+fmt(a[0])+"Q"+fmt([a[2][0],a[2][1]-width*.11])+" "+fmt(a[4]);
-    if(a[6][1]-a[2][1]>width*.135){
-      const rim=upper+"Q"+fmt([a[6][0],a[6][1]+width*.09])+" "+fmt(a[0])+"Z";
-      layers.push({d:rim,fill:"#f8eee2"});
-      layers.push({d:dot(x,y,width*.19),fill:ink,clip:rim});
-      layers.push({d:dot(x-width*.055,y-width*.045,width*.046),fill:"white",clip:rim});
-    }
-    layers.push({d:upper,fill:"none",stroke:ink,weight:width*.078});
-  }
-  for(const a of [[98,60,97],[326,290,327]])layers.push({d:path(ids(a),1),fill:ink,opacity:.73});
-  if(hairTones.length){
-    const hairShape=blur(hair,1.75);
-    band(hairShape,.43,ink,45,5);
-    const streak=soft.map((v,i)=>hairShape[i]>.6?v:0);
-    band(streak,hairTones[Math.floor(hairTones.length*.48)],gray?"#30313c":"#2e2c38",42,6);
-    band(streak,hairTones[Math.floor(hairTones.length*.83)],gray?"#494956":"#44414f",30,5);
-  }
-  return {view:[x0-6,y0-6,w+12,h+12].join(" "),border,layers};
-}
-
 function PrintStudio({user,active}) {
-  const [unavailable,setUnavailable]=useState(false);
-  const [art,setArt]=useState(null);
-  const [failed,fail]=useState(false);
-  const clipId="magic-"+user.username.replace(/[^a-zA-Z0-9_-]/g,"");
-  useEffect(()=>{
-    if(!user.avatar)return;
-    const ctrl=new AbortController();
-    fail(false);
-    const stop=setTimeout(()=>{ctrl.abort();fail(true)},45000);
-    makePortrait(user.avatar,ctrl.signal).then(result=>{
-      if(!ctrl.signal.aborted){if(result)setArt(result);else fail(true)}
-    }).catch(()=>{if(!ctrl.signal.aborted)fail(true)}).finally(()=>clearTimeout(stop));
-    return ()=>{clearTimeout(stop);ctrl.abort()};
-  },[user.avatar]);
+  const [take,replay]=useState(0);
+  const [color,change]=useState(false);
+  const [lost,fail]=useState(false);
+  const photo=user.avatar&&!lost;
+  const caption=(user.name||user.username).toUpperCase();
+  const seed=Array.from(user.username).reduce((n,c)=>n+c.codePointAt(0),0);
+  const mark="orbit-"+user.username.replace(/[^a-zA-Z0-9_-]/g,"");
+  const tilt=e=>{
+    if(e.pointerType==="touch"||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const box=e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--ry",((e.clientX-box.left)/box.width-.5)*19+"deg");
+    e.currentTarget.style.setProperty("--rx",(.5-(e.clientY-box.top)/box.height)*19+"deg");
+  };
   return <figure className="magicPrint">
     <div className="magicDrawing">
-      {art?<svg key={String(active)} className="printInk" role="img" viewBox={art.view}
-        aria-label={"Illustration of "+user.name}>
-        <defs><clipPath id={clipId}><path d={art.border}/></clipPath></defs>
-        <g clipPath={"url(#"+clipId+")"}>
-          {art.layers.map(({d,fill,opacity=1,stroke,weight,clip},i)=><g key={i}>
-            {clip&&<clipPath id={clipId+i}><path d={clip}/></clipPath>}
-            <path className="magicPaint" stroke={stroke} strokeWidth={weight} strokeLinecap="round" clipPath={clip?"url(#"+clipId+i+")":undefined}
-            d={d} fill={fill} fillRule="evenodd" opacity={opacity} style={{animationDelay:(i*62+140)+"ms"}}/></g>)}
-        </g>
-        <path className="magicOutline" pathLength="1" d={art.border} fill="none" stroke="currentColor" strokeWidth=".75" strokeLinejoin="round"/>
-      </svg>:
-       (!user.avatar||unavailable)?<p>This profile has no photo to illustrate.</p>:
-       failed?<img src={user.avatar} alt={user.name} onError={()=>setUnavailable(true)} className="inkFallback"/>:
-       <div className="magicSketch" role="status">
-         <svg viewBox="0 0 120 140" aria-hidden="true">
-           <path pathLength="1" d="M60 7 91 17 108 46 100 92 81 119 60 133 39 119 20 92 12 46 29 17Z"/>
-           <path pathLength="1" d="M12 46 44 34 60 56 76 34 108 46 84 65 60 56 36 65 12 46M29 17 44 34 60 7 76 34 91 17M36 65 20 92 60 133 100 92 84 65M60 56 48 86 60 91 72 86 60 56M20 92 48 86 39 103 60 111 81 103 72 86 100 92M39 103 81 103"/>
-         </svg>
-         Drawing portrait…
-       </div>}
+      <button type="button" className="orbitPrint" aria-label="Switch between ink and original colour" aria-pressed={color}
+        onPointerMove={tilt} onPointerLeave={e=>{e.currentTarget.style.removeProperty("--rx");e.currentTarget.style.removeProperty("--ry")}}
+        onClick={()=>change(v=>!v)}>
+        <svg key={String(active)+take} className="printInk" viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <path id={mark} d="M200 200m-161 0a161 161 0 1 1 322 0a161 161 0 1 1-322 0"/>
+            <clipPath id={mark+"crop"}><circle cx="200" cy="200" r="145"/></clipPath>
+            <pattern id={mark+"dots"} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+              <circle cx="1" cy="1" r=".7" fill="currentColor"/>
+            </pattern>
+          </defs>
+          <g className="ringType" fill="currentColor">
+            <circle cx="200" cy="200" r="179" stroke="currentColor" strokeOpacity=".24" fill="none"/>
+            {Array.from({length:72},(_,i)=><path key={i} d={i%6?"M200 19v3":"M200 17v6"} stroke="currentColor" opacity={i%6 ? .27:.8} transform={"rotate("+i*5+" 200 200)"}/>)}
+            <text fontSize="12" fontWeight="800" letterSpacing="3" textAnchor="middle">
+              {["25%","75%"].map(offset=><textPath key={offset} href={"#"+mark} startOffset={offset}>
+                {Array.from(caption).slice(0,17).join("")}　✦　FRAAME
+              </textPath>)}
+            </text>
+            <path d="M39 192l8 8-8 8-8-8zM361 192l8 8-8 8-8-8z"/>
+          </g>
+          <g transform={"rotate("+(-14-seed%13)+" 200 200)"}>
+            <path className="arcInk" pathLength="1" d="M55 164 C-60 204 8 248 200 248 S460 204 345 164" stroke="var(--surface)" strokeWidth="3" fill="none"/>
+            <path className="arcInk" pathLength="1" d="M55 164 C-60 204 8 248 200 248 S460 204 345 164" stroke="currentColor" strokeWidth="1" fill="none"/>
+          </g>
+          <g clipPath={"url(#"+mark+"crop)"}><g className="expose">
+            <circle cx="200" cy="200" r="145" fill="var(--soft)"/>
+            {photo?<image href={user.avatar} x="55" y="55" width="290" height="290" preserveAspectRatio="xMidYMid slice"
+              onError={()=>fail(true)} style={{filter:color?"none":"grayscale(1) contrast(1.19)",transition:"filter .6s"}}/>:
+              <text x="200" y="242" textAnchor="middle" fontSize="118" fontWeight="900" fill="currentColor">{Array.from(caption)[0]}</text>}
+            <circle cx="200" cy="200" r="145" fill="var(--toneInk)" opacity={color?0:.89} style={{mixBlendMode:"screen",transition:"opacity .6s"}}/>
+            <circle cx="200" cy="200" r="145" fill="var(--soft)" opacity={color?0:.92} style={{mixBlendMode:"multiply",transition:"opacity .6s"}}/>
+            <circle cx="200" cy="200" r="145" fill={"url(#"+mark+"dots)"} opacity={color?0:.25}/>
+            <path className="shine" fill="white" opacity=".24" d="M-95 0H-45L-155 400H-205ZM-30 0H-22L-132 400H-140Z"/>
+          </g></g>
+          {[[82,84,18],[314,316,14],[339,298,6],[58,105,6],[359,124,10]].map(([x,y,r],i)=>
+            <g key={i} transform={"translate("+x+" "+y+") scale("+r/20+")"}><path className="twinkle" style={{animationDelay:i*.3+"s"}} stroke="var(--surface)" strokeWidth="2" fill="currentColor" d="M0-24Q2-2 21 0Q2 2 0 24Q-2 2-21 0Q-2-2 0-24"/></g>)}
+        </svg>
+      </button>
     </div>
-    {user.avatar&&!unavailable&&<figcaption><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M9 3Q10 12 18 13Q10 14 9 23Q8 14 0 13Q8 12 9 3M19 0Q19 5 24 6Q19 7 19 12Q18 7 14 6Q18 5 19 0"/></svg>
-      <strong>Magic</strong><span>Fraame/{user.username}</span></figcaption>}
+    <figcaption><strong>✦ Magic</strong><span>Fraame/{user.username}</span>
+      <button type="button" className="playArt" onClick={()=>replay(t=>t+1)} aria-label="Replay print animation"><i className="fas fa-rotate-left"/></button>
+    </figcaption>
   </figure>;
 }
 
@@ -324,9 +143,9 @@ function ProfilePanel({ user, children }) {
     select(i);
     if (i === 1) visit(true);
     const bar = rail.current;
-    if (i === 1 || (i !== 0 && bar.getBoundingClientRect().top > innerHeight * .55)) {
+    if (i !== 0 && bar.getBoundingClientRect().top > innerHeight * .38 && innerWidth < 970) {
       requestAnimationFrame(()=>{
-      bar.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+      if(bar.isConnected && bar.children[i]?.getAttribute("aria-selected")==="true") bar.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
       });
     }
   }
@@ -567,7 +386,7 @@ function Sponsor({ user }) {
               inputMode="numeric"
               aria-label="Amount in rupees"
               ref={amountField}
-              placeholder="0"
+              placeholder="0" style={{width:(Math.max(1,amount.length)+.28)+"ch"}}
               autoComplete="off"
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur();
@@ -581,6 +400,9 @@ function Sponsor({ user }) {
             />
           </span>
         </label>
+        <div className="quickTip" role="group" aria-label="Quick amounts">
+          {[50,100,250,500].map(v=><button key={v} type="button" aria-pressed={String(v)===amount} onClick={()=>choose(String(v))}>₹{v}</button>)}
+        </div>
         {!valid ? (
           amount && <p role="alert">Enter ₹10 to ₹1,000 in whole rupees.</p>
         ) : !result || result.amount !== amount ? (
@@ -1076,16 +898,16 @@ body{background:var(--soft);color:var(--toneInk)}
 @media(max-width:360px){.profile .identity .pills{gap:5px}.profile .sheet .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .profile .photo:not(.noPhoto){
-  position:relative;width:100%;height:clamp(340px,108vw,560px);
+  position:relative;width:100%;height:clamp(305px,min(113vw,60svh),574px);
   min-height:0;max-height:none;flex:none;overflow:hidden;
   isolation:isolate;background:var(--surface)
 }
 .profile .photo img{
   position:absolute;inset:0;width:100%;height:100%;display:block;
-  object-fit:cover;object-position:center 35%;filter:none;
+  object-fit:cover;object-position:center 38%;filter:none;
   transform:none;animation:none;transition:none
 }
-.profile .photo:not(.noPhoto)::after{
+#__next .profile .photo:not(.noPhoto)::after{
   content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   background:linear-gradient(to bottom,transparent 84%,var(--surface) 100%);
   background:linear-gradient(to bottom,
@@ -1098,14 +920,14 @@ body{background:var(--soft);color:var(--toneInk)}
 }
 @supports (mask-image:linear-gradient(transparent,black)) or (-webkit-mask-image:linear-gradient(transparent,black)){
   .profile .photo:not(.noPhoto)::before{
-    content:"";position:absolute;inset:82% 0 0;z-index:1;pointer-events:none;
+    content:"";position:absolute;inset:84% 0 0;z-index:1;pointer-events:none;
     -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
     -webkit-mask-image:linear-gradient(to bottom,transparent,#0002 35%,#0009 72%,black);
     mask-image:linear-gradient(to bottom,transparent,#0002 35%,#0009 72%,black)
   }
 }
 .profile .identity .share,.profile .identity .hello{z-index:5}
-#__next .profile:not(.mono) .identity h1.up{position:relative;z-index:3;margin-top:-8px;margin-bottom:0}
+#__next .profile:not(.mono) .identity h1.up{position:relative;z-index:3;margin-top:clamp(-38px,-7.3cqw,-20px);margin-bottom:0}
 .profile .identity .pills{margin-top:21px}
 @media(min-width:970px){.profile .photo:not(.noPhoto){height:540px}}
 .profile .identity :is(.share,.hello,.pill){backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1133,6 +955,138 @@ body{background:var(--soft);color:var(--toneInk)}
  .profile.ready .actionRail{animation-delay:.23s}
  .profile.ready .content .musicLine{animation:driftIn .44s .36s backwards}
  .profile.ready .content .foot{animation-delay:.44s}
+}
+/* Profile layout and theme */
+#__next .profile{
+ --wash:color-mix(in srgb,var(--toneInk) 7%,transparent);
+ --hairline:color-mix(in srgb,var(--toneInk) 14%,transparent);
+ --lift:0 4px 14px var(--wash);
+ font:500 16px/1.5 "DM Sans Variable",system-ui,sans-serif;
+ -webkit-font-smoothing:antialiased;
+}
+.profile .identity{container-type:inline-size}
+.profile .identity :is(.hello,.share){
+ background:rgb(255 255 255 / .89)!important;box-shadow:0 1px 6px #0001;
+ backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
+}
+.profile .identity .hello{display:flex;align-items:center;gap:4px;height:35px;font-size:12px;font-weight:650}
+.profile .identity .share{width:40px;height:40px;top:max(16px,env(safe-area-inset-top))}
+#__next .profile .identity h1.up{letter-spacing:-.037em;line-height:1.21;text-wrap:balance;font-weight:400;font-synthesis:none}
+#__next .profile .identity h1.up:not(.long,.medium){font-size:clamp(30px,11.9cqw,60px)}
+#__next .profile .identity h1.up.medium{font-size:clamp(24px,8.95cqw,46px)}
+#__next .profile .identity h1.up.long{font-size:clamp(22px,7.2cqw,37px)}
+#__next .profile .identity h1 span:after{display:none}
+#__next .profile .identity .pills{margin-top:14px;gap:7px;min-height:32px}
+.profile .identity .pills:empty{display:none}
+#__next .profile .identity .pills .pill{line-height:1.2;box-shadow:none;border:1px solid var(--hairline)!important;background:#ffffffb8!important;color:var(--toneInk)!important}
+#__next .profile .identity .pills .pill.role{background:var(--soft)!important;border-color:transparent!important}
+.profile .identity .pill.role span{min-width:0;overflow-wrap:anywhere}
+.profile .content .actionRail{width:min(100%,324px);margin:20px auto 0;padding:4px;background:var(--wash);border:0;scroll-margin-top:16px}
+.profile .content .actionRail[data-size="2"]{width:min(100%,224px)}
+.profile .content .actionRail:before{inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--tabs));box-shadow:0 2px 5px var(--hairline)}
+.profile .content .actionRail button{min-height:42px;gap:6px;font-weight:680;font-size:clamp(12px,3.45vw,14px)}
+.profile .content [role=tabpanel]{display:flow-root}
+.profile .content [role=tabpanel][hidden]{display:none}
+.profile .content .socials:not(:empty){margin:19px auto 0;gap:clamp(5px,2.3vw,12px)}
+#__next .profile .content .socials .soc{width:44px;height:44px;border-radius:50%;background:rgb(255 255 255 / .72);box-shadow:inset 0 0 0 1px var(--hairline);font-size:19px}
+.profile .content .bio{font-size:clamp(15px,4vw,16.5px);line-height:1.56;margin-top:16px;padding:0 6px;color:color-mix(in srgb,var(--toneInk) 90%,var(--surface));text-wrap:pretty}
+.profile .content .links:not(:empty){width:100%;margin-top:20px}
+.profile .content .link{box-sizing:border-box;min-height:54px;border:1px solid var(--hairline);background:#ffffffa6;border-radius:15px;box-shadow:0 2px 5px var(--wash);letter-spacing:-.02em}
+.profile .content .link .ic{color:var(--toneAccent)}
+.profile .content .musicLine{padding:18px 0 10px;margin-top:21px;gap:12px;border-color:var(--hairline)}
+.profile .content .sleeve{border-radius:12px;box-shadow:var(--lift)}
+.profile .content .recordText strong{font-size:clamp(16px,5cqw,19px)}
+.profile .content .recordText span{font-size:13px}
+.profile .content .duet .fave{flex-basis:23%;min-width:0;border-color:var(--hairline)}
+.profile .content .foot{margin:19px auto 4px;gap:2px}
+.profile .identity .seal{background:var(--toneInk);color:var(--surface);font:400 45px "Rammetto One",sans-serif}
+/* A border follows the silhouette, leaving the page background exposed. */
+.profile .content .magicPrint{position:relative;margin:0;gap:0;padding:10px 0 0}
+.profile .content .magicDrawing{isolation:isolate;margin:0;height:clamp(230px,min(104cqw,100svh - 195px),465px)}
+.magicDrawing svg.printInk{width:91%;height:92%;filter:drop-shadow(0 2px 0 var(--edge)) drop-shadow(0 9px 10px var(--wash))}
+.magicDrawing .paperCut{stroke:white;stroke-width:7px;stroke-linejoin:round;fill:white}
+.magicDrawing .magicOutline{stroke-width:.65;stroke-linejoin:round}
+.profile .magicPrint figcaption{position:relative;min-height:46px;line-height:1.25;display:flex;align-items:center;gap:5px;margin:2px 0 0}
+.profile .magicPrint figcaption strong{font:700 14px "DM Sans Variable",sans-serif}
+.profile .magicPrint figcaption span{font-size:12px;color:var(--sub);opacity:1}
+.profile .magicPrint .playArt{display:grid;place-items:center;flex:none;margin-left:auto;min-height:44px;height:44px;width:44px;border-radius:50%;padding:0;background:var(--soft);color:var(--toneInk)}
+.profile .playArt svg{width:18px;height:18px}
+.profile .magicSketch svg{width:88px}
+.profile .content .supportSheet{background:transparent;width:min(100%,388px);box-sizing:border-box;margin:0 auto;max-height:none;overflow:visible;border:0;box-shadow:none;padding:28px 0 12px}
+.profile .supportSheet .via{font-size:10px;letter-spacing:.17em}
+.profile .supportSheet h2{margin:6px 0 8px;font:760 26px/1.2 "DM Sans Variable",sans-serif;letter-spacing:-.045em}
+.profile .supportSheet label{font-size:14px;color:var(--sub)}
+.profile .supportSheet .rupees{gap:5px;margin:16px auto 4px;font-size:40px;line-height:1.3}
+.profile .supportSheet .rupees input{font-variant-numeric:tabular-nums;border-bottom:2px solid var(--edge);width:4.7ch}
+.profile .supportSheet .payReady{border-color:var(--hairline);margin:20px 0 14px;padding:15px 0}
+.profile .supportSheet .payApps :is(a,.makeQR){color:var(--toneInk);border-color:var(--hairline);background:#ffffffcf;min-width:0}
+.profile .supportSheet .payApps a.payNow{background:var(--toneInk);color:white;min-height:54px}
+.profile .supportSheet .payReady .upiCopy{background:none;padding:8px 0;border-radius:0;min-height:40px}
+.profile .supportSheet .payReady:has(img){flex-direction:column;text-align:center}
+.profile .supportSheet .payReady img{width:min(65%,205px);max-width:100%}
+.profile .sheet[open]{background:var(--surface);padding:20px 20px max(22px,env(safe-area-inset-bottom));color:var(--toneInk);border:0;box-shadow:0 16px 64px #10132628}
+.profile .sheet .head .x{flex:none;width:44px;height:44px;background:var(--soft);box-shadow:none}
+.profile .sheet .qrCenter img{border:6px solid white;box-shadow:var(--lift)}
+.profile .sheet .grid a{gap:6px;font-size:12px;font-weight:550;line-height:1.25}
+.profile .sheet .sharingActions button{min-height:48px}
+.profile .sheet .sharingActions button:first-child{background:var(--toneInk);color:white}
+@media(max-width:540px){.profile .sheet[open]{border-radius:26px 26px 0 0}}
+@media(max-width:360px){
+ .profile .content .actionRail button{gap:4px}
+ #__next .profile .identity .pills{gap:4px;padding-inline:4px}
+ .profile .content .musicLine{gap:6px}
+ .profile .sheet[open]{padding-inline:14px}
+}
+@media(min-width:970px){.profile .content .actionRail{margin-top:0}.profile .content .magicDrawing{height:min(56svh,450px)}}
+@media(hover:hover){
+ #__next .profile .content :is(.soc,.link):hover,.profile .magicPrint .playArt:hover{background:var(--soft);translate:0 -2px}
+ .profile .playArt:hover svg{rotate:-30deg;transition:rotate .24s}
+}
+@media(prefers-reduced-motion:reduce){
+ .profile .magicPrint .playArt{display:none}
+ .profile *, .profile *:before,.profile *:after{animation:none!important;transition:none!important}
+}
+.profile .sheet .grid button{background:none;display:grid;place-items:center;gap:6px;border:0;font:550 12px/1.25 "DM Sans Variable",sans-serif;color:inherit;padding:0;min-width:0}
+.profile .sheet .grid :is(a,button){font-size:clamp(10px,2.9vw,12px)}
+.profile .sheet .grid button:active i{scale:.91}
+.profile .sheet .grid i{transition:scale .23s}
+.profile .supportSheet .quickTip{display:flex;gap:6px;justify-content:center;margin:18px auto 0}
+.profile .supportSheet .quickTip button{border:1px solid var(--hairline);border-radius:24px;background:none;color:inherit;min-height:44px;padding:0 3%;font-family:inherit;font-weight:650;font-size:14px;transition:background .2s,color .2s}
+.profile .supportSheet .quickTip button[aria-pressed=true]{background:var(--toneInk);color:white}
+.profile .supportSheet .rupees{width:fit-content;min-width:132px;border-bottom:2px solid var(--edge);font-size:clamp(40px,12vw,54px);padding:0 10px 5px;transition:border-color .25s}
+.profile .supportSheet .rupees:focus-within{border-color:var(--toneInk)}
+#__next .profile .supportSheet .rupees input{border:0;box-shadow:none;min-width:0;outline:none;text-align:center;caret-color:var(--toneAccent);font-variant-numeric:tabular-nums}
+#__next .profile .supportSheet .payReady{border:0;margin:5px auto}
+.profile .identity h1 .glyph{display:inline-block;transform-origin:50% 85%}
+.profile .identity h1 .word{white-space:normal}
+.profile .content .magicDrawing .orbitPrint{display:grid;place-items:center;width:100%;height:100%;background:none;padding:0;color:inherit;border:none;position:absolute;inset:0;cursor:pointer;perspective:720px}
+.profile .magicDrawing .orbitPrint svg.printInk{width:100%;height:100%;filter:none;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .36s ease-out}
+.orbitPrint .expose{isolation:isolate}
+.orbitPrint .ringType,.orbitPrint .expose,.orbitPrint .twinkle{transform-box:fill-box;transform-origin:center}
+.orbitPrint .expose{transform-box:view-box}
+.profile .magicPrint figcaption span{overflow-wrap:anywhere;min-width:0}
+@keyframes bendIn{0%{opacity:0;transform:translateY(.4em) rotate(9deg)}65%{opacity:1;transform:translateY(-.08em) rotate(-3deg)}100%{transform:none}}
+@keyframes softWave{0%,12%,100%{transform:none}6%{transform:translateY(-.075em) rotate(-2deg)}}
+@keyframes developInk{from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(51% at 50% 50%)}}
+@keyframes glint{from{transform:translateX(0)}to{transform:translateX(640px)}}
+@keyframes orbitSpin{to{transform:rotate(360deg)}}
+@keyframes sparkleIn{50%{transform:scale(.69) rotate(24deg)}}
+@keyframes orbitLine{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:no-preference){
+ .orbitPrint .ringType{animation:orbitSpin 56s linear infinite}
+ .orbitPrint .expose{animation:developInk 1s cubic-bezier(.4,0,.1,1) both}
+ .orbitPrint .shine{animation:glint 1.25s .64s both}
+ .orbitPrint .arcInk{stroke-dasharray:1;animation:orbitLine 1s .62s both}
+ .orbitPrint .twinkle{animation:sparkleIn 2.9s infinite}
+ #__next .profile.ready .identity h1.up .glyph{animation:bendIn .56s calc(.13s + var(--beat)) backwards,softWave 6s calc(3s + var(--beat)) infinite}
+ #__next .profile.ready .pills{animation:driftIn .46s .51s backwards}
+ #__next .profile.ready .content .actionRail{animation:driftIn .5s .61s backwards}
+ #__next .profile.ready .content .socials{animation:driftIn .48s .73s backwards}
+ #__next .profile.ready .content .bio{animation:driftIn .46s .82s backwards!important}
+ #__next .profile.ready .content .links{animation:driftIn .48s .92s backwards}
+ #__next .profile.ready .content .musicLine{animation-delay:1s}
+ #__next .profile.ready .content .foot{animation-delay:1.05s}
+ .profile .supportSheet .quickTip,.profile .supportSheet .rupees{animation:driftIn .42s .12s backwards}
 }
 
 `;
@@ -1227,6 +1181,16 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
     ([k, v]) => PLAT[k] && typeof v === "string" && v.trim(),
   );
 
+  const [hint, setHint] = useState("");
+  async function sendVia(app) {
+    setHint("Choose "+app+" in the share menu. If missing, use Copy link.");
+    if (navigator.share) {
+      try { await navigator.share({url:pageUrl,title}); return; }
+      catch(e) { if(e.name==="AbortError") return; }
+    }
+    await copy();
+    setHint("Paste the profile link into "+app+". If needed, copy it from the field above.");
+  }
   const [manual, setManual] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -1244,6 +1208,13 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
   const u = encodeURIComponent(pageUrl || "");
   const shares = [
     ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`],
+    ["Instagram","fab fa-instagram"],
+    ["Snapchat","fab fa-snapchat"],
+    ["Messenger","fab fa-facebook-messenger"],
+    ["Discord","fab fa-discord"],
+    ["TikTok","fab fa-tiktok"],
+    ["Signal","fas fa-comment-dots"],
+    ["Pinterest","fab fa-pinterest",`https://www.pinterest.com/pin/create/button/?url=${u}`],
     ["Telegram", "fab fa-telegram", `https://t.me/share/url?url=${u}`],
     [
       "Facebook",
@@ -1428,7 +1399,7 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
             </div>
 
             {clock && <p className="hello"><i className="fas fa-water" aria-hidden="true"/> {hello}</p>}
-            <h1
+            <h1 aria-label={name}
               className={
                 name.length > 15
                   ? "up long"
@@ -1438,7 +1409,9 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
               }
               style={delay(1)}
             >
-              {name.slice(0, name.lastIndexOf(" ") + 1)}<span>{name.slice(name.lastIndexOf(" ") + 1)}</span>
+              {/^[a-zA-Z .'-]{1,22}$/.test(name) ? name.split(" ").map((word,w)=>
+                <span className="word" key={w}>{w>0?" ":""}{Array.from(word).map((letter,i)=>
+                  <span className="glyph" key={i} style={{"--beat":(i+w*3)*38+"ms"}}>{letter}</span>)}</span>) : name}
             </h1>
 
             <div className="pills">
@@ -1590,12 +1563,16 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
                 </button>
               )}
             </div>
-            <p className="shareTip">
-              Scan the code or share the link in your favourite app.
+            <p className="shareTip" role="status">
+              {hint||"Choose an app below or use your phone’s share menu."}
             </p>
             <div className="grid">
               {" "}
-              {shares.map(([label, icon, href], index) => (
+              {shares.map(([label, icon, href], index) => !href ? (
+                <button key={label} type="button" onClick={()=>sendVia(label)} aria-label={"Share via "+label+" using the share menu"}>
+                  <i className={icon} aria-hidden="true"/>{label}
+                </button>
+              ) : (
                 <a
                   key={label}
                   style={{animationDelay: (100 + index*24)+"ms"}}
