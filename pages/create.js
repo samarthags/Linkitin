@@ -56,7 +56,7 @@ async function readPersona(src, signal) {
   return [Math.max(0,(x-span*.93)/w),Math.max(0,(y-span*1.13)/h),Math.min(1,(x+span*.93)/w),Math.min(1,(y+span*.81)/h)];
   }catch{return null}
 }
-function PersonaStatus({profile,automatic}){
+function PersonaStatus({profile}){
   const [info,update]=useState(null);
   const [message,say]=useState("");
   const [drawing,mark]=useState(false);
@@ -76,7 +76,7 @@ function PersonaStatus({profile,automatic}){
         update(row);
         if(row.pending){mark(true);timer=setTimeout(run,3500);return}
         const redraw=manual==="regenerate"&&row.count===1;
-        if(!redraw&&(row.count||(!automatic&&!manual))){mark(false);return}
+        if(!redraw&&(row.count||!manual)){mark(false);return}
         mark(true);
         const crop=await Promise.race([readPersona(profile.avatar,controller.signal).catch(()=>null),
           new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500)})]);
@@ -89,11 +89,11 @@ function PersonaStatus({profile,automatic}){
     }
     run();
     return ()=>{stop=true;clearTimeout(timer);controller.abort()};
-  },[username,profile.avatar,automatic,attempt]);
+  },[username,profile.avatar,attempt]);
   const done=info?.count>=2;
   const status=drawing?"Drawing your anime portrait…":message||(!info?"Checking Persona…":info.live?
     (done?"Persona is live. Redraw used.":"Persona is live. One redraw left."):
-    done?"Redraw used. Your mascot is visible.":info.count?"Photo changed. Use your redraw for this photo.":"Your animated mascot is live.");
+    done?"Redraw used. No portrait for this photo.":info.count?"Photo changed. Use your redraw for this photo.":"No portrait yet.");
   return <div className="personaStatus">
     <span role="status">{status}</span>
     {!drawing&&!done&&<button type="button" onClick={()=>{
@@ -142,7 +142,7 @@ const EMPTY = {
 
 const TITLES = [
   ["Introduce yourself.", "Start with the details visitors will see."],
-  ["What makes you, you?", "Choose your badge and tell your story."],
+  ["What makes you, you?", "Tell your story."],
   ["Stay connected.", "Add the platforms where people can find you."],
   ["Share your favourites.", "Promote your work, shop, videos and services."],
   [
@@ -934,7 +934,22 @@ export default function Create() {
   const [localOnly, setLocalOnly] = useState(false);
   const [saved, setSaved] = useState(null);
 
-  const [autoProfile,auto]=useState("");
+  const [job,setJob]=useState({});
+  const task=useRef(0);
+  const allowPhoto=useRef(false);
+  async function preparePhoto(photo){
+    const seq=++task.current;
+    const badge=form.interests.role||"";
+    setJob({photo,badge,waiting:true});
+    try{
+      const cancel=new AbortController();
+      const crop=await Promise.race([readPersona(photo,cancel.signal).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),3800))]);
+      cancel.abort();
+      if(task.current!==seq)return;
+      const result=await post("/api/persona",{action:"prepare",consent:true,photo,crop,role:badge});
+      if(task.current===seq)setJob({photo,badge,token:result.token,until:Date.now()+3300000});
+    }catch(e){if(task.current===seq)setJob({photo,badge,error:e.message||"Couldn’t draw the portrait."})}
+  }
   const [view, setView] = useState("loading");
   const [step, setStep] = useState(0);
 
@@ -1292,6 +1307,8 @@ export default function Create() {
         }));
       } else {
         patch({ avatar: data });
+        allowPhoto.current=true;
+        if(form.interests.personaEnabled&&(!editing||!saved?.avatar))preparePhoto(data);
       }
     } catch (e) {
       setError(e.message);
@@ -1414,10 +1431,19 @@ export default function Create() {
   const ready =
     validUsername && form.username.length >= 3 && form.name.trim().length > 0;
 
+  const needsArt=!!(form.interests.personaEnabled&&form.avatar?.startsWith("data:")&&(!editing||!saved?.avatar));
+  const artReady=!needsArt||(job.photo===form.avatar&&job.badge===(form.interests.role||"")&&!!job.token&&job.until>Date.now());
+  function toggleArt(){
+    const on=!form.interests.personaEnabled;
+    patchInterest({personaEnabled:on});
+    if(!on){task.current++;if(job.waiting)setJob({});return}
+    if(allowPhoto.current&&form.avatar?.startsWith("data:")&&(!editing||!saved?.avatar)&&!(job.token&&job.photo===form.avatar&&job.badge===(form.interests.role||"")&&job.until>Date.now()))preparePhoto(form.avatar);
+  }
+  const artStatus=needsArt?<div className="artStatus" role="status">{artReady?"✓ Anime ready":job.waiting?"Drawing your anime… You can continue filling in your profile.":<>{job.error||(job.token?"Your badge or photo changed, or the artwork expired.":"Generate before saving or switch Persona off.")} <button type="button" onClick={()=>preparePhoto(form.avatar)}>Generate anime</button></>}</div>:null;
   /* PUBLISH */
 
   async function publish(password, confirm, skipPassword = false) {
-    if (busy || !ready) return;
+    if (busy || !ready || !artReady) return;
 
     if (
       !editing &&
@@ -1447,6 +1473,7 @@ export default function Create() {
 
       const result = await post("/api/create", {
         ...data,
+        personaToken:needsArt?job.token:undefined,
         _isEditing: editing,
         ...(!editing ? { password, confirm, skipPassword } : {}),
       });
@@ -1473,7 +1500,7 @@ export default function Create() {
 
       setRestoreOpen(false);
       resetLogin("login");
-      auto(profile.username);
+
       setSaved(profile);
       setForm(profile);
 
@@ -1570,7 +1597,7 @@ export default function Create() {
       write(KEY, null);
       write(DRAFT, null);
 
-      auto("");
+
       setSaved(null);
       setStats(null);
       setForm(normalise(EMPTY));
@@ -1832,7 +1859,7 @@ export default function Create() {
                 }}>Manage</button>
               </div>
               {saved.interests?.personaEnabled!==false&&saved.avatar&&
-                <PersonaStatus key={saved.username} profile={saved} automatic={autoProfile===saved.username}/>}
+                <PersonaStatus key={saved.username} profile={saved}/>}
               <div className="dashboardActions">
                 <a
                   className="primary openProfile"
@@ -1948,6 +1975,67 @@ export default function Create() {
 
                 {step === 0 && (
                   <>
+                    <details className="badgeBefore">
+                      <summary>Badge · {role||"Choose before uploading"}</summary>
+                    <div className="subsection first">
+                      
+
+                      {role && (
+                        <div className="chosenBadge">
+                          <i
+                            className={
+                              "fas fa-" + roleInfo(form.interests.role)[2]
+                            }
+                          />
+                          {role}
+                        </div>
+                      )}
+
+                      <input
+                        placeholder={"Search " + ROLES.length + " badges"}
+                        aria-label="Search badges"
+                        value={search}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                          setLimit(8);
+                        }}
+                      />
+
+                      <div className="chips">
+                        {shownRoles.map(([id, name, icon]) => (
+                          <button
+                            key={id}
+                            className={
+                              "chip " +
+                              (form.interests.role === id ? "selected" : "")
+                            }
+                            onClick={e=>{
+                              patchInterest({role:form.interests.role===id?"":id});
+                              e.currentTarget.closest("details").open=false;
+                              setSearch("");
+                            }
+                            }
+                          >
+                            <i className={"fas fa-" + icon} /> {name}
+                          </button>
+                        ))}
+                      </div>
+
+                      {!filteredRoles.length && <p>Try another badge name.</p>}
+                      {shownRoles.length < filteredRoles.length && (
+                        <button
+                          className="textBtn"
+                          onClick={() => setLimit((n) => n + 12)}
+                        >
+                          Show more · {filteredRoles.length - shownRoles.length}{" "}
+                          left
+                        </button>
+                      )}
+                    </div>
+
+                    </details>
+                    <button type="button" role="switch" className="earlyArt" aria-checked={form.interests.personaEnabled} disabled={!!busy} onClick={toggleArt}>Anime Persona <b>{form.interests.personaEnabled?"On":"Off"}</b></button>
+                    <p className="hint">{editing&&saved?.avatar?"Changing your photo hides the old anime. Use your one dashboard redraw for the replacement.":"Choose your badge first. When on, the photo, optional face crop and badge theme go to Cloudflare AI on upload. Only use photos you have permission to share."}</p>
                     <div className="portraitEdit photoFrame"
                       onDragOver={e=>e.preventDefault()}
                       onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file&&!busy){if(!["image/jpeg","image/png","image/webp"].includes(file.type))return setError("Choose a JPG, PNG or WebP image.");upload(file)}}}>
@@ -2004,7 +2092,7 @@ export default function Create() {
                         </div>
                       </div>
                     </div>
-                    <p className="hint">Persona is {form.interests.personaEnabled?"on":"off"}. Change it on the final step before saving. When on, your first saved photo goes to Cloudflare AI for a public anime portrait.</p>
+                    {artStatus}
                     <label>
                       Full name
                       <input
@@ -2123,61 +2211,6 @@ export default function Create() {
 
                 {step === 1 && (
                   <>
-                    <div className="subsection first">
-                      <h3>Claim your badge</h3>
-
-                      {role && (
-                        <div className="chosenBadge">
-                          <i
-                            className={
-                              "fas fa-" + roleInfo(form.interests.role)[2]
-                            }
-                          />
-                          {role}
-                        </div>
-                      )}
-
-                      <input
-                        placeholder={"Search " + ROLES.length + " badges"}
-                        aria-label="Search badges"
-                        value={search}
-                        onChange={(e) => {
-                          setSearch(e.target.value);
-                          setLimit(8);
-                        }}
-                      />
-
-                      <div className="chips">
-                        {shownRoles.map(([id, name, icon]) => (
-                          <button
-                            key={id}
-                            className={
-                              "chip " +
-                              (form.interests.role === id ? "selected" : "")
-                            }
-                            onClick={() =>
-                              patchInterest({
-                                role: form.interests.role === id ? "" : id,
-                              })
-                            }
-                          >
-                            <i className={"fas fa-" + icon} /> {name}
-                          </button>
-                        ))}
-                      </div>
-
-                      {!filteredRoles.length && <p>Try another badge name.</p>}
-                      {shownRoles.length < filteredRoles.length && (
-                        <button
-                          className="textBtn"
-                          onClick={() => setLimit((n) => n + 12)}
-                        >
-                          Show more · {filteredRoles.length - shownRoles.length}{" "}
-                          left
-                        </button>
-                      )}
-                    </div>
-
                     <div className="subsection">
                       <h3>About me</h3>
                       <p className="hint">
@@ -2671,7 +2704,7 @@ export default function Create() {
                           form.upiId ? "UPI · Supporters choose" : "Off",
                           0,
                         ],
-                        ["Badge", role, 1],
+                        ["Badge", role, 0],
                         ["About me", form.aboutme, 1],
                         [
                           "Song",
@@ -2737,15 +2770,16 @@ export default function Create() {
                     <div className="personaPref" id="persona-pref">
                       <button type="button" role="switch" aria-label="Show Persona on my profile"
                         aria-checked={form.interests.personaEnabled} aria-describedby="persona-info"
-                        disabled={!!busy} onClick={()=>patchInterest({personaEnabled:!form.interests.personaEnabled})}>
+                        disabled={!!busy} onClick={toggleArt}>
                         <i aria-hidden="true" className="fas fa-face-smile"/>
                         <strong>Show Persona</strong>
                         <span>{form.interests.personaEnabled?"On":"Off"}</span><b aria-hidden="true"/>
                       </button>
                       <p id="persona-info">{form.interests.personaEnabled
-                        ? "Saving sends your photo and optional face crop to Cloudflare AI for your first anime portrait. It appears automatically on your profile. Only use a photo you have permission to share. One optional redraw per profile."
+                        ? "Your anime appears automatically when saved. You get one optional redraw per profile."
                         : "The Persona tab and portrait will be hidden. Your saved portrait stays available if you turn it back on."}</p>
                     </div>
+                    {artStatus}
                     {!ready && (
                       <p className="error">
                         Add your full name and confirm an available username
@@ -2834,7 +2868,7 @@ export default function Create() {
                 ) : (
                   <button
                     className="primary grow"
-                    disabled={Boolean(busy) || !ready}
+                    disabled={Boolean(busy) || !ready || !artReady}
                     onClick={() => {
                       if (editing) return publish();
                       setError("");
@@ -3759,6 +3793,11 @@ body{
 .personaStatus{margin:0 0 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;color:#45435f;line-height:1.45}
 .personaStatus span{flex:1 1 155px}
 .personaStatus button{padding:11px 14px;border-radius:24px;background:#eee8ff;color:#493199;font-weight:700}
+.badgeBefore summary{padding:14px 0;border-bottom:1px solid #dadde5;cursor:pointer;font-weight:700;text-align:left;overflow-wrap:anywhere}
+.editor .earlyArt{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:16px;font-weight:700;padding:10px 0}
+.earlyArt b,.artStatus button{padding:7px 16px;border-radius:20px;color:white;background:#6951ac}
+.earlyArt[aria-checked=false] b{background:#667}
+.editor .artStatus{font-size:14px;padding:12px 0;color:#54418b;line-height:1.5}
 .editor .personaPref{margin:18px 0 6px;border-top:1px solid #e4e6eb;padding:14px 0 0}
 .editor .personaPref button{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;color:#182844;text-align:left;background:none;font-size:16px;padding:0 2px}
 .editor .personaPref button:focus-visible{outline:3px solid #8366df;outline-offset:3px;border-radius:8px}
