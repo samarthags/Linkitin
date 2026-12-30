@@ -1,3 +1,4 @@
+import {fields,teams,socialIssue} from "../../lib/profileFields";
 import {echoKey,finishEcho} from "../../lib/echo";
 import clientPromise from "../../lib/mongodb";
 import { v2 as cloudinary } from "cloudinary";
@@ -15,7 +16,7 @@ const COUNTER_ID = "profile_count";
 
 import { valid, credentials, limited } from "../../lib/login";
 import { hashToken, cookieName, saveOwnerCookie } from "../../lib/ownership";
-import { categories, PLAT, moods } from "../../lib/design";
+import { PLAT, moods } from "../../lib/design";
 
 /* =========================================================
    CLOUDINARY
@@ -82,8 +83,8 @@ function validateUsername(username) {
     throw new ApiError(400, "Username is required.");
   }
 
-  if (username.length < 3) {
-    throw new ApiError(400, "Username must contain at least 3 characters.");
+  if (username.length < 1) {
+    throw new ApiError(400, "Enter a username.");
   }
 
   if (username.length > 24) {
@@ -206,7 +207,9 @@ function prepareSocials(value) {
 
     if (key === "mastodon" && content) validateUrl(content);
     if (content) {
-      result[key] = content;
+      const issue=socialIssue(key,content,PLAT);
+      if(issue)throw new ApiError(400,issue);
+      result[key] = key==="whatsapp"?"91"+content.slice(-10):content;
     }
   }
 
@@ -224,11 +227,11 @@ function prepareInterests(value) {
     role: text(data.role, 80),
   };
 
-  for (const category of categories) {
+  for (const category of Object.keys(fields)) {
     const items = Array.isArray(data[category]) ? data[category] : [];
 
     result[category] = [
-      ...new Set(items.map((item) => text(item, 60)).filter(Boolean)),
+      ...new Set(items.slice(0,1).map((item) => text(item, 100)).filter(Boolean)),
     ];
   }
 
@@ -626,6 +629,7 @@ export default async function handler(req, res) {
     const safeSocials = prepareSocials(socialProfiles);
 
     const safeInterests = prepareInterests(interests);
+    if(!Object.hasOwn(teams,safeInterests.iplTeam[0]))safeInterests.iplTeam=[];
 
     const safeSongUrl = favSongUrl ? validateUrl(favSongUrl) : "";
 
@@ -647,7 +651,7 @@ export default async function handler(req, res) {
 
     const profile = {
       ...(sponsor !== undefined
-        ? { sponsorEnabled: Boolean(sponsor), sponsorAmount: 0 }
+        ? { sponsorEnabled: Boolean(sponsor)&&req.body.sponsorEnabled!==false, sponsorAmount: 0 }
         : {}),
       username: uname,
 
@@ -671,7 +675,7 @@ export default async function handler(req, res) {
 
       links: safeLinks,
 
-      interests: { role: safeInterests.role, personaEnabled: interests?.personaEnabled !== false },
+      interests: { ...safeInterests, personaEnabled: interests?.personaEnabled !== false },
 
       favSong: text(favSong, 200),
 
