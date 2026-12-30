@@ -1,3 +1,4 @@
+import { owned } from "../../lib/ownership";
 import client from "../../lib/mongodb";
 import { publicUser } from "../../lib/publicUser";
 export default async function handler(req, res) {
@@ -8,8 +9,21 @@ export default async function handler(req, res) {
   )
     return res.status(405).end();
   const { username, amount } = req.body || {};
-  if (typeof username !== "string" || !/^[a-z0-9_-]{3,24}$/.test(username))
+  if (typeof username !== "string" || !/^[a-z0-9_-]{1,24}$/.test(username))
     return res.status(400).end();
+  if(req.body.action==="visibility"){
+    if(req.headers["sec-fetch-site"]==="cross-site"||typeof req.body.visible!=="boolean")return res.status(403).json({error:"Owner access required."});
+    try{
+      const db=(await client).db(process.env.DB_NAME);
+      const user=await owned(db,req,username,{projection:{_id:1}});
+      if(!user)return res.status(403).json({error:"Owner access required."});
+      const owner=await db.collection("profileOwners").findOne({_id:user._id},{projection:{"sponsor.id":1}});
+      if(!owner?.sponsor?.id)return res.status(409).json({error:"Set up your UPI ID first."});
+      const saved=await db.collection("users").updateOne({_id:user._id},{$set:{sponsorEnabled:req.body.visible}});
+      if(!saved.matchedCount)return res.status(404).json({error:"Profile unavailable."});
+      return res.json({visible:req.body.visible});
+    }catch{return res.status(503).json({error:"Please try again."})}
+  }
   if (!Number.isInteger(amount) || amount < 10 || amount > 1000)
     return res.status(400).end();
   try {
