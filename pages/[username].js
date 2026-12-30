@@ -70,170 +70,48 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-const personaTopics=[
-  ["film",/actor|actress|cinema|theatre|performer/],["code",/cod(er|ing|e)|developer|software|programming|websites?|javascript|python|react\b|full.stack/],
-  ["art",/drawing|paint|sketch|design|illustrat|\bart(ist)?\b/],
-  ["volley",/volley/],["cricket",/cricket|\bipl\b/],["ball",/football|basketball|soccer|sport/],
-  ["camera",/photo|camera|film|editing|editor|videograph/],
-  ["game",/game|gaming|esports/],["music",/music|singer|guitar|piano|dj\b|songs?|danc/],
-  ["book",/read|writing|book|author|student|study|learn/],
-  ["travel",/travel|explor|tour|trek|hiking/],["fitness",/fitness|gym|training|workout/],
-  ["growth",/business|founder|entrepreneur|marketing|invest/],["coffee",/coffee|tea\b|cafe/]
-];
-
-function Charm({type}){
-  const ink="#25203e", white="#fff8e9", mint="#83dfc7", pink="#ff896f", purple="#ab9afa";
-  const ball=<><circle r="25" fill={white}/><path d="M0 0Q-8-15 6-24M0 0Q-10 15-25 8M0 0Q17 0 19 16M-8-23Q-20-8-12 10M-20 15Q-6 24 11 10M6-14Q22-12 25 0" fill="none"/></>;
-  const icons={
-    film:<><rect x="-27" y="-10" width="54" height="35" rx="5" fill={ink}/><path d="M-6 0v16L9 8Z" fill={white} stroke="none"/><g className="clapTop" transform="rotate(-15 -27 -12)"><rect x="-27" y="-23" width="55" height="13" rx="3" fill={purple}/><path d="M-20-21l6 9M-5-21l6 9M10-21l6 9" stroke={white} strokeWidth="5"/></g></>,
-    code:<><rect x="-30" y="-21" width="60" height="42" rx="10" fill={ink}/><path d="M-12-7l-8 7 8 7M12-7l8 7-8 7M4-12l-8 24" fill="none" stroke={mint} strokeWidth="4"/></>,
-    art:<><path fill={white} d="M-8 25C-34 20-32-14-11-23S33-12 26 5C22 15 4 0 4 14Q5 28-8 25Z"/>{[[-16,6,pink],[-12,-9,purple],[1,-15,mint],[14,-8,"#ffc949"]].map(([x,y,c])=><circle key={x} cx={x} cy={y} r="5" fill={c} stroke="none"/>)}
-    <path d="M-1 21L22-14L28-8L3 24Z" fill="#ffc956"/><path d="M22-14Q18-22 32-28Q34-7 28-8Z" fill={pink}/></>,
-    volley:ball,ball,cricket:<><circle r="23" fill={pink}/><path d="M-9-21L9 21M-14-18L4 22" stroke={white}/></>,
-    camera:<><path fill={purple} d="M-26-14H-12L-8-21H8L12-14H26V19H-26Z"/><circle r="12" fill={ink}/><circle cx="-3" cy="-3" r="5" fill={mint}/><path d="M16-7h4"/></>,
-    game:<><path fill={purple} d="M-20-16Q-27-15-30 12Q-29 28-13 12H13Q32 28 30 12Q27-16 19-16Z"/><path d="M-20-2h12m-6-6V4" strokeWidth="4"/><circle cx="12" r="3" fill={pink}/><circle cx="20" cy="-6" r="3" fill={white}/></>,
-    music:<path fill={pink} d="M-13-17L19-24V9A10 8 0 1 1 12 1V-12L-6-8V17A10 8 0 1 1-13 9Z"/>,
-    book:<><path fill={white} d="M0-15Q-10-22-26-19V16Q-8 13 0 20Q9 13 26 16V-19Q11-22 0-15V20Z"/><path d="M9-19v17l5-5 5 5v-18" fill={pink}/></>,
-    travel:<path fill={mint} d="M-29-2L29-24L10 25L0 6L22-18L-6 3Z"/>,
-    fitness:<><path strokeWidth="7" d="M-28 0H28"/>{[-19,19].map(x=><rect key={x} x={x-6} y="-18" width="12" height="36" rx="4" fill={pink}/>)}</>,
-    growth:<><path strokeWidth="9" stroke={mint} d="M-16 20V12M0 20V3M16 20V-7"/><path fill="none" d="M-22 0l16-14 7 5 20-15m-11 0h11v11"/></>,
-    coffee:<><path d="M10-7Q35-11 23 8L12 11" fill="none"/><path d="M-20-10H15Q16 23-3 21Q-21 20-20-10" fill={pink}/><path strokeWidth="3" d="M-6-17l2-8M3-17l2-8"/></>,
-    star:<path fill="#ffd273" d="M0-28L8-9L28-7L13 6L18 25L0 15L-18 25L-13 6L-28-7L-8-9Z"/>
-  };
-  return <g stroke={ink} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round">{icons[type]}</g>
-}
-
 function Persona({user}){
-  const name=user.username;
-  const url="/api/persona?username="+encodeURIComponent(name);
-  const [rev,setRev]=useState(null);
   const [ready,show]=useState(false);
-  const [reaction,react]=useState(0);
-  const [hello,greet]=useState(false);
+  const [issue,fail]=useState(false);
+  const ref=useRef(null);
   useEffect(()=>{
-    const abort=new AbortController();
-    let timer,tries=0;
-    async function load(){
-      try{
-        const r=await fetch(url+"&action=status",{cache:"no-store",signal:abort.signal});
-        if(!r.ok)return;
-        const v=await r.json();
-        if(abort.signal.aborted)return;
-        setRev(v.live);
-        if((v.pending||(!v.live&&tries<2))&&tries++<32)timer=setTimeout(load,4000);
-      }catch{}
+    if(ref.current?.complete) {
+      if(ref.current.naturalWidth)show(true);
+      else fail(true);
     }
-    load();
-    return ()=>{abort.abort();clearTimeout(timer)};
-  },[url]);
-  useEffect(()=>{
-    if(!reaction)return;
-    greet(true);const t=setTimeout(()=>greet(false),2300);
-    return ()=>clearTimeout(t);
-  },[reaction]);
-  const image=url+"&action=live&revision="+encodeURIComponent(rev);
-  const role=user.interests?.role||"";
-  const words=[role,roleInfo(role)?.[1],user.aboutme].join(" ").toLowerCase();
-  const symbols=personaTopics.filter(([,rx])=>rx.test(words)).map(([t])=>t);
-  if(user.favSong&&!symbols.includes("music"))symbols.push("music");
-  const props=symbols.slice(0,4);
-  const accent=["#8c79eb","#f78867","#47c5b0","#689eea"][Array.from(name).reduce((n,c)=>n+c.codePointAt(0),0)%4];
-  const lines=["Hello!","High five!","Namaste!",symbols.includes("code")?"Hello, world!":symbols.includes("film")?"Action!":symbols.includes("art")?"Let’s draw!":"You rock!"];
-  function tilt(e){
-    if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
-    const box=e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--sway",((e.clientX-box.left)/box.width-.5)*16+"px");
-  }
+  },[user.personaSrc,issue]);
   return <figure className="magicPrint edition">
-    {<button className="sceneStage" type="button" aria-label="Say hello to this Persona"
-      onClick={()=>react(n=>n+1)} onPointerMove={tilt} onPointerLeave={e=>e.currentTarget.style.removeProperty("--sway")}>
-      <div className="sceneLayers">
-        <div className="roseDisc"/>
-        <svg className="sceneOrbit" viewBox="0 0 400 420" aria-hidden="true">
-          <path d="M20 255C-20 87 141-37 290 55M335 97Q400 172 377 270" stroke="currentColor" opacity=".22" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeDasharray="6 7"/>
-          <ellipse cx="200" cy="387" rx="171" ry="12" fill="#483977" opacity=".11"/>
-        </svg>
-        {!ready&&<svg className="personArt buddy" viewBox="0 0 400 420" aria-hidden="true">
-          <g stroke="#211e37" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
-            <path fill={accent} d="M104 375L115 290Q122 236 200 234Q278 236 285 290L296 375Z"/>
-            <path fill="#fff9ed" d="M152 242L200 291L248 242Z"/>
-            <path d="M200 98V63" fill="none"/><circle cx="200" cy="55" r="12" fill="#ffcb50"/>
-            <g className="buddyHead">
-              <rect x="88" y="130" width="224" height="76" rx="24" fill={accent}/>
-              <rect x="101" y="88" width="198" height="159" rx="64" fill="#fffaf0"/>
-              <rect x="118" y="115" width="164" height="105" rx="46" fill="#292640"/>
-              <path d="M136 142q7-13 23-14" stroke="#706a94" fill="none"/>
-              <g className="buddyEyes" style={{translate:"var(--sway,0px) 0"}} stroke="none" fill="#99f2de">
-                <rect x="152" y="148" width="17" height="30" rx="9"/><rect x="231" y="148" width="17" height="30" rx="9"/>
-              </g>
-              <path stroke="#fff" d="M187 179q13 15 26 0" fill="none"/>
-              <path stroke="#fa93ac" strokeWidth="7" d="M145 186h15m80 0h15"/>
-            </g>
-            <path d="M147 295v31m106-31v31" stroke="#fff"/>
-            <circle cx="131" cy="333" r="24" fill="#fffaf0"/>
-          </g>
-        </svg>}
-        {rev&&<div className="paperFigure" style={{opacity:ready?1:0}}><img key={image} className="personArt" src={image} alt={"Illustration of "+user.name}
-          onLoad={()=>show(true)} onError={()=>show(false)}/></div>}
-
-        <svg className="sceneFront" viewBox="0 0 400 420" aria-hidden="true">
-          {[[32,235],[292,34],[354,221],[108,148]].map(([x,y],i)=>
-            <g key={i} transform={"translate("+x+" "+y+")"}><path className="sceneStar" style={{animationDelay:-i*.43+"s"}} d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" stroke="#211e37" strokeWidth="1.6" fill="#ffd467"/></g>)}
-          {props.map((type,i)=>{
-            const [x,y,a]=[[55,112,-15],[342,94,14],[64,194,-13],[349,165,9]][i];
-            return <g key={type} transform={"translate("+x+" "+y+") rotate("+a+") scale(.88)"}>
-              <g className="sceneFloat" style={{animationDelay:(-.86*i)+"s"}}><Charm type={type}/></g>
-            </g>
-          })}
-          <path d="M16 381H384" stroke="#211e37" strokeWidth="4" strokeLinecap="round"/>
-          <g stroke="#24213d" strokeWidth="3" strokeLinejoin="round">
-            <path d="M27 327h32l-3 50H30Z" fill="#8e92d3"/>
-            <path d="M38 329l-6-24m14 24 8-25" strokeWidth="6" strokeLinecap="round"/>
-            <rect x="37" y="360" width="94" height="19" rx="7" fill="#fff9ef"/>
-            <path d="M97 360h28q9 0 5 19H97Z" fill="#7376b5"/>
-            <rect x="57" y="345" width="82" height="15" rx="6" fill="#fff9ef"/>
-            <path d="M94 345h39q9 0 5 15H94Z" fill="#a4a5df"/>
-            <path d="M334 339h35l-6 40h-23Z" fill="#ffb570"/>
-            <rect x="330" y="333" width="42" height="8" rx="3" fill="#8383b5"/>
-            <path className="cupSteam" d="M351 325q-6-6 0-12t0-12" stroke="currentColor" fill="none" strokeLinecap="round"/>
-            <rect x="194" y="371" width="104" height="9" rx="4" fill="#aaa9d2"/>
-            <path d="M253 372l21-76q1-6 8-6h78q10 0 7 10l-20 73q-1 7-10 7h-78q-8 0-6-8Z" fill="#454561"/>
-            <path d="M258 369l20-71q1-4 6-4h74" stroke="#b9b9dc" fill="none" strokeWidth="2.4"/>
-            <g transform="translate(307 334) skewX(-12)" stroke="none">
-              <g className="pixelLook">
-                <g className="pixelBlink" fill="#a3ffea">
-                  <rect x="-17" y="-9" width="7" height="14" rx="3.5"/>
-                  <rect x="10" y="-9" width="7" height="14" rx="3.5"/>
-                </g>
-                <path d={hello?"M-8 6Q0 20 8 6Z":"M-6 7Q0 12 6 7"} fill={hello?"#ff97ae":"none"} stroke="#fff" strokeWidth="2.5"/>
-              </g>
-            </g>
-          </g>
-        </svg>
-      </div>
-      {hello&&<span key={reaction} className="sayHi" role="status">{lines[(reaction-1)%lines.length]}</span>}
-      {hello&&<svg key={"pop"+reaction} className="helloPop" viewBox="0 0 400 420" aria-hidden="true">
-        {[0,1,2,3,4,5,6,7].map(i=><g key={i} transform={"translate("+(i<4?62:338)+" 266) rotate("+((i%4)*47-70)+")"}>
-          <path className="confetti" fill={["#fd8874","#9f8afa","#ffc757","#35b5ac"][i%4]} d="M0-8L3-2L8 0L3 2L0 8L-3 2L-8 0L-3-2Z"/>
-        </g>)}
-      </svg>}
-    </button>}
-    <figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span><small>Tap to say hi</small></figcaption>
+    <div className="sceneStage" aria-busy={!ready&&!issue}>
+      {issue?<button type="button" className="reveal" onClick={()=>fail(false)}>Retry portrait</button>:<>
+        {!ready&&<span className="portraitWait" role="status" aria-label="Loading illustration"/>}
+        <div className="sceneLayers" style={{visibility:ready?"visible":"hidden"}}>
+          <div className="roseDisc"/>
+          <svg className="sceneOrbit" viewBox="0 0 400 420" aria-hidden="true">
+            <path d="M20 255C-20 87 141-37 290 55M335 97Q400 172 377 270" stroke="currentColor" opacity=".2" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeDasharray="6 7"/>
+            <ellipse cx="200" cy="388" rx="146" ry="9" fill="#483977" opacity=".09"/>
+          </svg>
+          <div className="paperFigure">
+            <img className="personArt" ref={ref} src={user.personaSrc} loading="eager" alt={"Anime portrait of "+user.name} onLoad={()=>show(true)} onError={()=>fail(true)}/>
+          </div>
+        </div>
+      </>}
+    </div>
+    <figcaption><strong>✦ Persona</strong><span>Fraame/{user.username}</span></figcaption>
   </figure>
 }
 function ProfilePanel({ user, children }) {
   const enabled = user.sponsorEnabled ?? Boolean(user.sponsorAmount);
-  const available=user.interests?.personaEnabled!==false;
+  const available=!!user.personaSrc;
   const tabs=[["Home","fa-house"]];
   if(available)tabs.push(["Persona","fa-face-smile"]);
   if (enabled) tabs.push(["Sponsor","fa-heart"]);
   const [tab, chooseTab] = useState("Home");
   const current=Math.max(0,tabs.findIndex(t=>t[0]===tab));
-  const [visited, visit] = useState(false);
+
   const rail = useRef(null);
   function switchPanel(i) {
     chooseTab(tabs[i][0]);
-    if (tabs[i][0]==="Persona") visit(true);
+
     const bar = rail.current;
     if (i !== 0 && bar.getBoundingClientRect().top > innerHeight * .38 && innerWidth < 970) {
       requestAnimationFrame(()=>{
@@ -262,7 +140,7 @@ function ProfilePanel({ user, children }) {
       </div>}
       <div role="tabpanel" id="panel-0" aria-labelledby={tabs.length>1?"tab-0":undefined} hidden={current!==0} tabIndex={0}>{children}</div>
       {available&&<div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden={current!==1} tabIndex={0}>
-        {visited && <Persona key={user.username+user.avatar} active={current===1} user={user}/>}
+        {<Persona key={user.personaSrc} active={current===1} user={user}/>}
       </div>}
       {enabled && <div role="tabpanel" id={"panel-"+(tabs.length-1)} aria-labelledby={"tab-"+(tabs.length-1)} hidden={tab!=="Sponsor"} tabIndex={0}>
         {tab==="Sponsor" && <Sponsor user={user}/>}
@@ -1152,54 +1030,20 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .identity h1 .glyph{display:inline-block;transform-origin:50% 85%}
 .profile .identity h1 .word{white-space:normal}
 .profile .content .edition{padding-top:20px;min-width:0}
-.profile .edition .sceneStage{display:block;width:min(100%,480px,72svh);aspect-ratio:400/420;position:relative;background:none;border:0;padding:0;cursor:pointer;color:var(--toneInk);margin:auto;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
-.sceneLayers,.sceneOrbit,.sceneFront{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sceneLayers{isolation:isolate}
-.sceneStage .sayHi{position:absolute;z-index:3;bottom:86%;right:6%;border:2px solid #25203e;border-radius:24px 24px 24px 5px;padding:8px 15px;background:#fffdf6;color:#25203e;font:bold 16px/1.2 system-ui;box-shadow:2px 3px #25203e}
-.helloPop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-@media(prefers-reduced-motion:no-preference){
-.pixelLook{translate:calc(var(--sway,0px)*.65) 0;transition:translate .16s}
-.pixelBlink{animation:pixelBlink 3.7s infinite}
-@keyframes pixelBlink{0%,65%,73%,100%{transform:scaleY(1)}69%{transform:scaleY(.08)}}
-.sceneStage:has(.sayHi) .paperFigure,.sceneStage:has(.sayHi) .buddyHead{animation:hiNod .84s ease-in-out}
-.paperFigure{transform-origin:50% 98%}
-@keyframes hiNod{33%{transform:rotate(-3deg) translateY(-6px)}64%{transform:rotate(2deg)}}
-.sayHi{animation:sayHi 2.3s both;transform-origin:0 100%}
-@keyframes sayHi{0%,100%{opacity:0;transform:scale(.5)}13%{opacity:1;transform:scale(1.09) rotate(-4deg)}23%,86%{opacity:1;transform:scale(1)}}
-.confetti{animation:shoot .95s ease-out both}
-@keyframes shoot{from{transform:scale(.2)}55%{opacity:1}to{opacity:0;transform:translateY(-65px) rotate(100deg)}}
-}
-.buddy{position:absolute;inset:0;width:100%;height:100%;transform-origin:center bottom}
-@media(prefers-reduced-motion:no-preference){
-.buddyEyes{transform-origin:200px 163px;animation:buddyBlink 4.3s infinite}
-.buddyHead{transform-origin:200px 210px;animation:buddyNod 5s ease-in-out infinite}
-@keyframes buddyBlink{0%,43%,49%,100%{transform:scaleY(1)}46%{transform:scaleY(.05)}}
-@keyframes buddyNod{50%{transform:rotate(4deg) translateY(-4px)}}}
+.profile .edition .sceneStage{display:grid;place-items:center;width:min(100%,480px,72svh);aspect-ratio:400/420;position:relative;margin:auto;color:var(--toneInk)}
+.sceneLayers,.sceneOrbit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sceneStage .portraitWait{width:10%;aspect-ratio:1;border-radius:50%;border:3px solid #baa8cf55;border-top-color:currentColor}
+@keyframes spinArt{to{transform:rotate(360deg)}}
 .roseDisc{position:absolute;inset:12% 6% 13%;border-radius:49% 51% 42% 58%/57% 53% 47% 43%;background:linear-gradient(145deg,#ffedf0,#ffdae4);transform:translateX(calc(-1 * var(--sway,0px)));transition:transform .6s}
 .paperFigure{position:absolute;inset:4% 3% 9.4%;display:grid;place-items:end center;transition:translate .46s;translate:var(--sway,0px) 0}
 .paperFigure img.personArt{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;inset:0;transform-origin:50% 100%}
-.sceneFront{transition:translate .45s;translate:calc(var(--sway,0px)*.32) 0}
-.sceneFront .sceneFloat{filter:drop-shadow(0 2px 1px #20183818)}
-.sceneFront .clapTop{transform-origin:-27px -12px}
-.sceneOrbit path{stroke-dashoffset:0}
-.drawScene{position:absolute;inset:0;display:grid;place-items:center;color:#7c4761;font-size:50px}
-.profile .edition figcaption small{font-size:11px;color:var(--sub);margin-left:auto}
-@keyframes inkLift{from{opacity:0;transform:translateY(16px) scale(.94)}}
-@keyframes riseProp{50%{transform:translateY(-8px) rotate(-5deg)}}
-@keyframes inkTwinkle{50%{transform:scale(.54) rotate(36deg);opacity:.55}}
-@keyframes exhale{50%{transform:scale(1.002,1.012) rotate(.45deg)}}
-@keyframes clapOnce{0%,80%,100%{transform:rotate(-18deg)}90%{transform:rotate(0)}}
+@keyframes inkLift{from{opacity:0;transform:translateY(6px)}}
+@keyframes breatheInk{50%{transform:translateY(-3px)}}
 @keyframes loopTrail{to{stroke-dashoffset:-130}}
-@keyframes warmDrink{0%{opacity:0;transform:translateY(6px)}45%{opacity:.46}100%{opacity:0;transform:translateY(-9px)}}
 @media(prefers-reduced-motion:no-preference){
- .sceneLayers{animation:inkLift .58s cubic-bezier(.18,.8,.2,1.1) backwards}
- .sceneLayers .personArt{animation:inkLift .62s backwards,exhale 5.2s .65s ease-in-out infinite}
- .sceneFloat{animation:riseProp 4s ease-in-out infinite}
- .sceneStar,.drawScene{animation:inkTwinkle 2.6s ease-in-out infinite}
- .sceneFront .clapTop{animation:clapOnce 3.7s ease-in-out infinite}
- .sceneOrbit path{animation:loopTrail 24s linear infinite}
- .cupSteam{animation:warmDrink 2.9s infinite}
- .codeLight{filter:drop-shadow(0 0 3px #c9ddff)}
+ .portraitWait{animation:spinArt .8s linear infinite}
+ .sceneLayers .personArt{animation:inkLift .5s backwards,breatheInk 6s .5s ease-in-out infinite}
+ .sceneOrbit path{animation:loopTrail 30s linear infinite}
 }
 @media(max-width:355px){.profile .actionRail[data-size="3"] button{font-size:11.5px;gap:3px}}
 @keyframes bendIn{0%{opacity:0;transform:translateY(.4em) rotate(9deg)}65%{opacity:1;transform:translateY(-.08em) rotate(-3deg)}100%{transform:none}}
@@ -1399,6 +1243,7 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
   return (
     <>
       <Head>
+        {user?.personaSrc&&<link rel="preload" as="image" href={user.personaSrc}/>}
         <title>{title}</title>
         <meta name="description" content={desc} />
         <meta
@@ -1735,7 +1580,7 @@ export async function getServerSideProps({ params, res }) {
       " ",
     );
   const projection = {
-    _id: 0,
+    _id: 1,
     ...Object.fromEntries(fields.map((f) => [f, 1])),
   };
   const user = await db
@@ -1752,6 +1597,12 @@ export async function getServerSideProps({ params, res }) {
     return { props: { user: null, requested, pageUrl } };
   }
   user.interests = { personaEnabled:user.interests?.personaEnabled!==false, role: user.interests?.role || "" };
+  if(user.avatar&&user.interests.personaEnabled){
+    const {hashToken}=await import("../lib/ownership");
+    const found=await db.collection("personaImages").findOne({_id:String(user._id),source:hashToken("scene-v1:"+user.avatar)},{projection:{revision:1}});
+    if(found?.revision)user.personaSrc="/api/persona?username="+encodeURIComponent(username)+"&action=live&revision="+encodeURIComponent(found.revision);
+  }
+  delete user._id;
   delete user.bio;
   return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
 }
