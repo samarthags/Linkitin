@@ -1,3 +1,4 @@
+import {fields,teams,socialIssue} from "../lib/profileFields";
 import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
@@ -160,8 +161,8 @@ import { roles as ROLES, PLAT, roleInfo } from "../lib/design";
 import QR from "../components/QR";
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
-  skills:"What you make or do",hobbies:"What you enjoy",sports:"Sports you follow",
-  car:"Your favourite car",movies:"A film you love",goals:"What you’re working towards",
+  skills:"React, photography, illustration…",hobbies:"What you enjoy",sports:"Sports you follow",
+  car:"Your favourite car",iplTeam:"Choose your team",goals:"What you’re working towards",
 };
 const noteKeys=Object.keys(INTERESTS);
 const TEMPLATES = [
@@ -245,7 +246,7 @@ function normalise(data) {
           icon: typeof v.icon === "string" ? v.icon : "fas fa-link",
         }))
       : [],
-    socialProfiles: { ...data?.socialProfiles },
+    socialProfiles: { ...data?.socialProfiles,whatsapp:(data?.socialProfiles?.whatsapp||"").replace(/^\+?91(?=\d{10}$)/,"") },
     interests: {
       ...EMPTY.interests,
       ...data?.interests,
@@ -934,17 +935,18 @@ export default function Create() {
     const photo=form.avatar;
     if(!photo?.startsWith("data:image/jpeg;")||form.interests.personaEnabled===false||saved?.avatar)return;
     const role=form.interests.role||"",theme=motif(form);
+    const team=form.interests.iplTeam?.[0]||"";
     const last=prepared.current;
-    if(last?.photo===photo&&last.role===role&&last.theme===theme&&Date.now()-last.at<3300000)return last.echoToken;
+    if(last?.photo===photo&&last.role===role&&last.theme===theme&&last.team===team&&Date.now()-last.at<3300000)return last.echoToken;
     try{
       const echoToken=crypto.randomUUID();
-      prepared.current={photo,role,theme,echoToken,at:Date.now()};
+      prepared.current={photo,role,theme,team,echoToken,at:Date.now()};
       (async()=>{
         const signal=new AbortController();
         const crop=await Promise.race([readPersona(photo,signal.signal).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),3500))]);
         signal.abort();
         if(prepared.current?.echoToken!==echoToken)return;
-        await post("/api/persona",{action:"prepare",echoToken,photo,crop,theme,role,consent:true});
+        await post("/api/persona",{action:"prepare",echoToken,photo,crop,theme,team,role,consent:true});
       })().catch(()=>{});
       return echoToken;
     }catch{return undefined}
@@ -1197,7 +1199,7 @@ export default function Create() {
 
     if (editing || view !== "form") return;
 
-    if (username.length < 3) {
+    if (username.length < 1) {
       setStatus("short");
       setCheckedName("");
       return;
@@ -1427,10 +1429,21 @@ export default function Create() {
     editing || (status === "available" && checkedName === form.username);
 
   const ready =
-    validUsername && form.username.length >= 3 && form.name.trim().length > 0;
+    validUsername && form.username.length >= 1 && form.name.trim().length > 0;
 
+  const [celebrate,setCelebrate]=useState(false);
+  const [stage,setStage]=useState("");
+  function validateSocials(){
+    for(const [key,value] of Object.entries(form.socialProfiles)){
+      const issue=socialIssue(key,value,PLAT);
+      if(issue){go(2);setPlatform(key);setSocialSearch("");setError(issue);return false}
+    }
+    return true;
+  }
   async function publish(){
-    if(busy||!ready)return;
+    if(busy||!ready||!validateSocials())return;
+    setStage(form.avatar?.startsWith("data:")?"Uploading your photo":"Saving your details");
+    const timer=setTimeout(()=>setStage(editing?"Updating your profile":"Creating your profile"),750);
     setBusy("publish");
     setError("");
 
@@ -1441,7 +1454,7 @@ export default function Create() {
         name: form.name.trim(),
         aboutme: form.aboutme.trim(),
         bio: "",
-        interests: { role: form.interests.role, personaEnabled: form.interests.personaEnabled !== false },
+        interests: { ...Object.fromEntries(noteKeys.map(k=>[k,form.interests[k]])),role: form.interests.role, personaEnabled: form.interests.personaEnabled !== false },
       };
 
       delete data.location;
@@ -1491,12 +1504,12 @@ export default function Create() {
 
       setStats(null);
       setView("home");
-
+      setCelebrate(true);setTimeout(()=>setCelebrate(false),1750);
       window.scrollTo(0, 0);
     } catch (e) {
       setError(e.message||"Couldn’t save your profile.");
     } finally {
-      setBusy("");
+      clearTimeout(timer);setBusy("");
     }
   }
 
@@ -1617,6 +1630,8 @@ export default function Create() {
 
       <main className="editor">
         <div className="editorBg" />
+        {busy==="publish"&&<div className="savingScreen" role="status"><div aria-hidden="true"><i/><i/><i/></div>{stage}</div>}
+        {celebrate&&view==="home"&&<div className="arrival" aria-hidden="true">{Array.from({length:22},(_,i)=><i key={i} style={{left:(i*37%100)+"%",animationDelay:i%6*.075+"s",color:["#f59042","#5443cf","#35b493"][i%3]}}>✦</i>)}</div>}
 
         <div className="wrap">
           <header>
@@ -1781,10 +1796,20 @@ export default function Create() {
                   </button>
                 </div>
               )}
+              {saved.upiId&&<div className="echoSettings">
+                <button type="button" role="switch" aria-label="Show Sponsor" aria-checked={saved.sponsorEnabled!==false} disabled={!!busy} onClick={async()=>{
+                  setBusy("sponsor");setError("");
+                  try{
+                    const result=await post("/api/sponsor",{action:"visibility",username:saved.username,visible:saved.sponsorEnabled===false});
+                    const next={...saved,sponsorEnabled:result.visible};
+                    setSaved(next);setForm(next);write(KEY,next);
+                  }catch(e){setError(e.message)}finally{setBusy("")}
+                }}><i className="fas fa-gift"/><strong>Sponsor</strong><span>{saved.sponsorEnabled===false?"Off":"On"}</span><b/></button>
+              </div>}
               <div className="dashSupport">
-                <i className="far fa-heart" />
+                <i className="fas fa-wallet" />
                 <span>
-                  {saved.upiId ? "Sponsorships on" : "Accept support via UPI"}
+                  {saved.upiId ? "Payment details" : "Accept support via UPI"}
                 </span>
                 <button
                   onClick={() => {
@@ -2026,7 +2051,7 @@ export default function Create() {
 
                         {status === "checking" && "Checking availability…"}
 
-                        {status === "short" && "Use at least 3 characters."}
+                        {status === "short" && "Enter a username."}
 
                         {status === "error" && (
                           <>
@@ -2053,8 +2078,8 @@ export default function Create() {
                     </div>
                     <details className="tipSettings" open={!!form.upiId}>
                       <summary>
-                        <i className="fas fa-heart" /> Accept sponsorships{" "}
-                        <small>{form.upiId ? "On" : "Optional"}</small>
+                        <i className="fas fa-gift" /> Accept sponsorships{" "}
+                        <small>{form.upiId ? form.sponsorEnabled===false?"Hidden":"On" : "Optional"}</small>
                       </summary>
                       <p>
                         Visitors choose ₹10–₹1,000 and pay you directly through
@@ -2070,7 +2095,7 @@ export default function Create() {
                           value={form.upiId}
                           placeholder="Your UPI ID"
                           onChange={(e) =>
-                            patch({ upiId: e.target.value.trim() })
+                            patch({ upiId: e.target.value.trim(),sponsorEnabled:saved?.upiId?form.sponsorEnabled:true })
                           }
                         />
                       </label>
@@ -2170,7 +2195,7 @@ export default function Create() {
                                   sports: "football",
                                   iplTeam: "trophy",
                                   car: "car",
-                                  movies: "film",
+                                  
                                   books: "book-open",
                                   games: "gamepad",
                                   places: "map-pin",
@@ -2180,9 +2205,14 @@ export default function Create() {
                                 }[k] || "pen")
                               }
                             />
-                            {k === "car"
-                              ? "Favourite car"
-                              : k[0].toUpperCase() + k.slice(1)}
+                            {fields[k]}
+                            {k==="iplTeam"?<div className="teamField">
+                              <select aria-label="Favourite IPL team" value={form.interests.iplTeam[0]||""} onChange={e=>patchInterest({iplTeam:e.target.value?[e.target.value]:[]})}>
+                                <option value="">No favourite</option>
+                                {Object.entries(teams).map(([id,[name]])=><option key={id} value={id}>{id} · {name}</option>)}
+                              </select>
+                              {teams[form.interests.iplTeam[0]]?.slice(2).map(c=><i key={c} style={{background:c}}/>)}
+                            </div>:
                             <input
                               placeholder={example}
                               maxLength={100}
@@ -2192,7 +2222,7 @@ export default function Create() {
                                   [k]: e.target.value ? [e.target.value] : [],
                                 })
                               }
-                            />
+                            />}
                           </label>
                         ))}
                       </div>
@@ -2313,31 +2343,34 @@ export default function Create() {
                           <input
                             autoFocus
                             autoCapitalize="none"
-                            maxLength={180}
+                            inputMode={platform==="whatsapp"?"numeric":platform==="email"?"email":"text"}
+                            maxLength={platform==="whatsapp"?13:180}
                             value={form.socialProfiles[platform] || ""}
-                            onChange={(e) =>
+                            onChange={(e) => {setError("");
                               patch({
                                 socialProfiles: {
                                   ...form.socialProfiles,
                                   [platform]: e.target.value,
                                 },
-                              })
+                              })}
                             }
                             placeholder={
                               platform === "email"
                                 ? "you@example.com"
                                 : platform === "whatsapp"
-                                  ? "Phone with country code"
-                                  : platform === "mastodon"
+                                  ? "10-digit Indian mobile"
+                                  : platform === "discord" ? "Discord user ID" : platform === "mastodon"
                                     ? "https://server/@handle"
                                     : "Handle or full profile URL"
                             }
                           />
                         </label>
+                        {error&&<p className="error">{error}</p>}
                         <div className="between">
                           <button
                             className="textBtn"
                             onClick={() => {
+                              setError("");
                               patch({
                                 socialProfiles: {
                                   ...form.socialProfiles,
@@ -2351,7 +2384,7 @@ export default function Create() {
                           </button>
                           <button
                             className="secondary"
-                            onClick={() => setPlatform("")}
+                            onClick={() => {if(validateSocials()){setPlatform("");setError("")}}}
                           >
                             Done
                           </button>
@@ -2639,7 +2672,7 @@ export default function Create() {
                         ["Birthday", form.dob, 0],
                         [
                           "Sponsor",
-                          form.upiId ? "UPI · Supporters choose" : "Off",
+                          form.upiId && form.sponsorEnabled!==false ? "UPI · Supporters choose" : "Off",
                           0,
                         ],
                         ["Badge", role, 1],
@@ -2737,16 +2770,7 @@ export default function Create() {
                     className="primary grow"
                     disabled={Boolean(busy)}
                     onClick={() => {
-                      if (
-                        step === 2 &&
-                        form.socialProfiles.mastodon &&
-                        !/^https?:\/\//i.test(
-                          form.socialProfiles.mastodon.trim(),
-                        )
-                      ) {
-                        setError("Use your full Mastodon URL.");
-                        return;
-                      }
+                      if(step===2&&!validateSocials())return;
                       if (
                         step === 0 &&
                         form.dob &&
@@ -2840,7 +2864,18 @@ export default function Create() {
    EDITOR STYLES
 ========================================= */
 
-const CSS = `
+const CSS = `.editor .teamField{background:#fff;border:1px solid #ddd9e2;border-radius:12px;margin-top:5px;padding:0 10px;min-height:44px;display:flex;align-items:center;gap:4px;min-width:0}
+.editor .teamField select{font:inherit;min-width:0;flex:1;padding:10px 0;color:inherit;background:none;border:none;text-overflow:ellipsis}
+.editor .teamField i{width:10px;height:10px;border-radius:100%}
+.editor .savingScreen{position:fixed;inset:0;z-index:9999;display:grid;justify-items:center;align-content:center;gap:20px;color:#212047;background:#faf9fff5;backdrop-filter:blur(12px);font:750 21px "Sora Variable",sans-serif;letter-spacing:-.045em}
+.savingScreen i{display:inline-block;margin:0 5px;width:13px;height:13px;background:#6753ce;border-radius:50%;animation:publishPulse .85s ease-in-out infinite alternate}
+.savingScreen i:nth-child(2){animation-delay:.17s;background:#977de7}.savingScreen i:last-child{animation-delay:.34s;background:#f69b65}
+@keyframes publishPulse{to{transform:translateY(-14px);opacity:.45}}
+.arrival{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:101}
+.arrival i{position:absolute;font-size:22px;font-style:normal;animation:dashSpark 1.28s both}
+@keyframes dashSpark{from{transform:translateY(-30px) scale(.2)}30%{opacity:1}to{transform:translateY(66vh) rotate(255deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.arrival{display:none}.savingScreen i{animation:none}}
+
 *{box-sizing:border-box}
 
 body{
