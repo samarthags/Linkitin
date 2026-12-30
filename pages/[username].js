@@ -214,13 +214,14 @@ function Persona({user}){
   const symbols=personaTopics.filter(([,rx])=>rx.test(words)).map(([t])=>t);
   if(user.favSong&&!symbols.includes("music"))symbols.push("music");
   const props=symbols.slice(0,4);
+  const accent=["#8c79eb","#f78867","#47c5b0","#689eea"][Array.from(name).reduce((n,c)=>n+c.codePointAt(0),0)%4];
   function tilt(e){
     if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
     const box=e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--sway",((e.clientX-box.left)/box.width-.5)*16+"px");
   }
   return <figure className="magicPrint edition">
-    {(rev||busy==="generate")&&<button className="sceneStage" type="button" aria-label="Replay animated portrait"
+    {<button className="sceneStage" type="button" aria-label="Replay animated portrait"
       onClick={()=>react(n=>n+1)} onPointerMove={tilt} onPointerLeave={e=>e.currentTarget.style.removeProperty("--sway")}>
       <div key={reaction} className="sceneLayers">
         <div className="roseDisc"/>
@@ -228,6 +229,26 @@ function Persona({user}){
           <path d="M20 255C-20 87 141-37 290 55M335 97Q400 172 377 270" stroke="currentColor" opacity=".22" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeDasharray="6 7"/>
           <ellipse cx="200" cy="387" rx="171" ry="12" fill="#483977" opacity=".11"/>
         </svg>
+        {(!rev||broken)&&<svg className="personArt buddy" viewBox="0 0 400 420" aria-hidden="true">
+          <g stroke="#211e37" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
+            <path fill={accent} d="M104 375L115 290Q122 236 200 234Q278 236 285 290L296 375Z"/>
+            <path fill="#fff9ed" d="M152 242L200 291L248 242Z"/>
+            <path d="M200 98V63" fill="none"/><circle cx="200" cy="55" r="12" fill="#ffcb50"/>
+            <g className="buddyHead">
+              <rect x="88" y="130" width="224" height="76" rx="24" fill={accent}/>
+              <rect x="101" y="88" width="198" height="159" rx="64" fill="#fffaf0"/>
+              <rect x="118" y="115" width="164" height="105" rx="46" fill="#292640"/>
+              <path d="M136 142q7-13 23-14" stroke="#706a94" fill="none"/>
+              <g className="buddyEyes" stroke="none" fill="#99f2de">
+                <rect x="152" y="148" width="17" height="30" rx="9"/><rect x="231" y="148" width="17" height="30" rx="9"/>
+              </g>
+              <path stroke="#fff" d="M187 179q13 15 26 0" fill="none"/>
+              <path stroke="#fa93ac" strokeWidth="7" d="M145 186h15m80 0h15"/>
+            </g>
+            <path d="M147 295v31m106-31v31" stroke="#fff"/>
+            <circle cx="131" cy="333" r="24" fill="#fffaf0"/>
+          </g>
+        </svg>}
         {rev&&!broken&&<div className="paperFigure"><img key={image} className="personArt" src={image} alt={"Illustration of "+user.name}
           onLoad={()=>show(true)} onError={()=>{setBroken(true);report("Couldn’t load the illustration.")}}/></div>}
         {busy==="generate"&&<div className="drawScene" aria-hidden="true">✦</div>}
@@ -259,7 +280,7 @@ function Persona({user}){
         </svg>
       </div>
     </button>}
-    {rev&&<figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span><small>{state.draft?"Private preview":"AI illustration"}</small></figcaption>}
+    {<figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span><small>{!rev||broken?"Tap to replay":state.draft?"Private preview":"AI illustration"}</small></figcaption>}
     <div className="notice" role="status">{busy==="generate"?"Drawing your portrait… Keep this tab open.":busy==="status"?"Loading Persona…":busy?"Saving…":issue}</div>
     {issue&&!busy&&<button className="reveal" type="button" onClick={()=>{setBroken(false);report("");reload(n=>n+1)}}>Reload Persona</button>}
     {state.owner&&<div className="studio">
@@ -279,13 +300,7 @@ function Persona({user}){
 }
 function ProfilePanel({ user, children }) {
   const enabled = user.sponsorEnabled ?? Boolean(user.sponsorAmount);
-  const [available,enable]=useState(false);
-  useEffect(()=>{
-    const c=new AbortController();
-    fetch("/api/persona?action=status&username="+encodeURIComponent(user.username),{signal:c.signal,cache:"no-store"})
-      .then(r=>r.ok?r.json():{}).then(v=>{if(!c.signal.aborted)enable(!!(v.live||v.owner))}).catch(()=>{});
-    return ()=>c.abort();
-  },[user.username]);
+  const available=user.interests?.personaEnabled!==false;
   const tabs=[["Home","fa-house"]];
   if(available)tabs.push(["Persona","fa-face-smile"]);
   if (enabled) tabs.push(["Sponsor","fa-heart"]);
@@ -1217,6 +1232,12 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .edition .sceneStage{display:block;width:min(100%,480px,72svh);aspect-ratio:400/420;position:relative;background:none;border:0;padding:0;cursor:pointer;color:var(--toneInk);margin:auto;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .sceneLayers,.sceneOrbit,.sceneFront{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sceneLayers{isolation:isolate}
+.buddy{position:absolute;inset:0;width:100%;height:100%;transform-origin:center bottom}
+@media(prefers-reduced-motion:no-preference){
+.buddyEyes{transform-origin:200px 163px;animation:buddyBlink 4.3s infinite}
+.buddyHead{transform-origin:200px 210px;animation:buddyNod 5s ease-in-out infinite}
+@keyframes buddyBlink{0%,43%,49%,100%{transform:scaleY(1)}46%{transform:scaleY(.05)}}
+@keyframes buddyNod{50%{transform:rotate(4deg) translateY(-4px)}}}
 .roseDisc{position:absolute;inset:12% 6% 13%;border-radius:49% 51% 42% 58%/57% 53% 47% 43%;background:linear-gradient(145deg,#ffedf0,#ffdae4);transform:translateX(calc(-1 * var(--sway,0px)));transition:transform .6s}
 .paperFigure{position:absolute;inset:4% 3% 9.4%;display:grid;place-items:end center;transition:translate .46s;translate:var(--sway,0px) 0}
 .paperFigure img.personArt{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;inset:0;transform-origin:50% 100%}
@@ -1773,7 +1794,7 @@ export async function getServerSideProps({ params, res }) {
     username;
   const db = (await clientPromise).db(process.env.DB_NAME);
   const fields =
-    "username sponsorEnabled sponsorAmount name dob aboutme socialProfiles interests.role favSong favArtist favouriteArtist artistImage artistId favSongImage favSongUrl favSongTrackId links avatar greeting mood".split(
+    "username sponsorEnabled sponsorAmount name dob aboutme socialProfiles interests.role interests.personaEnabled favSong favArtist favouriteArtist artistImage artistId favSongImage favSongUrl favSongTrackId links avatar greeting mood".split(
       " ",
     );
   const projection = {
@@ -1793,7 +1814,7 @@ export async function getServerSideProps({ params, res }) {
     )) ? username : "";
     return { props: { user: null, requested, pageUrl } };
   }
-  user.interests = { role: user.interests?.role || "" };
+  user.interests = { personaEnabled:user.interests?.personaEnabled!==false, role: user.interests?.role || "" };
   delete user.bio;
   return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
 }
