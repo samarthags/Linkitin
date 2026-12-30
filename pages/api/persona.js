@@ -89,8 +89,8 @@ export default async function handler(req,res){
   const key=/^[a-f0-9]{32}$/i.test(account||"") && process.env.CLOUDFLARE_API_TOKEN;
   try{
     const db=(await client).db(process.env.DB_NAME);
-    const user=await db.collection("users").findOne(publicUser(username),{projection:{avatar:1,aboutme:1,favSong:1,"interests.role":1}});
-    if(!user)return error(404,"Profile unavailable.");
+    const user=await db.collection("users").findOne(publicUser(username),{projection:{avatar:1,aboutme:1,favSong:1,"interests.role":1,"interests.personaEnabled":1}});
+    if(!user||user.interests?.personaEnabled===false)return error(404,"Profile unavailable.");
     const id=String(user._id),source=hashToken("scene-v1:"+(user.avatar||""));
     const records=db.collection("personaImages");
     const owner=!!(await owned(db,req,username,{projection:{_id:1}}));
