@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   )
     return res.status(405).end();
   const name = String(req.body?.username || "").toLowerCase();
-  if (!/^[a-z0-9_-]{3,24}$/.test(name)) return res.status(400).end();
+  if (!/^[a-z0-9_-]{1,24}$/.test(name)) return res.status(400).end();
   try {
     const client = await clientPromise;
     const db = client.db(process.env.DB_NAME);
