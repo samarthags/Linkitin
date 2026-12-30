@@ -1,6 +1,6 @@
 import client from "../../lib/mongodb";
 import { limited } from "../../lib/login";
-const categories=["skills","hobbies","sports","car","movies","goals"];
+const categories=["skills","hobbies","sports","car","iplTeam","goals"];
 // Save as pages/api/bio.js and set GROQ_API_KEY (no NEXT_PUBLIC_ prefix)
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
