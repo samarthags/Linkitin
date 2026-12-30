@@ -1,6 +1,109 @@
 import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
+const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
+const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
+async function readPersona(src, signal) {
+  const image = new Image();
+  image.referrerPolicy="no-referrer";
+  image.crossOrigin = "anonymous";
+  image.src = src;
+  await image.decode();
+  signal.throwIfAborted();
+  const input = document.createElement("canvas");
+  const ratio = Math.min(1,1280/Math.max(image.width,image.height));
+  const w = input.width = Math.max(1,Math.round(image.width*ratio));
+  const h = input.height = Math.max(1,Math.round(image.height*ratio));
+  const ctx = input.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(image,0,0,w,h);
+  
+  try {
+  const moduleURL = visionRoot+"/vision_bundle.mjs";
+  const {FilesetResolver,FaceLandmarker} =
+    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
+  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
+  signal.throwIfAborted();
+  const detector = await FaceLandmarker.createFromOptions(files,{
+    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
+    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
+  });
+  let faces;
+  try {
+    signal.throwIfAborted();
+    faces = detector.detect(input).faceLandmarks;
+    // Retry distant faces in overlapping crops.
+    if (!faces.length) {
+      const side = Math.round(Math.min(w,h)*.68);
+      const crop = document.createElement("canvas");
+      crop.width = crop.height = side;
+      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
+        signal.throwIfAborted();
+        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
+        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
+        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
+          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
+        })));
+        if(faces.length) break;
+      }
+    }
+  } finally { detector.close(); }
+  if (!faces.length) return null;
+  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
+  const face = faces.sort((a,b)=>size(b)-size(a))[0];
+  const span=size(face);
+  if(span<30)return null;
+  const x=(face[234].x+face[454].x)*w/2,y=(face[10].y+face[152].y)*h/2;
+  return [Math.max(0,(x-span*.93)/w),Math.max(0,(y-span*1.13)/h),Math.min(1,(x+span*.93)/w),Math.min(1,(y+span*.81)/h)];
+  }catch{return null}
+}
+function PersonaStatus({profile,automatic}){
+  const [info,update]=useState(null);
+  const [message,say]=useState("");
+  const [drawing,mark]=useState(false);
+  const [attempt,bump]=useState(0);
+  const [manual,request]=useState("");
+  const username=profile.username;
+  useEffect(()=>{
+    let stop=false,timer;
+    const controller=new AbortController();
+    async function run(){
+      try{
+        const r=await fetch("/api/persona?action=status&username="+encodeURIComponent(username),{cache:"no-store",signal:controller.signal});
+        if(!r.ok)throw Error("Couldn’t check Persona. Refresh your dashboard.");
+        const row=await r.json();
+        if(stop)return;
+        if(typeof row.count!=="number")throw Error("Sign in again to manage Persona.");
+        update(row);
+        if(row.pending){mark(true);timer=setTimeout(run,3500);return}
+        const redraw=manual==="regenerate"&&row.count===1;
+        if(!redraw&&(row.count||(!automatic&&!manual))){mark(false);return}
+        mark(true);
+        const crop=await Promise.race([readPersona(profile.avatar,controller.signal).catch(()=>null),
+          new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500)})]);
+        clearTimeout(timer);
+        if(stop)return;
+        const next=await post("/api/persona",{username,action:redraw?"regenerate":"generate",
+          revision:row.revision,consent:true,crop});
+        if(!stop){update(next);mark(false);say("")}
+      }catch(e){if(!stop){mark(false);say(e.message||"Try again later.")}}
+    }
+    run();
+    return ()=>{stop=true;clearTimeout(timer);controller.abort()};
+  },[username,profile.avatar,automatic,attempt]);
+  const done=info?.count>=2;
+  const status=drawing?"Drawing your anime portrait…":message||(!info?"Checking Persona…":info.live?
+    (done?"Persona is live. Redraw used.":"Persona is live. One redraw left."):
+    done?"Redraw used. Your mascot is visible.":info.count?"Photo changed. Use your redraw for this photo.":"Your animated mascot is live.");
+  return <div className="personaStatus">
+    <span role="status">{status}</span>
+    {!drawing&&!done&&<button type="button" onClick={()=>{
+      if(info?.count&&!window.confirm("Use your only redraw? The new portrait will replace the current one automatically."))return;
+      if(!info?.count&&info&&!window.confirm("Send your saved photo to Cloudflare AI and show the result on your profile?"))return;
+      say("");mark(true);request(info?.count?"regenerate":info?"generate":"");bump(n=>n+1)
+    }}>{info?.count?"Redraw once":info?"Create anime":"Refresh"}</button>}
+  </div>
+}
+
 const KEY = "mws_v6";
 const DRAFT = "fraame_draft";
 
@@ -831,6 +934,7 @@ export default function Create() {
   const [localOnly, setLocalOnly] = useState(false);
   const [saved, setSaved] = useState(null);
 
+  const [autoProfile,auto]=useState("");
   const [view, setView] = useState("loading");
   const [step, setStep] = useState(0);
 
@@ -1369,6 +1473,7 @@ export default function Create() {
 
       setRestoreOpen(false);
       resetLogin("login");
+      auto(profile.username);
       setSaved(profile);
       setForm(profile);
 
@@ -1465,6 +1570,7 @@ export default function Create() {
       write(KEY, null);
       write(DRAFT, null);
 
+      auto("");
       setSaved(null);
       setStats(null);
       setForm(normalise(EMPTY));
@@ -1725,6 +1831,8 @@ export default function Create() {
                   setTimeout(()=>{const el=document.getElementById("persona-pref");el?.scrollIntoView({block:"center",behavior:"instant"});el?.querySelector("button")?.focus({preventScroll:true})},250)
                 }}>Manage</button>
               </div>
+              {saved.interests?.personaEnabled!==false&&saved.avatar&&
+                <PersonaStatus key={saved.username} profile={saved} automatic={autoProfile===saved.username}/>}
               <div className="dashboardActions">
                 <a
                   className="primary openProfile"
@@ -1896,6 +2004,7 @@ export default function Create() {
                         </div>
                       </div>
                     </div>
+                    <p className="hint">Persona is {form.interests.personaEnabled?"on":"off"}. Change it on the final step before saving. When on, your first saved photo goes to Cloudflare AI for a public anime portrait.</p>
                     <label>
                       Full name
                       <input
@@ -2634,7 +2743,7 @@ export default function Create() {
                         <span>{form.interests.personaEnabled?"On":"Off"}</span><b aria-hidden="true"/>
                       </button>
                       <p id="persona-info">{form.interests.personaEnabled
-                        ? "Visitors see an animated character. After saving, open Persona on your profile to create and publish your AI portrait."
+                        ? "Saving sends your photo and optional face crop to Cloudflare AI for your first anime portrait. It appears automatically on your profile. Only use a photo you have permission to share. One optional redraw per profile."
                         : "The Persona tab and portrait will be hidden. Your saved portrait stays available if you turn it back on."}</p>
                     </div>
                     {!ready && (
@@ -3647,6 +3756,9 @@ body{
 .editor .linkActions button:last-child{color:#943c32}
 .editor .templateStrip button{min-height:48px;font-size:13px;border-radius:13px}
 .editor .templateStrip button[aria-pressed=true]{background:#202c39;color:white}
+.personaStatus{margin:0 0 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;color:#45435f;line-height:1.45}
+.personaStatus span{flex:1 1 155px}
+.personaStatus button{padding:11px 14px;border-radius:24px;background:#eee8ff;color:#493199;font-weight:700}
 .editor .personaPref{margin:18px 0 6px;border-top:1px solid #e4e6eb;padding:14px 0 0}
 .editor .personaPref button{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;color:#182844;text-align:left;background:none;font-size:16px;padding:0 2px}
 .editor .personaPref button:focus-visible{outline:3px solid #8366df;outline-offset:3px;border-radius:8px}
