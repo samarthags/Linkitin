@@ -70,61 +70,6 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
-const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
-async function readPersona(src, signal) {
-  const image = new Image();
-  image.referrerPolicy="no-referrer";
-  image.crossOrigin = "anonymous";
-  image.src = src;
-  await image.decode();
-  signal.throwIfAborted();
-  const input = document.createElement("canvas");
-  const ratio = Math.min(1,1280/Math.max(image.width,image.height));
-  const w = input.width = Math.max(1,Math.round(image.width*ratio));
-  const h = input.height = Math.max(1,Math.round(image.height*ratio));
-  const ctx = input.getContext("2d",{willReadFrequently:true});
-  ctx.drawImage(image,0,0,w,h);
-  
-  try {
-  const moduleURL = visionRoot+"/vision_bundle.mjs";
-  const {FilesetResolver,FaceLandmarker} =
-    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
-  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
-  signal.throwIfAborted();
-  const detector = await FaceLandmarker.createFromOptions(files,{
-    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
-    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
-  });
-  let faces;
-  try {
-    signal.throwIfAborted();
-    faces = detector.detect(input).faceLandmarks;
-    // Retry distant faces in overlapping crops.
-    if (!faces.length) {
-      const side = Math.round(Math.min(w,h)*.68);
-      const crop = document.createElement("canvas");
-      crop.width = crop.height = side;
-      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
-        signal.throwIfAborted();
-        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
-        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
-        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
-          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
-        })));
-        if(faces.length) break;
-      }
-    }
-  } finally { detector.close(); }
-  if (!faces.length) return null;
-  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
-  const face = faces.sort((a,b)=>size(b)-size(a))[0];
-  const span=size(face);
-  if(span<30)return null;
-  const x=(face[234].x+face[454].x)*w/2,y=(face[10].y+face[152].y)*h/2;
-  return [Math.max(0,(x-span*.93)/w),Math.max(0,(y-span*1.13)/h),Math.min(1,(x+span*.93)/w),Math.min(1,(y+span*.81)/h)];
-  }catch{return null}
-}
 const personaTopics=[
   ["film",/actor|actress|cinema|theatre|performer/],["code",/cod(er|ing|e)|developer|software|programming|websites?|javascript|python|react\b|full.stack/],
   ["art",/drawing|paint|sketch|design|illustrat|\bart(ist)?\b/],
@@ -159,77 +104,56 @@ function Charm({type}){
 }
 
 function Persona({user}){
-  const [state,setState]=useState({});
-  const [busy,setBusy]=useState("status");
-  const [issue,report]=useState("");
-  const [style,pick]=useState("cel");
-  const [allowed,permit]=useState(false);
-
-  const [broken,setBroken]=useState(false);
-
-  const [ready,show]=useState(false);
-  const [retry,reload]=useState(0);
   const name=user.username;
   const url="/api/persona?username="+encodeURIComponent(name);
-  const rev=state.draft||state.live;
-
-  const preview=state.draft?"draft":"live";
-  const image=rev?url+"&action="+preview+"&revision="+encodeURIComponent(rev):user.avatar;
-  useEffect(()=>{
-    const controller=new AbortController();
-    fetch(url+"&action=status",{signal:controller.signal,cache:"no-store"}).then(r=>{
-      if(!r.ok)throw Error();return r.json()
-    }).then(v=>{if(!controller.signal.aborted)setState(v)})
-      .catch(()=>{if(!controller.signal.aborted)report("Couldn’t load Persona. Check the connection and try again.")})
-      .finally(()=>{if(!controller.signal.aborted)setBusy("")});
-    return ()=>controller.abort()
-  },[url,retry]);
-  async function run(action){
-    if(busy)return;
-    report("");setBusy(action);
-    try{
-      const response=await fetch("/api/persona",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({username:name,action,style,crop,consent:allowed,revision:action==="remove"?state.live:state.draft})});
-      const next=await response.json();
-      if(!response.ok)throw Error(next.error||"Please try again.");
-      setState(next);permit(false);show(false);setBroken(false);
-    }catch(e){report(e.message||"Please try again.")}
-    finally{setBusy("")}
-  }
-  const [crop,setCrop]=useState(null);
-  const [drawing,draw]=useState(false);
+  const [rev,setRev]=useState(null);
+  const [ready,show]=useState(false);
   const [reaction,react]=useState(0);
+  const [hello,greet]=useState(false);
   useEffect(()=>{
-    if(!state.owner||!user.avatar||state.draft||crop)return;
-    draw(true);
-    const c=new AbortController();
-    const stop=setTimeout(()=>{c.abort();draw(false)},16000);
-    readPersona(user.avatar,c.signal).then(result=>{
-      if(!c.signal.aborted&&result)setCrop(result)
-    }).catch(()=>{}).finally(()=>{clearTimeout(stop);if(!c.signal.aborted)draw(false)});
-    return ()=>{clearTimeout(stop);c.abort()};
-  },[state.owner,user.avatar,!!state.draft]);
+    const abort=new AbortController();
+    let timer,tries=0;
+    async function load(){
+      try{
+        const r=await fetch(url+"&action=status",{cache:"no-store",signal:abort.signal});
+        if(!r.ok)return;
+        const v=await r.json();
+        if(abort.signal.aborted)return;
+        setRev(v.live);
+        if((v.pending||(!v.live&&tries<2))&&tries++<32)timer=setTimeout(load,4000);
+      }catch{}
+    }
+    load();
+    return ()=>{abort.abort();clearTimeout(timer)};
+  },[url]);
+  useEffect(()=>{
+    if(!reaction)return;
+    greet(true);const t=setTimeout(()=>greet(false),2300);
+    return ()=>clearTimeout(t);
+  },[reaction]);
+  const image=url+"&action=live&revision="+encodeURIComponent(rev);
   const role=user.interests?.role||"";
   const words=[role,roleInfo(role)?.[1],user.aboutme].join(" ").toLowerCase();
   const symbols=personaTopics.filter(([,rx])=>rx.test(words)).map(([t])=>t);
   if(user.favSong&&!symbols.includes("music"))symbols.push("music");
   const props=symbols.slice(0,4);
   const accent=["#8c79eb","#f78867","#47c5b0","#689eea"][Array.from(name).reduce((n,c)=>n+c.codePointAt(0),0)%4];
+  const lines=["Hello!","High five!","Namaste!",symbols.includes("code")?"Hello, world!":symbols.includes("film")?"Action!":symbols.includes("art")?"Let’s draw!":"You rock!"];
   function tilt(e){
     if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
     const box=e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--sway",((e.clientX-box.left)/box.width-.5)*16+"px");
   }
   return <figure className="magicPrint edition">
-    {<button className="sceneStage" type="button" aria-label="Replay animated portrait"
+    {<button className="sceneStage" type="button" aria-label="Say hello to this Persona"
       onClick={()=>react(n=>n+1)} onPointerMove={tilt} onPointerLeave={e=>e.currentTarget.style.removeProperty("--sway")}>
-      <div key={reaction} className="sceneLayers">
+      <div className="sceneLayers">
         <div className="roseDisc"/>
         <svg className="sceneOrbit" viewBox="0 0 400 420" aria-hidden="true">
           <path d="M20 255C-20 87 141-37 290 55M335 97Q400 172 377 270" stroke="currentColor" opacity=".22" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeDasharray="6 7"/>
           <ellipse cx="200" cy="387" rx="171" ry="12" fill="#483977" opacity=".11"/>
         </svg>
-        {(!rev||broken)&&<svg className="personArt buddy" viewBox="0 0 400 420" aria-hidden="true">
+        {!ready&&<svg className="personArt buddy" viewBox="0 0 400 420" aria-hidden="true">
           <g stroke="#211e37" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
             <path fill={accent} d="M104 375L115 290Q122 236 200 234Q278 236 285 290L296 375Z"/>
             <path fill="#fff9ed" d="M152 242L200 291L248 242Z"/>
@@ -239,7 +163,7 @@ function Persona({user}){
               <rect x="101" y="88" width="198" height="159" rx="64" fill="#fffaf0"/>
               <rect x="118" y="115" width="164" height="105" rx="46" fill="#292640"/>
               <path d="M136 142q7-13 23-14" stroke="#706a94" fill="none"/>
-              <g className="buddyEyes" stroke="none" fill="#99f2de">
+              <g className="buddyEyes" style={{translate:"var(--sway,0px) 0"}} stroke="none" fill="#99f2de">
                 <rect x="152" y="148" width="17" height="30" rx="9"/><rect x="231" y="148" width="17" height="30" rx="9"/>
               </g>
               <path stroke="#fff" d="M187 179q13 15 26 0" fill="none"/>
@@ -249,9 +173,9 @@ function Persona({user}){
             <circle cx="131" cy="333" r="24" fill="#fffaf0"/>
           </g>
         </svg>}
-        {rev&&!broken&&<div className="paperFigure"><img key={image} className="personArt" src={image} alt={"Illustration of "+user.name}
-          onLoad={()=>show(true)} onError={()=>{setBroken(true);report("Couldn’t load the illustration.")}}/></div>}
-        {busy==="generate"&&<div className="drawScene" aria-hidden="true">✦</div>}
+        {rev&&<div className="paperFigure" style={{opacity:ready?1:0}}><img key={image} className="personArt" src={image} alt={"Illustration of "+user.name}
+          onLoad={()=>show(true)} onError={()=>show(false)}/></div>}
+
         <svg className="sceneFront" viewBox="0 0 400 420" aria-hidden="true">
           {[[32,235],[292,34],[354,221],[108,148]].map(([x,y],i)=>
             <g key={i} transform={"translate("+x+" "+y+")"}><path className="sceneStar" style={{animationDelay:-i*.43+"s"}} d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" stroke="#211e37" strokeWidth="1.6" fill="#ffd467"/></g>)}
@@ -275,27 +199,26 @@ function Persona({user}){
             <rect x="194" y="371" width="104" height="9" rx="4" fill="#aaa9d2"/>
             <path d="M253 372l21-76q1-6 8-6h78q10 0 7 10l-20 73q-1 7-10 7h-78q-8 0-6-8Z" fill="#454561"/>
             <path d="M258 369l20-71q1-4 6-4h74" stroke="#b9b9dc" fill="none" strokeWidth="2.4"/>
-            {symbols.includes("code")?<path className="codeLight" d="M301 328l-9 7 9 7m20-14 9 7-9 7m-6-18-8 22" stroke="white" strokeWidth="4" fill="none" strokeLinecap="round"/>:<path d="M311 319Q314 332 325 335Q314 337 311 350Q308 337 297 335Q308 332 311 319" fill="white" stroke="none"/>}
+            <g transform="translate(307 334) skewX(-12)" stroke="none">
+              <g className="pixelLook">
+                <g className="pixelBlink" fill="#a3ffea">
+                  <rect x="-17" y="-9" width="7" height="14" rx="3.5"/>
+                  <rect x="10" y="-9" width="7" height="14" rx="3.5"/>
+                </g>
+                <path d={hello?"M-8 6Q0 20 8 6Z":"M-6 7Q0 12 6 7"} fill={hello?"#ff97ae":"none"} stroke="#fff" strokeWidth="2.5"/>
+              </g>
+            </g>
           </g>
         </svg>
       </div>
+      {hello&&<span key={reaction} className="sayHi" role="status">{lines[(reaction-1)%lines.length]}</span>}
+      {hello&&<svg key={"pop"+reaction} className="helloPop" viewBox="0 0 400 420" aria-hidden="true">
+        {[0,1,2,3,4,5,6,7].map(i=><g key={i} transform={"translate("+(i<4?62:338)+" 266) rotate("+((i%4)*47-70)+")"}>
+          <path className="confetti" fill={["#fd8874","#9f8afa","#ffc757","#35b5ac"][i%4]} d="M0-8L3-2L8 0L3 2L0 8L-3 2L-8 0L-3-2Z"/>
+        </g>)}
+      </svg>}
     </button>}
-    {<figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span><small>{!rev||broken?"Tap to replay":state.draft?"Private preview":"AI illustration"}</small></figcaption>}
-    <div className="notice" role="status">{busy==="generate"?"Drawing your portrait… Keep this tab open.":busy==="status"?"Loading Persona…":busy?"Saving…":issue}</div>
-    {issue&&!busy&&<button className="reveal" type="button" onClick={()=>{setBroken(false);report("");reload(n=>n+1)}}>Reload Persona</button>}
-    {state.owner&&<div className="studio">
-      {state.draft?<><p>Only you can see this draft. It expires in 24 hours.</p>
-        <button type="button" disabled={!!busy||!ready||broken} onClick={()=>run("publish")}>Publish portrait</button>
-        <button type="button" disabled={!!busy} onClick={()=>run("discard")}>Discard draft</button></>:
-        state.enabled?<><h3>{state.live?"Try another style":"Illustrate my profile"}</h3>
-        <div className="choices">{[["cel","Anime"],["ink","Graphic ink"],["wash","Watercolour"]].map(([id,label])=>
-          <button type="button" key={id} aria-pressed={style===id} disabled={!!busy} onClick={()=>pick(id)}>{label}</button>)}</div>
-        <label><input type="checkbox" checked={allowed} disabled={!!busy} onChange={e=>permit(e.target.checked)}/>
-          <span>{user.avatar?"I have consent from everyone pictured to send my photo, a face crop when available, and interest themes to Cloudflare Workers AI for illustration and to share the result.":"Create a fictional character using my interest themes with Cloudflare Workers AI."} I’ll review the private draft before publishing.</span></label>
-        <button type="button" disabled={!allowed||!!busy||drawing} onClick={()=>run("generate")}>Generate private preview</button>
-        </>:<p>Cloudflare Workers AI generation hasn’t been configured.</p>}
-      {state.live&&!state.draft&&<button type="button" disabled={!!busy} onClick={()=>{if(window.confirm("Remove your published portrait?"))run("remove")}}>Remove published portrait</button>}
-    </div>}
+    <figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span><small>Tap to say hi</small></figcaption>
   </figure>
 }
 function ProfilePanel({ user, children }) {
@@ -1232,6 +1155,20 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .edition .sceneStage{display:block;width:min(100%,480px,72svh);aspect-ratio:400/420;position:relative;background:none;border:0;padding:0;cursor:pointer;color:var(--toneInk);margin:auto;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .sceneLayers,.sceneOrbit,.sceneFront{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .sceneLayers{isolation:isolate}
+.sceneStage .sayHi{position:absolute;z-index:3;bottom:86%;right:6%;border:2px solid #25203e;border-radius:24px 24px 24px 5px;padding:8px 15px;background:#fffdf6;color:#25203e;font:bold 16px/1.2 system-ui;box-shadow:2px 3px #25203e}
+.helloPop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+.pixelLook{translate:calc(var(--sway,0px)*.65) 0;transition:translate .16s}
+.pixelBlink{animation:pixelBlink 3.7s infinite}
+@keyframes pixelBlink{0%,65%,73%,100%{transform:scaleY(1)}69%{transform:scaleY(.08)}}
+.sceneStage:has(.sayHi) .paperFigure,.sceneStage:has(.sayHi) .buddyHead{animation:hiNod .84s ease-in-out}
+.paperFigure{transform-origin:50% 98%}
+@keyframes hiNod{33%{transform:rotate(-3deg) translateY(-6px)}64%{transform:rotate(2deg)}}
+.sayHi{animation:sayHi 2.3s both;transform-origin:0 100%}
+@keyframes sayHi{0%,100%{opacity:0;transform:scale(.5)}13%{opacity:1;transform:scale(1.09) rotate(-4deg)}23%,86%{opacity:1;transform:scale(1)}}
+.confetti{animation:shoot .95s ease-out both}
+@keyframes shoot{from{transform:scale(.2)}55%{opacity:1}to{opacity:0;transform:translateY(-65px) rotate(100deg)}}
+}
 .buddy{position:absolute;inset:0;width:100%;height:100%;transform-origin:center bottom}
 @media(prefers-reduced-motion:no-preference){
 .buddyEyes{transform-origin:200px 163px;animation:buddyBlink 4.3s infinite}
