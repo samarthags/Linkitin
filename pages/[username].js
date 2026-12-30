@@ -70,40 +70,97 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-function Persona({user}){
+// Draw the actual portrait contours before the colour layer sweeps in.
+function pencilEcho(img,canvas){
+  if(!canvas||!img?.naturalWidth)return;
+  const w=canvas.width=480,h=canvas.height=Math.max(1,Math.min(720,Math.round(w*img.naturalHeight/img.naturalWidth)));
+  const ctx=canvas.getContext("2d");
+  if(!ctx)return;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+  let pixels;
+  try{pixels=ctx.getImageData(0,0,w,h).data}finally{ctx.clearRect(0,0,w,h)}
+  const gray=new Uint8Array(w*h);
+  const lines=ctx.createImageData(w,h);
+  for(let i=0;i<gray.length;i++)gray[i]=(pixels[i*4]+2*pixels[i*4+1]+pixels[i*4+2])/4;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    const i=y*w+x,k=4*i;
+    const edge=Math.abs(gray[i+1]-gray[i-1])+Math.abs(gray[i+w]-gray[i-w]);
+    lines.data[k]=43;lines.data[k+1]=39;lines.data[k+2]=81;lines.data[k+3]=(edge-8)*1.85;
+  }
+  ctx.putImageData(lines,0,0);
+}
+function Echo({user,src,onFail}){
   const [ready,show]=useState(false);
-  const [issue,fail]=useState(false);
-  const ref=useRef(null);
+  const ref=useRef(null),sketch=useRef(null);
+  const [,badge,icon]=roleInfo(user.interests?.role);
   useEffect(()=>{
-    if(ref.current?.complete) {
-      if(ref.current.naturalWidth)show(true);
-      else fail(true);
+    const img=ref.current;
+    function prepare(){
+      if(!img.naturalWidth)return;
+      try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches)pencilEcho(img,sketch.current)}catch{}
+      show(true);
     }
-  },[user.personaSrc,issue]);
-  return <figure className="magicPrint edition">
-    <div className="sceneStage" aria-busy={!ready&&!issue}>
-      {issue?<button type="button" className="reveal" onClick={()=>fail(false)}>Retry portrait</button>:<>
-        {!ready&&<span className="portraitWait" role="status" aria-label="Loading illustration"/>}
-        <div className="sceneLayers" style={{visibility:ready?"visible":"hidden"}}>
-          <div className="roseDisc"/>
-          <svg className="sceneOrbit" viewBox="0 0 400 420" aria-hidden="true">
-            <path d="M20 255C-20 87 141-37 290 55M335 97Q400 172 377 270" stroke="currentColor" opacity=".2" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeDasharray="6 7"/>
-            <ellipse cx="200" cy="388" rx="146" ry="9" fill="#483977" opacity=".09"/>
+    if(img.complete)img.naturalWidth?prepare():onFail();
+    else img.addEventListener("load",prepare,{once:true});
+    return ()=>img.removeEventListener("load",prepare);
+  },[src]);
+  function replay(e){
+    if(!ready||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    e.currentTarget.closest("figure").getAnimations?.({subtree:true}).forEach(a=>{a.cancel();a.play()});
+  }
+  return <figure className={"echoPortrait"+(ready?" revealed":"")} aria-busy={!ready}>
+    <button type="button" className="sceneStage" aria-label={"Replay Echo portrait of "+user.name} onClick={replay}>
+      <span className="echoPrelude" aria-hidden="true">
+        <span className="echoIntro">Introducing</span>
+        <span className="echoMark">
+          <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round">
+            {[10,24,43,29,14].map((h,i)=><path key={i} d={`M${8+12*i} ${26-h/2}v${h}`} style={{animationDelay:-i*.13+"s"}}/>)}
           </svg>
-          <div className="paperFigure">
-            <img className="personArt" ref={ref} src={user.personaSrc} loading="eager" alt={"Anime portrait of "+user.name} onLoad={()=>show(true)} onError={()=>fail(true)}/>
-          </div>
-        </div>
-      </>}
-    </div>
-    <figcaption><strong>✦ Persona</strong><span>Fraame/{user.username}</span></figcaption>
-  </figure>
+          <strong>Echo</strong><span>Another version of you.</span>
+        </span>
+      </span>
+      <span className="sceneLayers" aria-hidden="true">
+        <span className="roseDisc"/>
+        <svg className="sceneOrbit" viewBox="0 0 400 440" fill="none">
+          <path d="M48 325C-43 153 104 -15 271 46M327 77Q440 195 353 324" stroke="currentColor" opacity=".26" strokeWidth="1.7" strokeLinecap="round" strokeDasharray="6 8"/>
+          <ellipse cx="200" cy="401" rx="144" ry="10" fill="currentColor" opacity=".085"/>
+        </svg>
+        <span className="paperFigure">
+          <canvas ref={sketch}/>
+          <img className="personArt" ref={ref} src={src} loading="eager" alt="" onError={onFail}/>
+        </span>
+        <span className="echoPin pinRole"><i className={"fas fa-"+(icon||"award")}/></span>
+        <span className="echoPin pinLight"><svg viewBox="0 0 48 48" fill="#ffd464" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round"><path d="M22 3Q25 20 42 22Q25 25 22 43Q19 26 3 22Q19 20 22 3Z"/><path d="M39 2v9M34.5 6.5h9" strokeLinecap="round"/></svg></span>
+        <span className="echoPin pinTiny">✦</span>
+        <span className="echoPin pinSound"><svg viewBox="0 0 54 54" fill="#ab9afc" stroke="currentColor" strokeWidth="3" strokeLinejoin="round"><path d="M6 24Q8 6 26 6T48 24V37Q47 44 40 44H35V24H42C38 6 15 8 12 24H19V44H14Q6 44 6 36Z"/><path d="M11 26v11M43 26v11" fill="none"/></svg></span>
+      </span>
+    </button>
+    <figcaption className="echoCredit"><b>✦ Echo</b> <span>Fraame/{user.username}</span></figcaption>
+  </figure>;
 }
 function ProfilePanel({ user, children }) {
   const enabled = user.sponsorEnabled ?? Boolean(user.sponsorAmount);
-  const available=!!user.personaSrc;
+  const [src,setSrc]=useState(user.personaSrc);
+  const available=!!src;
+  useEffect(()=>{
+    if(src||!user.echoPending)return;
+    let count=0,stopped=false,timer;
+    const url="/api/persona?username="+encodeURIComponent(user.username);
+    async function check(){
+      try{
+        const response=await fetch(url+"&action=status",{cache:"no-store"});
+        if(!response.ok)return;
+        const info=await response.json();
+        if(stopped)return;
+        if(info.live)return setSrc(url+"&action=live&revision="+encodeURIComponent(info.live));
+      }catch{}
+      if(!stopped&&++count<22)timer=setTimeout(check,5000);
+    }
+    timer=setTimeout(check,3500);
+    return ()=>{stopped=true;clearTimeout(timer)};
+  },[src,user.username,user.echoPending]);
   const tabs=[["Home","fa-house"]];
-  if(available)tabs.push(["Persona","fa-face-smile"]);
+  if(available)tabs.push(["Echo","fa-wave-square"]);
   if (enabled) tabs.push(["Sponsor","fa-heart"]);
   const [tab, chooseTab] = useState("Home");
   const current=Math.max(0,tabs.findIndex(t=>t[0]===tab));
@@ -140,7 +197,7 @@ function ProfilePanel({ user, children }) {
       </div>}
       <div role="tabpanel" id="panel-0" aria-labelledby={tabs.length>1?"tab-0":undefined} hidden={current!==0} tabIndex={0}>{children}</div>
       {available&&<div role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden={current!==1} tabIndex={0}>
-        {<Persona key={user.personaSrc} active={current===1} user={user}/>}
+        <Echo key={src} src={src} user={user} onFail={()=>{setSrc(null);chooseTab(t=>t==="Echo"?"Home":t)}}/>
       </div>}
       {enabled && <div role="tabpanel" id={"panel-"+(tabs.length-1)} aria-labelledby={"tab-"+(tabs.length-1)} hidden={tab!=="Sponsor"} tabIndex={0}>
         {tab==="Sponsor" && <Sponsor user={user}/>}
@@ -688,7 +745,7 @@ body{background:var(--soft);color:var(--toneInk)}
 .magicSketch path{stroke-dasharray:1;animation:inkTrace 2.4s ease-in-out infinite alternate}
 .magicSketch path+path{animation-delay:.22s;opacity:.56}
 @keyframes inkTrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-.profile #panel-1:not([hidden]) ~ .foot{display:none}
+
 @media(prefers-reduced-motion:reduce){.magicSketch path{animation:none}}
 @media(prefers-reduced-motion:no-preference){.magicPrint figcaption{animation:driftIn .45s .6s backwards}}
 @media(prefers-reduced-motion:reduce){.actionRail:before{transition:none}}
@@ -1030,20 +1087,55 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .identity h1 .glyph{display:inline-block;transform-origin:50% 85%}
 .profile .identity h1 .word{white-space:normal}
 .profile .content .edition{padding-top:20px;min-width:0}
-.profile .edition .sceneStage{display:grid;place-items:center;width:min(100%,480px,72svh);aspect-ratio:400/420;position:relative;margin:auto;color:var(--toneInk)}
-.sceneLayers,.sceneOrbit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.sceneStage .portraitWait{width:10%;aspect-ratio:1;border-radius:50%;border:3px solid #baa8cf55;border-top-color:currentColor}
-@keyframes spinArt{to{transform:rotate(360deg)}}
-.roseDisc{position:absolute;inset:12% 6% 13%;border-radius:49% 51% 42% 58%/57% 53% 47% 43%;background:linear-gradient(145deg,#ffedf0,#ffdae4);transform:translateX(calc(-1 * var(--sway,0px)));transition:transform .6s}
-.paperFigure{position:absolute;inset:4% 3% 9.4%;display:grid;place-items:end center;transition:translate .46s;translate:var(--sway,0px) 0}
-.paperFigure img.personArt{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;position:absolute;inset:0;transform-origin:50% 100%}
-@keyframes inkLift{from{opacity:0;transform:translateY(6px)}}
-@keyframes breatheInk{50%{transform:translateY(-3px)}}
-@keyframes loopTrail{to{stroke-dashoffset:-130}}
+.echoPortrait{margin:0;color:var(--toneInk);text-align:center}
+.echoPortrait .sceneStage{display:block;width:min(100%,480px,68svh);aspect-ratio:400/440;position:relative;margin:auto;padding:0;color:inherit;background:none;border:none;box-shadow:none;cursor:pointer;container-type:inline-size}
+.echoPrelude,.echoIntro,.echoMark,.sceneLayers,.sceneOrbit{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.echoPrelude,.sceneLayers{display:none}
+.echoPortrait.revealed .sceneLayers{display:block}
+.echoIntro,.echoMark{display:flex;align-items:center;justify-content:center;flex-direction:column;font:750 10cqw/1.16 "Sora Variable",system-ui;letter-spacing:-.065em;opacity:0}
+.echoMark svg{width:15%;color:var(--toneAccent);margin-bottom:2cqw}
+.echoMark strong{font:850 14cqw/1.15 "Sora Variable",system-ui;letter-spacing:-.075em}
+.echoMark span{font:550 4.4cqw/1.4 "DM Sans Variable",system-ui;color:var(--sub);letter-spacing:-.015em;margin-top:2cqw}
+.echoMark path{transform-box:fill-box;transform-origin:center;animation:echoBeat .74s ease-in-out infinite alternate}
+.roseDisc{position:absolute;inset:13% 6% 14%;border-radius:49% 51% 42% 58%/57% 53% 47% 43%;background:linear-gradient(140deg,var(--soft),#ffddd38c)}
+.echoPortrait .paperFigure{position:absolute;inset:5% 4% 10%;transform-origin:center bottom;mix-blend-mode:multiply}
+.echoPortrait .paperFigure>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.paperFigure canvas{opacity:0}
+.echoPin{position:absolute;display:grid;place-items:center;color:#242043;filter:drop-shadow(0 3px 0 #31234517)}
+.echoPin svg{width:100%}
+.pinRole{left:3%;top:25%;font-size:10cqw;rotate:-16deg;color:#ff967a;-webkit-text-stroke:.56cqw #282346;paint-order:stroke fill}
+.pinLight{right:6%;top:14%;width:10%;rotate:9deg}
+.pinTiny{left:3%;top:57%;font-size:6.4cqw;color:var(--toneAccent)}
+.pinSound{right:1%;top:49%;width:13%;rotate:17deg}
+.echoCredit{font:500 13px/1.6 "DM Sans Variable",system-ui;text-align:left;overflow-wrap:anywhere;padding:0 2px 10px}
+.echoCredit b{font-size:15px;font-weight:780;margin-right:3px}
+.echoCredit span{color:var(--sub)}
+.echoPortrait:not(.revealed) .echoCredit{visibility:hidden}
+@keyframes echoBeat{to{transform:scaleY(.42)}}
+@keyframes echoWord{0%{opacity:0;transform:translateY(12px) scale(.94);filter:blur(5px)}23%,74%{opacity:1;transform:none;filter:none}100%{opacity:0;transform:translateY(-12px) scale(1.03);filter:blur(4px)}}
+@keyframes echoEntry{from{opacity:0;transform:translateY(6px) scale(.84)}}
+@keyframes echoSketch{0%{opacity:0;clip-path:inset(0 0 100%)}12%,73%{opacity:.88}66%,100%{clip-path:inset(0)}100%{opacity:0}}
+@keyframes echoInk{from{opacity:0}to{opacity:1}}
+@keyframes echoColor{from{mask-position:0 100%;-webkit-mask-position:0 100%}to{mask-position:0 0;-webkit-mask-position:0 0}}
+@keyframes echoDrift{50%{transform:translateY(-1.55%) rotate(.55deg)}}
+@keyframes echoBob{50%{transform:translateY(-7px) rotate(9deg)}}
+@keyframes loopTrail{to{stroke-dashoffset:-140}}
 @media(prefers-reduced-motion:no-preference){
- .portraitWait{animation:spinArt .8s linear infinite}
- .sceneLayers .personArt{animation:inkLift .5s backwards,breatheInk 6s .5s ease-in-out infinite}
+ .echoPortrait .echoPrelude{display:block}
+ .echoPortrait:not(.revealed) .echoMark{opacity:1}
+ .echoPortrait:not(.revealed) .echoMark :is(strong,span){display:none}
+ .revealed .echoIntro{animation:echoWord 1.1s .08s both}
+ .revealed .echoMark{animation:echoWord 1.51s 1.12s both}
+ .revealed .echoMark span{animation:echoEntry .45s 1.44s backwards}
+ .revealed .roseDisc{animation:echoEntry 1s 2.5s backwards}
+ .revealed .sceneOrbit{animation:echoEntry 1s 2.6s backwards}
  .sceneOrbit path{animation:loopTrail 30s linear infinite}
+ .revealed .paperFigure canvas{animation:echoSketch 1.84s 2.54s both}
+ .revealed img.personArt{-webkit-mask:linear-gradient(black 40%,transparent 60%) 0 0/100% 260% no-repeat;mask:linear-gradient(black 40%,transparent 60%) 0 0/100% 260% no-repeat;animation:echoColor 1.45s 3.08s both,echoInk 1.2s 3.08s both}
+ .revealed .paperFigure{animation:echoDrift 5s 4.5s ease-in-out infinite}
+ .revealed .echoPin{animation:echoEntry .56s var(--arrive,3.5s) backwards,echoBob var(--loop,4s) calc(var(--arrive,3.5s) + .58s) ease-in-out infinite}
+ .pinLight{--arrive:3s;--loop:3.3s}.pinTiny{--arrive:4s;--loop:2.8s}.pinSound{--arrive:3.78s;--loop:4.6s}
+ .revealed .echoCredit{animation:echoEntry .58s 4.12s backwards;transform-origin:left}
 }
 @media(max-width:355px){.profile .actionRail[data-size="3"] button{font-size:11.5px;gap:3px}}
 @keyframes bendIn{0%{opacity:0;transform:translateY(.4em) rotate(9deg)}65%{opacity:1;transform:translateY(-.08em) rotate(-3deg)}100%{transform:none}}
@@ -1597,11 +1689,12 @@ export async function getServerSideProps({ params, res }) {
     return { props: { user: null, requested, pageUrl } };
   }
   user.interests = { personaEnabled:user.interests?.personaEnabled!==false, role: user.interests?.role || "" };
-  if(user.avatar&&user.interests.personaEnabled){
+  if(user.avatar&&user.interests.personaEnabled)try{
     const {hashToken}=await import("../lib/ownership");
     const found=await db.collection("personaImages").findOne({_id:String(user._id),source:hashToken("scene-v1:"+user.avatar)},{projection:{revision:1}});
     if(found?.revision)user.personaSrc="/api/persona?username="+encodeURIComponent(username)+"&action=live&revision="+encodeURIComponent(found.revision);
-  }
+    else user.echoPending=!!(await db.collection("personaImages").findOne({target:user._id,expiresAt:{$gt:new Date()}},{projection:{_id:1}}));
+  }catch{delete user.personaSrc}
   delete user._id;
   delete user.bio;
   return { props: { pageUrl, user: JSON.parse(JSON.stringify(user)) } };
