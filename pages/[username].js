@@ -70,21 +70,212 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
+const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
+const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
+async function readPersona(src, signal) {
+  const image = new Image();
+  image.referrerPolicy="no-referrer";
+  image.crossOrigin = "anonymous";
+  image.src = src;
+  await image.decode();
+  signal.throwIfAborted();
+  const input = document.createElement("canvas");
+  const ratio = Math.min(1,1280/Math.max(image.width,image.height));
+  const w = input.width = Math.max(1,Math.round(image.width*ratio));
+  const h = input.height = Math.max(1,Math.round(image.height*ratio));
+  const ctx = input.getContext("2d",{willReadFrequently:true});
+  ctx.drawImage(image,0,0,w,h);
+  
+  try {
+  const moduleURL = visionRoot+"/vision_bundle.mjs";
+  const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
+    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
+  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
+  signal.throwIfAborted();
+  const detector = await FaceLandmarker.createFromOptions(files,{
+    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
+    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
+  });
+  let faces;
+  try {
+    signal.throwIfAborted();
+    faces = detector.detect(input).faceLandmarks;
+    // Retry distant faces in overlapping crops.
+    if (!faces.length) {
+      const side = Math.round(Math.min(w,h)*.68);
+      const crop = document.createElement("canvas");
+      crop.width = crop.height = side;
+      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
+        signal.throwIfAborted();
+        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
+        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
+        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
+          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
+        })));
+        if(faces.length) break;
+      }
+    }
+  } finally { detector.close(); }
+  if (!faces.length) return null;
+  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
+  const face = faces.sort((a,b)=>size(b)-size(a))[0];
+  const pts = face.map(p=>[p.x*w,p.y*h]);
+
+
+  // Run segmentation on a close crop, even when the original is a full-body shot.
+  const span=Math.max(size(face),Math.hypot(pts[234][0]-pts[454][0],pts[234][1]-pts[454][1]));
+  if(span<36)return null;
+  const side=span*2.65;
+  const left=(pts[234][0]+pts[454][0])/2-side/2;
+  const top=(pts[10][1]+pts[152][1])/2-side*.62;
+  const tile=document.createElement("canvas");
+  tile.width=tile.height=640;
+  tile.getContext("2d").drawImage(input,left,top,side,side,0,0,640,640);
+  const anchors=pts.map(([x,y])=>[(x-left)*640/side,(y-top)*640/side]);
+  let mask;
+  try {
+    const segmenter = await ImageSegmenter.createFromOptions(files,{
+      baseOptions:{modelAssetPath:modelsRoot+"image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"},
+      outputCategoryMask:true,outputConfidenceMasks:false,runningMode:"IMAGE"
+    });
+    try {
+      signal.throwIfAborted();
+      const result = segmenter.segment(tile);
+      try {
+        const m = result.categoryMask;
+        mask = {w:m.width,h:m.height,data:m.getAsUint8Array().slice()};
+      } finally { result.close(); }
+    } finally { segmenter.close(); }
+  } catch { signal.throwIfAborted(); }
+  signal.throwIfAborted();
+  if(!mask)return null;
+  const px=tile.getContext("2d").getImageData(0,0,640,640);
+  const d=px.data,N=640,total=N*N;
+  const field=new Uint8Array(total),queue=new Int32Array(total);
+  const [cx,cy]=anchors[168],chin=anchors[152][1];
+  let start=-1,best=Infinity;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const i=y*N+x;
+    if(d[4*i+3]<200)continue;
+    const k=mask.data[Math.floor(y*mask.h/N)*mask.w+Math.floor(x*mask.w/N)];
+    if(k===1||k===3||(k===5&&y<chin-18&&Math.abs(x-320)<170)){
+      field[i]=1;
+      const dist=(x-cx)**2+(y-cy)**2;
+      if(dist<best){best=dist;start=i}
+    }
+  }
+  if(start<0||best>3600)return null;
+  let end=1,x0=N,y0=N,x1=0,y1=0;
+  queue[0]=start;field[start]=2;
+  function push(j){if(field[j]===1){field[j]=2;queue[end++]=j}}
+  for(let l=0;l<end;l++){
+    const i=queue[l],x=i%N,y=Math.floor(i/N);
+    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    if(x)push(i-1);if(x<N-1)push(i+1);push(i-N);push(i+N);
+  }
+  if(end<15000)return null;
+  // Soften jagged segmentation and compress shading while retaining facial detail.
+  const matte=tile.getContext("2d").createImageData(N,N);
+  for(let i=0;i<total;i++)matte.data[i*4+3]=field[i]===2?255:0;
+  const layer=document.createElement("canvas");layer.width=layer.height=N;
+  const brush=layer.getContext("2d",{willReadFrequently:true});
+  brush.putImageData(matte,0,0);
+  // Separable box averaging works on mobile browsers without Canvas filters.
+  function blur(data,r,channel){
+    const tmp=new Float32Array(total),out=new Float32Array(total);
+    for(let j=0;j<N;j++){
+      let sum=0;
+      for(let x=-r;x<N;x++){
+        if(x+r<N)sum+=data[4*(j*N+x+r)+channel];
+        if(x-r>0)sum-=data[4*(j*N+x-r-1)+channel];
+        if(x>=0)tmp[j*N+x]=sum/(2*r+1);
+      }
+    }
+    for(let x=0;x<N;x++){
+      let sum=0;
+      for(let j=-r;j<N;j++){
+        if(j+r<N)sum+=tmp[(j+r)*N+x];
+        if(j-r>0)sum-=tmp[(j-r-1)*N+x];
+        if(j>=0)out[j*N+x]=sum/(2*r+1);
+      }
+    }
+    return out;
+  }
+  const alpha=blur(matte.data,5,3);
+  const shade=[0,1,2].map(k=>blur(d,3,k));
+  for(let i=0;i<total;i++){
+    const j=4*i;
+    d[j+3]=Math.min(255,Math.max(0,(alpha[i]-86)*5));
+    if(!d[j+3])continue;
+    const lum=.3*shade[0][i]+.58*shade[1][i]+.12*shade[2][i];
+    const edge=Math.abs(shade[1][i]-shade[1][i-2])+Math.abs(shade[1][i]-shade[1][i-2*N]);
+    for(let c=0;c<3;c++){
+      const v=shade[c][i]*.68+d[j+c]*.32;
+      const tone=(v-lum)*1.17+lum*1.05+(.35*(Math.round(lum/32)*32-lum));
+      d[j+c]=Math.max([26,23,40][c],tone-Math.min(34,(edge||0)*.5)+[6,1,3][c]);
+    }
+  }
+  brush.putImageData(px,0,0);
+  const sidePx=Math.max(x1-x0,y1-y0)+38;
+  const out=document.createElement("canvas");out.width=out.height=sidePx;
+  const pen=out.getContext("2d");
+  const ox=(sidePx-x0-x1)/2,oy=(sidePx-y0-y1)/2;
+  for(let a=0;a<6.29;a+=.16)pen.drawImage(layer,ox+9*Math.cos(a),oy+9*Math.sin(a));
+  pen.globalCompositeOperation="source-in";pen.fillStyle="white";pen.fillRect(0,0,sidePx,sidePx);
+  pen.globalCompositeOperation="source-over";pen.drawImage(layer,ox,oy);
+  const ax=Math.max(0,left+(x0-32)*side/N),ay=Math.max(0,top+(y0-32)*side/N);
+  return {src:out.toDataURL(),crop:[ax/w,ay/h,Math.min(1,(left+(x1+32)*side/N)/w),Math.min(1,(top+(y1+32)*side/N)/h)]};
+  }catch{return null}
+}
+
+const personaTopics=[
+  ["film",/actor|actress|cinema|theatre|performer/],["code",/cod(er|ing|e)|developer|software|programming|websites?|javascript|python|react\b|full.stack/],
+  ["art",/drawing|paint|sketch|design|illustrat|\bart(ist)?\b/],
+  ["volley",/volley/],["cricket",/cricket|\bipl\b/],["ball",/football|basketball|soccer|sport/],
+  ["camera",/photo|camera|film|editing|editor|videograph/],
+  ["game",/game|gaming|esports/],["music",/music|singer|guitar|piano|dj\b|songs?|danc/],
+  ["book",/read|writing|book|author|student|study|learn/],
+  ["travel",/travel|explor|tour|trek|hiking/],["fitness",/fitness|gym|training|workout/],
+  ["growth",/business|founder|entrepreneur|marketing|invest/],["coffee",/coffee|tea\b|cafe/]
+];
+
+function Charm({type}){
+  const ink="#25203e", white="#fff8e9", mint="#83dfc7", pink="#ff896f", purple="#ab9afa";
+  const ball=<><circle r="25" fill={white}/><path d="M0 0Q-8-15 6-24M0 0Q-10 15-25 8M0 0Q17 0 19 16M-8-23Q-20-8-12 10M-20 15Q-6 24 11 10M6-14Q22-12 25 0" fill="none"/></>;
+  const icons={
+    film:<><rect x="-27" y="-10" width="54" height="35" rx="5" fill={ink}/><path d="M-6 0v16L9 8Z" fill={white} stroke="none"/><g className="clapTop" transform="rotate(-15 -27 -12)"><rect x="-27" y="-23" width="55" height="13" rx="3" fill={purple}/><path d="M-20-21l6 9M-5-21l6 9M10-21l6 9" stroke={white} strokeWidth="5"/></g></>,
+    code:<><rect x="-30" y="-21" width="60" height="42" rx="10" fill={ink}/><path d="M-12-7l-8 7 8 7M12-7l8 7-8 7M4-12l-8 24" fill="none" stroke={mint} strokeWidth="4"/></>,
+    art:<><path fill={white} d="M-8 25C-34 20-32-14-11-23S33-12 26 5C22 15 4 0 4 14Q5 28-8 25Z"/>{[[-16,6,pink],[-12,-9,purple],[1,-15,mint],[14,-8,"#ffc949"]].map(([x,y,c])=><circle key={x} cx={x} cy={y} r="5" fill={c} stroke="none"/>)}
+    <path d="M-1 21L22-14L28-8L3 24Z" fill="#ffc956"/><path d="M22-14Q18-22 32-28Q34-7 28-8Z" fill={pink}/></>,
+    volley:ball,ball,cricket:<><circle r="23" fill={pink}/><path d="M-9-21L9 21M-14-18L4 22" stroke={white}/></>,
+    camera:<><path fill={purple} d="M-26-14H-12L-8-21H8L12-14H26V19H-26Z"/><circle r="12" fill={ink}/><circle cx="-3" cy="-3" r="5" fill={mint}/><path d="M16-7h4"/></>,
+    game:<><path fill={purple} d="M-20-16Q-27-15-30 12Q-29 28-13 12H13Q32 28 30 12Q27-16 19-16Z"/><path d="M-20-2h12m-6-6V4" strokeWidth="4"/><circle cx="12" r="3" fill={pink}/><circle cx="20" cy="-6" r="3" fill={white}/></>,
+    music:<path fill={pink} d="M-13-17L19-24V9A10 8 0 1 1 12 1V-12L-6-8V17A10 8 0 1 1-13 9Z"/>,
+    book:<><path fill={white} d="M0-15Q-10-22-26-19V16Q-8 13 0 20Q9 13 26 16V-19Q11-22 0-15V20Z"/><path d="M9-19v17l5-5 5 5v-18" fill={pink}/></>,
+    travel:<path fill={mint} d="M-29-2L29-24L10 25L0 6L22-18L-6 3Z"/>,
+    fitness:<><path strokeWidth="7" d="M-28 0H28"/>{[-19,19].map(x=><rect key={x} x={x-6} y="-18" width="12" height="36" rx="4" fill={pink}/>)}</>,
+    growth:<><path strokeWidth="9" stroke={mint} d="M-16 20V12M0 20V3M16 20V-7"/><path fill="none" d="M-22 0l16-14 7 5 20-15m-11 0h11v11"/></>,
+    coffee:<><path d="M10-7Q35-11 23 8L12 11" fill="none"/><path d="M-20-10H15Q16 23-3 21Q-21 20-20-10" fill={pink}/><path strokeWidth="3" d="M-6-17l2-8M3-17l2-8"/></>,
+    star:<path fill="#ffd273" d="M0-28L8-9L28-7L13 6L18 25L0 15L-18 25L-13 6L-28-7L-8-9Z"/>
+  };
+  return <g stroke={ink} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round">{icons[type]}</g>
+}
+
 function Persona({user}){
   const [state,setState]=useState({});
   const [busy,setBusy]=useState("status");
   const [issue,report]=useState("");
   const [style,pick]=useState("cel");
   const [allowed,permit]=useState(false);
-  const [split,slide]=useState(0);
+
   const [broken,setBroken]=useState(false);
-  const [originalLost,lose]=useState(false);
+
   const [ready,show]=useState(false);
   const [retry,reload]=useState(0);
   const name=user.username;
   const url="/api/persona?username="+encodeURIComponent(name);
   const rev=state.draft||state.live;
-  const original=user.avatar&&!originalLost;
+
   const preview=state.draft?"draft":"live";
   const image=rev?url+"&action="+preview+"&revision="+encodeURIComponent(rev):user.avatar;
   useEffect(()=>{
@@ -101,53 +292,77 @@ function Persona({user}){
     report("");setBusy(action);
     try{
       const response=await fetch("/api/persona",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({username:name,action,style,consent:allowed,revision:action==="remove"?state.live:state.draft})});
+        body:JSON.stringify({username:name,action,style,crop:cut?.crop,consent:allowed,revision:action==="remove"?state.live:state.draft})});
       const next=await response.json();
       if(!response.ok)throw Error(next.error||"Please try again.");
-      setState(next);slide(0);permit(false);show(false);setBroken(false);
+      setState(next);permit(false);show(false);setBroken(false);
     }catch(e){report(e.message||"Please try again.")}
     finally{setBusy("")}
   }
-  const hasArt=image&&!broken&&(rev||original);
-  const filter="print-"+name;
+  const [cut,saveCut]=useState(null);
+  const [drawing,draw]=useState(Boolean(user.avatar));
+  const [reaction,react]=useState(0);
+  useEffect(()=>{
+    if(busy==="status")return;
+    if(!user.avatar||cut||(rev&&!state.owner)){draw(false);return}
+    const c=new AbortController();
+    const stop=setTimeout(()=>{c.abort();draw(false)},30000);
+    readPersona(user.avatar,c.signal).then(result=>{
+      if(!c.signal.aborted)saveCut(result)
+    }).catch(()=>{}).finally(()=>{clearTimeout(stop);if(!c.signal.aborted)draw(false)});
+    return ()=>{clearTimeout(stop);c.abort()};
+  },[user.avatar,busy==="status",state.owner,!!rev]);
+  const role=user.interests?.role||"";
+  const words=[role,roleInfo(role)?.[1],user.aboutme].join(" ").toLowerCase();
+  const symbols=personaTopics.filter(([,rx])=>rx.test(words)).map(([t])=>t);
+  if(user.favSong&&!symbols.includes("music"))symbols.push("music");
+  if(!symbols.length)symbols.push("star");
+  const props=symbols.slice(0,4);
+  const head=rev&&!broken?image:cut?.src;
+  const seed=Array.from(name).reduce((n,c)=>n+c.charCodeAt(0),0);
   return <figure className="magicPrint edition">
-    <svg width="0" height="0" style={{position:"absolute"}} aria-hidden="true">
-      <filter id={filter} colorInterpolationFilters="sRGB">
-        <feGaussianBlur stdDeviation="1.45" result="base"/>
-        <feComponentTransfer in="base" result="colour">
-          {["R","G","B"].map(k=>{const Channel="feFunc"+k;return <Channel key={k} type="discrete" tableValues=".065 .14 .23 .34 .44 .55 .68 .79 .89 .98"/>})}
-        </feComponentTransfer>
-        <feConvolveMatrix in="base" order="3" kernelMatrix="0 -1 0 -1 4 -1 0 -1 0" preserveAlpha="true" result="edges"/>
-        <feColorMatrix in="edges" values="0 0 0 0 .08 0 0 0 0 .06 0 0 0 0 .16 .5 1 .5 0 -.08" result="ink"/>
-        <feComposite in="ink" in2="colour" operator="over"/>
-      </filter>
-    </svg>
-    {hasArt?<div className="proof" style={{"--split":split+"%"}}>
-      <img key={image} className="render" src={image} alt={(rev?"Anime portrait of ":"Print of ")+user.name}
-        onLoad={()=>show(true)} onError={()=>{setBroken(true);report("Artwork unavailable. Reload Persona.")}}
-        style={{filter:rev?"none":"url(#"+filter+")"}}/>
-      {original&&<><img className="source" src={user.avatar} onError={()=>lose(true)} alt=""/>
-        <span className="seam" aria-hidden="true"><b>‹ ›</b></span>
-        <input className="compare" type="range" min="0" max="100" value={split} aria-label="Show original photograph" aria-valuetext={split+"% original"} onChange={e=>slide(Number(e.target.value))}/>
-      </>}
-      {busy==="generate"&&<div className="scan" aria-hidden="true"/>}
-    </div>:<div className="monogram">{Array.from(user.name||name)[0]}</div>}
+    <button className="emote" type="button" aria-label={"Animate "+user.name+"’s Persona"} onClick={()=>react(n=>n+1)}>
+      <div className="glowInk" aria-hidden="true"/>
+      <div key={reaction} className={reaction?"headPop reacting":"headPop"}>
+        {head?<img key={head} className="headSticker" src={head} alt={"Face sticker of "+user.name}
+          onLoad={()=>{if(rev&&!broken)show(true)}} onError={()=>{setBroken(true);report("Couldn’t load the saved sticker.")}}/>:
+          drawing?<svg className="cutLoading" viewBox="0 0 100 100" aria-hidden="true">
+            <path d="M50 9Q52 48 88 50Q52 53 50 91Q47 53 12 50Q47 48 50 9" fill="currentColor"/>
+            <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="52 20"/>
+          </svg>:<svg className="headSticker" viewBox="0 0 220 220" aria-hidden="true">
+           <path d="M36 85L28 31Q29 21 45 28L85 48Q110 39 137 48L180 25Q194 22 192 39L184 87C240 230-21 230 36 85" stroke="white" strokeWidth="10" fill={["#ffa476","#a99cff","#65c9bd"][seed%3]}/>
+           <g fill="#231e3a"><ellipse cx="77" cy="107" rx="10" ry="16"/><ellipse cx="144" cy="107" rx="10" ry="16"/></g>
+           <path stroke="#231e3a" strokeLinecap="round" strokeWidth="6" fill="none" d="M94 133Q110 150 127 133"/>
+           <path d="M47 133h18m91 0h18" stroke="#ff8077" strokeWidth="9" strokeLinecap="round"/>
+          </svg>}
+      </div>
+      <svg className="propOrbit" viewBox="0 0 400 380" aria-hidden="true">
+        {[[38,147],[296,40],[341,291],[119,343],[58,76],[365,180]].map(([x,y],i)=>
+          <g key={i} transform={"translate("+x+" "+y+")"}><path className="popStar" style={{animationDelay:-i*.47+"s"}} d="M0-12Q1-1 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill={i%2?"currentColor":"#ffbf56"}/></g>)}
+        {props.map((type,i)=>{
+          const [x,y,a]=[[62,92,-13],[336,119,13],[80,278,-9],[310,309,9]][i];
+          return <g key={type} transform={"translate("+x+" "+y+") rotate("+a+")"}>
+            <g className="propFloat" style={{animationDelay:(-.85*i)+"s"}}><Charm type={type}/></g>
+          </g>
+        })}
+        {reaction>0&&<g key={reaction}>{Array.from({length:10},(_,i)=><g key={i} transform={"translate(200 184) rotate("+i*36+")"}><path className="popRay" d="M0 -108v-20" stroke={i%2?"currentColor":"#ff9679"} strokeWidth="5" strokeLinecap="round"/></g>)}</g>}
+      </svg>
+    </button>
     <figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span>
-      <small>{!hasArt?"":state.draft?"Private preview":state.live?"AI illustration":"Photo print"}</small>
+      <small>{state.draft?"Private preview":rev?"AI sticker":drawing?"Cutting out…":cut?"Face sticker":"Mascot"}</small>
     </figcaption>
-    {hasArt&&original&&<button type="button" className="reveal" onClick={()=>slide(split>0?0:100)}>{split>0?"Show artwork":"Drag to compare · View original"}</button>}
     <div className="notice" role="status">{busy==="generate"?"Drawing your portrait… Keep this tab open.":busy==="status"?"Loading Persona…":busy?"Saving…":issue}</div>
     {issue&&!busy&&<button className="reveal" type="button" onClick={()=>{setBroken(false);report("");reload(n=>n+1)}}>Reload Persona</button>}
     {state.owner&&<div className="studio">
       {state.draft?<><p>Only you can see this draft. It expires in 24 hours.</p>
         <button type="button" disabled={!!busy||!ready||broken} onClick={()=>run("publish")}>Publish portrait</button>
         <button type="button" disabled={!!busy} onClick={()=>run("discard")}>Discard draft</button></>:
-        state.enabled?<><h3>{state.live?"Try another style":"Create your Persona"}</h3>
-        <div className="choices">{[["cel","Anime"],["ink","Manga"],["wash","Watercolour"]].map(([id,label])=>
+        state.enabled?<><h3>{state.live?"Try another style":"Create an AI face sticker"}</h3>
+        <div className="choices">{[["cel","3D Emoji"],["ink","Anime"],["wash","Clay"]].map(([id,label])=>
           <button type="button" key={id} aria-pressed={style===id} disabled={!!busy} onClick={()=>pick(id)}>{label}</button>)}</div>
         <label><input type="checkbox" checked={allowed} disabled={!!busy} onChange={e=>permit(e.target.checked)}/>
           <span>{user.avatar?"I have consent from everyone pictured to send this photo and interest themes to Cloudflare Workers AI for illustration and to share the result.":"Create a fictional character using my interest themes with Cloudflare Workers AI."} I’ll review the private draft before publishing.</span></label>
-        <button type="button" disabled={!allowed||!!busy} onClick={()=>run("generate")}>Generate private preview</button>
+        <button type="button" disabled={!allowed||!!busy||drawing} onClick={()=>run("generate")}>Generate private preview</button>
         </>:<p>Cloudflare Workers AI generation hasn’t been configured.</p>}
       {state.live&&!state.draft&&<button type="button" disabled={!!busy} onClick={()=>{if(window.confirm("Remove your published portrait?"))run("remove")}}>Remove published portrait</button>}
     </div>}
@@ -1081,15 +1296,32 @@ body{background:var(--soft);color:var(--toneInk)}
 .profile .identity h1 .glyph{display:inline-block;transform-origin:50% 85%}
 .profile .identity h1 .word{white-space:normal}
 .profile .content .edition{padding-top:20px;min-width:0}
-.edition .proof{position:relative;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:1;mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent)}
-.edition .proof img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;pointer-events:none;border-radius:0}
-.edition .source{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
-.edition .seam{pointer-events:none;position:absolute;top:0;bottom:0;width:2px;left:var(--split);background:white;box-shadow:0 0 6px #0003}
-.edition .seam b{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);background:white;color:#241e38;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font:700 19px system-ui;white-space:pre}
-#__next .edition .proof .compare{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
-.edition .proof:focus-within{outline:3px solid var(--toneAccent);outline-offset:-4px}
-.edition .monogram{display:grid;place-items:center;min-height:180px;font-size:100px;font-weight:900;background:radial-gradient(closest-side,var(--soft),transparent)}
-.edition figcaption small{margin-left:auto;color:var(--sub);font-size:11px}
+.profile .edition .emote{position:relative;display:block;isolation:isolate;width:min(100%,465px,66svh);aspect-ratio:400/380;margin:auto;background:none;border:none;color:var(--toneInk);padding:0;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.emote .glowInk{position:absolute;inset:6%;background:radial-gradient(closest-side,var(--soft) 42%,transparent);z-index:-1}
+.emote .headPop{position:absolute;inset:12% 13% 14%;display:grid;place-items:center}
+.emote .headSticker{width:100%;height:100%;object-fit:contain;position:absolute;filter:drop-shadow(0 8px 6px #22113625);transform-origin:50% 75%}
+.emote .propOrbit{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.emote .propFloat{filter:drop-shadow(0 2px 0 white) drop-shadow(0 4px 3px #1113)}
+.profile .edition figcaption small{margin-left:auto;color:var(--sub);font-size:11px}
+@media(prefers-reduced-motion:no-preference){
+ .emote .headPop{animation:headIn .52s cubic-bezier(.18,.9,.37,1.18) backwards}
+ .emote .headPop.reacting{animation:stickerBounce .85s ease both}
+ .emote .headSticker{animation:bobFace 5s ease-in-out infinite}
+ .emote .propFloat{animation:littleFloat 3.6s ease-in-out infinite}
+ .emote .popStar{animation:twinkleInk 2.6s ease infinite}
+ .emote .popRay{animation:rayOut .72s both}
+ @keyframes headIn{from{opacity:0;transform:scale(.72) rotate(-8deg)}}
+ @keyframes stickerBounce{22%{transform:translateY(-7%) rotate(8deg) scale(1.08)}53%{transform:rotate(-8deg)}79%{transform:rotate(3deg)}}
+ @keyframes bobFace{0%,100%{transform:translateY(1%) rotate(-2deg)}50%{transform:translateY(-2%) rotate(2deg)}}
+ @keyframes littleFloat{50%{transform:translateY(-9px) rotate(-8deg)}}
+ @keyframes twinkleInk{50%{transform:scale(.43) rotate(38deg);opacity:.3}}
+ @keyframes rayOut{from{opacity:0}30%{opacity:1}to{transform:translateY(-57px);opacity:0}}
+}
+.emote .cutLoading{width:30%;opacity:.65}
+@media(prefers-reduced-motion:no-preference){
+ .emote .cutLoading{animation:turnInk 3s linear infinite}
+ @keyframes turnInk{to{transform:rotate(360deg)}}
+}
 .profile .edition .reveal,.profile .edition .studio button{background:none;color:inherit;padding:10px 4px;font:650 13px "DM Sans Variable",sans-serif;border:0;min-height:44px;border-radius:24px}
 .profile .edition .reveal{margin:auto;color:var(--sub)}
 .edition .studio{margin-top:14px;border-top:1px solid var(--hairline);padding-top:18px;text-align:center}
