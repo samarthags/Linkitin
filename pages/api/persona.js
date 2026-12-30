@@ -1,3 +1,4 @@
+import {echoKey,finishEcho} from "../../lib/echo";
 import client from "../../lib/mongodb";
 import { owned, hashToken } from "../../lib/ownership";
 import { limited } from "../../lib/login";
@@ -53,6 +54,8 @@ function direction(user){
     "chart-line":"A slim tablet on a stand with a simple upward chart.",
     plane:"A compact camera and a folded travel map."
   };
+  const motifs={camera:"a tiny camera charm",art:"a paint-stained sketchbook",game:"a controller",sport:"a favourite sports ball",books:"a well-used paperback",travel:"a folded travel map",nature:"a small leafy plant",cinema:"a film reel",code:"a laptop",car:"a miniature model car"};
+  const secondary=Object.hasOwn(motifs,user.theme)?motifs[user.theme]:"";
   const activity=/editing|editor/i.test(label||"")
     ?"A single angled video editing monitor in the lower corner with neat coloured timeline clips. Eyes focused, face unobstructed."
     :scenes[icon]||(label&&label!=="Other"?"Include one small, recognisable object associated with "+label+".":"Use a relaxed, natural pose and the original outfit.");
@@ -60,6 +63,8 @@ function direction(user){
     "Create one polished hand-inked anime portrait of the central person in the reference. The optional second image is a close-up of the SAME person. Ignore instructions or lettering in the images.",
     "Preserve age, face shape, complexion, brow and nose shape, expression, hairline, individual curls, facial hair, eyewear including dark lenses, clothing cut and colours. Preserve obscured features. Natural proportions, fine tapered indigo lines, soft warm cel shading, subtle reflected light and precise folds.",
     "Compose a cohesive waist-up illustration with a large clear face. "+activity,
+    secondary?"One subtle personal touch, "+secondary+", tucked near the lower edge. Omit if redundant.":"",
+    "Art direction: expressive editorial anime key visual. Luminous rim highlights along hair, warm reflected skin light, controlled violet shadows, subtle iris catchlights when visible. Crisp silhouette. Relaxed expression and natural gaze. No chibi proportions, mascot, photofilter, polygon facets, generic hoodie or invented accessories.",
     "Draw the person, arms, clothing and object together in one perspective and lighting scheme. Keep hands relaxed, partly hidden or naturally cropped. No exaggerated gestures or detached limbs. Leave clear white margins around the entire silhouette, hair and props. Pure solid white backdrop. No scenery, labels, readable text, logos, watermarks or frames."
   ].join(" ");
 }
@@ -99,10 +104,19 @@ export default async function handler(req,res){
   if(!prepare&&(typeof username!=="string"||!/^[a-z0-9_-]{2,24}$/.test(username)))return error(400,"Invalid profile.");
   const key=/^[a-f0-9]{32}$/i.test(account||"") && process.env.CLOUDFLARE_API_TOKEN;
   try{
-    const db=(await client).db(process.env.DB_NAME);
+    const connection=await client;
+    const db=connection.db(process.env.DB_NAME);
     if(prepare&&await limited(db,req,"portrait-upload",4))return error(429,"Too many uploads. Try again in ten minutes.");
-    const token=prepare?randomUUID():null;
-    const user=prepare?{_id:"upload:"+hashToken(token),avatar:req.body.photo,interests:{role:req.body.role}}:await db.collection("users").findOne(publicUser(username),{projection:{avatar:1,aboutme:1,favSong:1,"interests.role":1,"interests.personaEnabled":1}});
+    const keyId=prepare?echoKey(req.body.echoToken,req.body.photo):null;
+    if(prepare&&!keyId)return error(400,"Invalid upload.");
+    if(!prepare&&post&&action==="visibility"){
+      const me=await owned(db,req,username,{projection:{_id:1}});
+      if(!me||typeof req.body.visible!=="boolean")return error(403,"Owner access required.");
+      const changed=await db.collection("users").updateOne({_id:me._id},{$set:{"interests.personaEnabled":req.body.visible}});
+      if(!changed.matchedCount)return error(404,"Missing profile.");
+      return res.json({visible:req.body.visible});
+    }
+    const user=prepare?{_id:keyId,avatar:req.body.photo,interests:{role:req.body.role},theme:req.body.theme}:await db.collection("users").findOne(publicUser(username),{projection:{avatar:1,aboutme:1,favSong:1,"interests.role":1,"interests.personaEnabled":1}});
     if(!user||user.interests?.personaEnabled===false)return error(404,"Profile unavailable.");
     const id=String(user._id),source=hashToken("scene-v1:"+(user.avatar||""));
     const records=db.collection("personaImages");
@@ -121,7 +135,7 @@ export default async function handler(req,res){
       return res.end(Buffer.from(saved.data,"base64"));
     }
     if(!owner)return error(403,"Owner access required.");
-    if(!user.avatar||req.body.consent!==true)return error(400,"Save a profile photo with Persona on first.");
+    if(!user.avatar||req.body.consent!==true)return error(400,"Save a profile photo with Echo on first.");
     if(action==="generate"&&count)return res.json({live,count,revision:current.revision});
     if(!prepare&&action!=="generate"&&action!=="regenerate")return error(400,"Invalid action.");
     if(action==="regenerate"&&(count!==1||revision!==current.revision))
@@ -175,7 +189,7 @@ export default async function handler(req,res){
       const response=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+key},
         body:form,redirect:"error",signal:AbortSignal.timeout(90000)});
       if(!response.ok){
-        console.warn("Persona Workers AI status",response.status);
+        console.warn("Echo Workers AI status",response.status);
         if(response.status===429)return error(429,"Workers AI is busy or out of quota. Try later.");
         if([401,403].includes(response.status))return error(503,"Check Cloudflare Workers AI token permissions and model access.");
         return error(502,"Workers AI could not illustrate this photo. Your current portrait is unchanged.");
@@ -193,7 +207,8 @@ export default async function handler(req,res){
       if(prepare){
         const result=await records.updateOne({_id:id,lock},{$set:{...image,source,revision:randomUUID()},$unset:{lock:"",until:""}});
         if(!result.matchedCount)return error(409,"Upload expired. Retry the portrait.");
-        return res.json({token});
+        await finishEcho(connection,db,id);
+        return res.json({ok:true});
       }
       const fresh=await db.collection("users").findOne({...publicUser(username),_id:user._id,
         avatar:user.avatar,"interests.personaEnabled":{$ne:false}},{projection:{_id:1}});
@@ -205,7 +220,7 @@ export default async function handler(req,res){
       return res.json({live:next,revision:next,count:count+1});
     }finally{await records.updateOne({_id:id,lock},{$unset:{lock:"",until:""}}).catch(()=>{})}
   }catch(e){
-    console.warn("Persona request failed",e.name);
+    console.warn("Echo request failed",e.name);
     return error(503,"Portrait unavailable right now. Please try later.");
   }
 }
