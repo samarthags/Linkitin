@@ -151,6 +151,7 @@ function normalise(data) {
     interests: {
       ...EMPTY.interests,
       ...data?.interests,
+      personaEnabled: data?.interests?.personaEnabled !== false,
     },
   };
 
@@ -1333,7 +1334,7 @@ export default function Create() {
         name: form.name.trim(),
         aboutme: form.aboutme.trim(),
         bio: "",
-        interests: { role: form.interests.role },
+        interests: { role: form.interests.role, personaEnabled: form.interests.personaEnabled !== false },
       };
 
       delete data.location;
@@ -1715,6 +1716,14 @@ export default function Create() {
                 >
                   {saved.upiId ? "Manage" : "Set up"}
                 </button>
+              </div>
+              <div className="dashSupport">
+                <i className="fas fa-face-smile" aria-hidden="true"/>
+                <span>Persona {saved.interests?.personaEnabled===false?"off":"on"}</span>
+                <button type="button" aria-label="Manage Persona" onClick={()=>{
+                  setForm(normalise(saved));setView("form");go(4);
+                  setTimeout(()=>{const el=document.getElementById("persona-pref");el?.scrollIntoView({block:"center",behavior:"instant"});el?.querySelector("button")?.focus({preventScroll:true})},250)
+                }}>Manage</button>
               </div>
               <div className="dashboardActions">
                 <a
@@ -2616,6 +2625,18 @@ export default function Create() {
                       Sponsors can see your UPI ID when they open the payment
                       link.
                     </p>
+                    <div className="personaPref" id="persona-pref">
+                      <button type="button" role="switch" aria-label="Show Persona on my profile"
+                        aria-checked={form.interests.personaEnabled} aria-describedby="persona-info"
+                        disabled={!!busy} onClick={()=>patchInterest({personaEnabled:!form.interests.personaEnabled})}>
+                        <i aria-hidden="true" className="fas fa-face-smile"/>
+                        <strong>Show Persona</strong>
+                        <span>{form.interests.personaEnabled?"On":"Off"}</span><b aria-hidden="true"/>
+                      </button>
+                      <p id="persona-info">{form.interests.personaEnabled
+                        ? "Visitors see an animated character. After saving, open Persona on your profile to create and publish your AI portrait."
+                        : "The Persona tab and portrait will be hidden. Your saved portrait stays available if you turn it back on."}</p>
+                    </div>
                     {!ready && (
                       <p className="error">
                         Add your full name and confirm an available username
@@ -3626,6 +3647,17 @@ body{
 .editor .linkActions button:last-child{color:#943c32}
 .editor .templateStrip button{min-height:48px;font-size:13px;border-radius:13px}
 .editor .templateStrip button[aria-pressed=true]{background:#202c39;color:white}
+.editor .personaPref{margin:18px 0 6px;border-top:1px solid #e4e6eb;padding:14px 0 0}
+.editor .personaPref button{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;color:#182844;text-align:left;background:none;font-size:16px;padding:0 2px}
+.editor .personaPref button:focus-visible{outline:3px solid #8366df;outline-offset:3px;border-radius:8px}
+.editor .personaPref span{margin-left:auto;font-size:13px;font-weight:600}
+.editor .personaPref i{color:#6650bb;font-size:20px}
+.editor .personaPref b{width:46px;height:27px;border-radius:24px;background:#70798b;padding:3px;box-sizing:border-box}
+.editor .personaPref b:after{content:"";display:block;background:white;border-radius:50%;width:21px;height:21px}
+.editor .personaPref [aria-checked=true] b{background:#563eae}
+.editor .personaPref [aria-checked=true] b:after{transform:translateX(19px)}
+.editor .personaPref p{font-size:14px;line-height:1.48;text-align:left;color:#546070;margin:3px 0 16px}
+@media(prefers-reduced-motion:no-preference){.personaPref b:after{transition:transform .22s}}
 .editor .pageCheck{margin:14px 0}
 .editor .pageCheck button{display:grid;grid-template-columns:72px 1fr 14px;align-items:center;gap:10px;padding:15px 0;text-align:left;border-bottom:1px solid #e5e9ec;width:100%;overflow-wrap:anywhere;line-height:1.5;font-size:15px}
 .editor .pageCheck button:hover{background:#f7f9fa}
