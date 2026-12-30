@@ -25,7 +25,7 @@ export default async function handler(req, res) {
       owners = db.collection("profileOwners");
     if (action === "clear") {
       const names = Object.keys(req.cookies).filter((k) =>
-        /^linkitin_owner_[a-z0-9_-]{3,24}$/.test(k),
+        /^linkitin_owner_[a-z0-9_-]{1,24}$/.test(k),
       );
       if (names.length) {
         await owners.updateMany(
@@ -44,7 +44,7 @@ export default async function handler(req, res) {
       }
       return res.json({ success: true });
     }
-    if (!/^[a-z0-9_-]{3,24}$/.test(name)) return deny();
+    if (!/^[a-z0-9_-]{1,24}$/.test(name)) return deny();
     const signin = action === "login";
     if (signin && (await limited(db, req, "login", 20)))
       return error(429, "Too many attempts. Try again in ten minutes.");
@@ -84,7 +84,7 @@ export default async function handler(req, res) {
       saveOwnerCookie(res, name, token);
     } else if (action !== "resume") return deny();
     const fields =
-      "username name dob location avatar interests mood greeting links bio aboutme socialProfiles favSongImage favSong favSongUrl favSongTrackId favArtist favouriteArtist artistId artistImage".split(
+      "username sponsorEnabled name dob location avatar interests mood greeting links bio aboutme socialProfiles favSongImage favSong favSongUrl favSongTrackId favArtist favouriteArtist artistId artistImage".split(
         " ",
       );
     res.json({
@@ -100,3 +100,4 @@ export default async function handler(req, res) {
     error(503, "Login is temporarily unavailable. Try again.");
   }
 }
+
