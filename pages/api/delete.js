@@ -23,6 +23,7 @@ export default async function handler(req, res) {
           .deleteOne({ _id: user._id }, { session });
         await db.collection("personaImages").deleteMany(
           {_id:{$in:[String(user._id),"draft:"+String(user._id)]}},{session});
+        await db.collection("personaImages").deleteMany({target:user._id},{session});
         await db.collection("users").deleteOne({ _id: user._id }, { session });
         return true;
       }),
