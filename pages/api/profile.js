@@ -9,7 +9,7 @@ export default async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).end();
 
   const { username } = req.query;
-  if (!username || username.length < 2)
+  if (!username || typeof username !== "string" || username.length > 24)
     return res.status(400).json({ error: "username required" });
 
   try {
