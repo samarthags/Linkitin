@@ -56,54 +56,59 @@ async function readPersona(src, signal) {
   return [Math.max(0,(x-span*.93)/w),Math.max(0,(y-span*1.13)/h),Math.min(1,(x+span*.93)/w),Math.min(1,(y+span*.81)/h)];
   }catch{return null}
 }
-function PersonaStatus({profile}){
-  const [info,update]=useState(null);
-  const [message,say]=useState("");
-  const [drawing,mark]=useState(false);
-  const [attempt,bump]=useState(0);
-  const [manual,request]=useState("");
+function EchoSettings({profile,onChange}){
+  const [row,setRow]=useState(null);
+  const [busy,wait]=useState(false);
+  const [error,report]=useState("");
+  const visible=profile.interests?.personaEnabled!==false;
   const username=profile.username;
   useEffect(()=>{
-    let stop=false,timer;
-    const controller=new AbortController();
-    async function run(){
+    if(!visible)return;
+    let stop=false,timer,n=0;
+    async function read(){
       try{
-        const r=await fetch("/api/persona?action=status&username="+encodeURIComponent(username),{cache:"no-store",signal:controller.signal});
-        if(!r.ok)throw Error("Couldn’t check Persona. Refresh your dashboard.");
-        const row=await r.json();
+        const res=await fetch("/api/persona?action=status&username="+encodeURIComponent(username),{cache:"no-store"});
+        if(!res.ok||stop)return;
+        const next=await res.json();
         if(stop)return;
-        if(typeof row.count!=="number")throw Error("Sign in again to manage Persona.");
-        update(row);
-        if(row.pending){mark(true);timer=setTimeout(run,3500);return}
-        const redraw=manual==="regenerate"&&row.count===1;
-        if(!redraw&&(row.count||!manual)){mark(false);return}
-        mark(true);
-        const crop=await Promise.race([readPersona(profile.avatar,controller.signal).catch(()=>null),
-          new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500)})]);
-        clearTimeout(timer);
-        if(stop)return;
-        const next=await post("/api/persona",{username,action:redraw?"regenerate":"generate",
-          revision:row.revision,consent:true,crop});
-        if(!stop){update(next);mark(false);say("")}
-      }catch(e){if(!stop){mark(false);say(e.message||"Try again later.")}}
+        setRow(next);
+        if(!next.live&&++n<22)timer=setTimeout(read,5000);
+      }catch{}
     }
-    run();
-    return ()=>{stop=true;clearTimeout(timer);controller.abort()};
-  },[username,profile.avatar,attempt]);
-  const done=info?.count>=2;
-  const status=drawing?"Drawing your anime portrait…":message||(!info?"Checking Persona…":info.live?
-    (done?"Persona is live. Redraw used.":"Persona is live. One redraw left."):
-    done?"Redraw used. No portrait for this photo.":info.count?"Photo changed. Use your redraw for this photo.":"No portrait yet.");
-  return <div className="personaStatus">
-    <span role="status">{status}</span>
-    {!drawing&&!done&&<button type="button" onClick={()=>{
-      if(info?.count&&!window.confirm("Use your only redraw? The new portrait will replace the current one automatically."))return;
-      if(!info?.count&&info&&!window.confirm("Send your saved photo to Cloudflare AI and show the result on your profile?"))return;
-      say("");mark(true);request(info?.count?"regenerate":info?"generate":"");bump(n=>n+1)
-    }}>{info?.count?"Redraw once":info?"Create anime":"Refresh"}</button>}
+    read();
+    return ()=>{stop=true;clearTimeout(timer)};
+  },[visible,username,profile.avatar]);
+  async function change(redraw){
+    if(busy)return;
+    if(redraw&&!window.confirm("Use your one Echo redraw with your saved photo and badge?"))return;
+    wait(true);report("");
+    try{
+      if(redraw){
+        const next=await post("/api/persona",{action:"regenerate",username,revision:row.revision,consent:true});
+        setRow(next);
+      }else{
+        const next=await post("/api/persona",{action:"visibility",username,visible:!visible});
+        onChange(next.visible);
+      }
+    }catch{report("Couldn’t update Echo. Try again later.")}
+    finally{wait(false)}
+  }
+  if(visible&&!row?.live)return null;
+  return <div className="echoSettings">
+    <button type="button" role="switch" aria-label="Show Echo" aria-checked={visible} disabled={busy} onClick={()=>change(false)}>
+      <i className="fas fa-wave-square" aria-hidden="true"/><strong>Echo</strong><span>{visible?"On":"Off"}</span><b aria-hidden="true"/>
+    </button>
+    {visible&&row?.count===1&&<button className="textBtn" disabled={busy} onClick={()=>change(true)}>Redraw Echo · 1 left</button>}
+    {error&&<p role="alert">{error}</p>}
   </div>
 }
-
+function motif(form){
+  const notes=[form.aboutme,form.bio,...Object.values(form.interests).filter(Array.isArray).flat()].join(" ").toLowerCase();
+  const matches=[["camera",/photogra|camera/],["art",/artwork|draw|sketch|paint/],["game",/gaming|video game|esport/],
+    ["sport",/cricket|football|basketball|volley/],["books",/reading|book|poetry/],["travel",/travel|trek|hiking/],
+    ["nature",/garden|nature|plant/],["cinema",/film|cinema|movie/],["code",/coding|programming|developer/]];
+  return form.interests.car?.[0]?.trim()?"car":matches.find(([,rx])=>rx.test(notes))?.[0]||"";
+}
 const KEY = "mws_v6";
 const DRAFT = "fraame_draft";
 
@@ -133,7 +138,7 @@ const EMPTY = {
     role: "",
     hobbies: [],
     sports: [],
-    music: [],
+    car: [],
     vibes: [],
     passions: [],
     skills: [],
@@ -151,24 +156,14 @@ const TITLES = [
   ],
 ];
 
-import { roles as ROLES, PLAT, roleInfo, categories } from "../lib/design";
+import { roles as ROLES, PLAT, roleInfo } from "../lib/design";
 import QR from "../components/QR";
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
-  skills: "Your skills",
-  hobbies: "Your hobbies",
-  sports: "Sports you follow",
-  iplTeam: "Your favourite IPL team",
-  food: "Your favourite food",
-  music: "Music you love",
-  movies: "Your favourite films",
-  books: "Your favourite books",
-  games: "Games you play",
-  places: "Places you love",
-  vibes: "Your personality",
-  passions: "What matters to you",
-  goals: "Your next goal",
+  skills:"What you make or do",hobbies:"What you enjoy",sports:"Sports you follow",
+  car:"Your favourite car",movies:"A film you love",goals:"What you’re working towards",
 };
+const noteKeys=Object.keys(INTERESTS);
 const TEMPLATES = [
   ["My portfolio", "fas fa-briefcase"],
   ["Shop now", "fas fa-bag-shopping"],
@@ -934,21 +929,25 @@ export default function Create() {
   const [localOnly, setLocalOnly] = useState(false);
   const [saved, setSaved] = useState(null);
 
-  const [job,setJob]=useState({});
-  const task=useRef(0);
-  const allowPhoto=useRef(false);
-  async function preparePhoto(photo){
-    const seq=++task.current;
-    const badge=form.interests.role||"";
-    setJob({photo,badge,waiting:true});
+  const prepared=useRef(null);
+  function startEcho(){
+    const photo=form.avatar;
+    if(!photo?.startsWith("data:image/jpeg;")||form.interests.personaEnabled===false||saved?.avatar)return;
+    const role=form.interests.role||"",theme=motif(form);
+    const last=prepared.current;
+    if(last?.photo===photo&&last.role===role&&last.theme===theme&&Date.now()-last.at<3300000)return last.echoToken;
     try{
-      const cancel=new AbortController();
-      const crop=await Promise.race([readPersona(photo,cancel.signal).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),3800))]);
-      cancel.abort();
-      if(task.current!==seq)return;
-      const result=await post("/api/persona",{action:"prepare",consent:true,photo,crop,role:badge});
-      if(task.current===seq)setJob({photo,badge,token:result.token,until:Date.now()+3300000});
-    }catch(e){if(task.current===seq)setJob({photo,badge,error:e.message||"Couldn’t draw the portrait."})}
+      const echoToken=crypto.randomUUID();
+      prepared.current={photo,role,theme,echoToken,at:Date.now()};
+      (async()=>{
+        const signal=new AbortController();
+        const crop=await Promise.race([readPersona(photo,signal.signal).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),3500))]);
+        signal.abort();
+        if(prepared.current?.echoToken!==echoToken)return;
+        await post("/api/persona",{action:"prepare",echoToken,photo,crop,theme,role,consent:true});
+      })().catch(()=>{});
+      return echoToken;
+    }catch{return undefined}
   }
   const [view, setView] = useState("loading");
   const [step, setStep] = useState(0);
@@ -1307,8 +1306,7 @@ export default function Create() {
         }));
       } else {
         patch({ avatar: data });
-        allowPhoto.current=true;
-        if(form.interests.personaEnabled&&(!editing||!saved?.avatar))preparePhoto(data);
+        prepared.current=null;
       }
     } catch (e) {
       setError(e.message);
@@ -1321,9 +1319,9 @@ export default function Create() {
 
   async function generateBio() {
     if (
-      (!form.bio.trim() &&
+      (!form.bio.trim() && !form.aboutme.trim() &&
         !role &&
-        !categories.some((k) => form.interests[k]?.length)) ||
+        !noteKeys.some((k) => form.interests[k]?.length)) ||
       busy
     )
       return;
@@ -1335,9 +1333,9 @@ export default function Create() {
     try {
       const data = await post("/api/bio", {
         role,
-        about: form.bio,
+        about: form.bio.trim()||form.aboutme.trim(),
         interests: Object.fromEntries(
-          categories.map((k) => [
+          noteKeys.map((k) => [
             k,
             (form.interests[k] || [])
               .join(",")
@@ -1431,29 +1429,8 @@ export default function Create() {
   const ready =
     validUsername && form.username.length >= 3 && form.name.trim().length > 0;
 
-  const needsArt=!!(form.interests.personaEnabled&&form.avatar?.startsWith("data:")&&(!editing||!saved?.avatar));
-  const artReady=!needsArt||(job.photo===form.avatar&&job.badge===(form.interests.role||"")&&!!job.token&&job.until>Date.now());
-  function toggleArt(){
-    const on=!form.interests.personaEnabled;
-    patchInterest({personaEnabled:on});
-    if(!on){task.current++;if(job.waiting)setJob({});return}
-    if(allowPhoto.current&&form.avatar?.startsWith("data:")&&(!editing||!saved?.avatar)&&!(job.token&&job.photo===form.avatar&&job.badge===(form.interests.role||"")&&job.until>Date.now()))preparePhoto(form.avatar);
-  }
-  const artStatus=needsArt?<div className="artStatus" role="status">{artReady?"✓ Anime ready":job.waiting?"Drawing your anime… You can continue filling in your profile.":<>{job.error||(job.token?"Your badge or photo changed, or the artwork expired.":"Generate before saving or switch Persona off.")} <button type="button" onClick={()=>preparePhoto(form.avatar)}>Generate anime</button></>}</div>:null;
-  /* PUBLISH */
-
-  async function publish(password, confirm, skipPassword = false) {
-    if (busy || !ready || !artReady) return;
-
-    if (
-      !editing &&
-      !skipPassword &&
-      (!password.trim() || password !== confirm)
-    ) {
-      setAccessMessage("Enter the same password in both fields.");
-      return;
-    }
-    setAccessMessage("");
+  async function publish(){
+    if(busy||!ready)return;
     setBusy("publish");
     setError("");
 
@@ -1473,9 +1450,9 @@ export default function Create() {
 
       const result = await post("/api/create", {
         ...data,
-        personaToken:needsArt?job.token:undefined,
+        echoToken:startEcho(),
         _isEditing: editing,
-        ...(!editing ? { password, confirm, skipPassword } : {}),
+        ...(!editing ? {skipPassword:true} : {}),
       });
 
       const profile = normalise({
@@ -1488,7 +1465,7 @@ export default function Create() {
 
       pw("");
       again("");
-      if (!editing) setLocalOnly(skipPassword);
+      if (!editing) setLocalOnly(true);
       const stored = write(KEY, profile);
       try {
         sessionStorage.removeItem("fraame_claim");
@@ -1517,8 +1494,7 @@ export default function Create() {
 
       window.scrollTo(0, 0);
     } catch (e) {
-      if (editing) setError(e.message || "Publishing failed.");
-      else setAccessMessage(e.message || "Publishing failed.");
+      setError(e.message||"Couldn’t save your profile.");
     } finally {
       setBusy("");
     }
@@ -1689,18 +1665,6 @@ export default function Create() {
           )}
           {restoreOpen && (
             <Modal
-              topAction={
-                mode === "publish" ? (
-                  <button
-                    className="skipTop"
-                    type="button"
-                    disabled={!!busy}
-                    onClick={() => publish("", "", true)}
-                  >
-                    Skip and publish
-                  </button>
-                ) : null
-              }
               title={mode === "login" ? "Welcome back" : "Set your password"}
               close={() => {
                 if (!busy) {
@@ -1713,7 +1677,7 @@ export default function Create() {
                 method="post"
                 autoComplete="on"
                 id={mode === "login" ? "sign-in" : "sign-up"}
-                action={mode === "publish" ? "/api/create" : "/api/access"}
+                action="/api/access"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (busy) return;
@@ -1721,21 +1685,11 @@ export default function Create() {
                   const uname = clean(fields.get("username") || "");
                   const pass = fields.get("password") || "",
                     repeat = fields.get("confirmation") || "";
-                  if (mode === "publish") {
-                    if (uname !== form.username) {
-                      setAccessMessage(
-                        "Use your chosen username, or close this window to edit your profile.",
-                      );
-                      return;
-                    }
-                    publish(pass, repeat);
-                  } else access(mode, uname, pass, repeat);
+                  access(mode, uname, pass, repeat);
                 }}
               >
                 <p>
-                  {mode === "publish"
-                    ? "A password lets you edit from any device. If you skip, only this browser can manage your page. Logging out, clearing cookies or letting them expire will remove access."
-                    : mode === "setup"
+                  {mode === "setup"
                       ? "Use the browser where you created this profile."
                       : "Sign in to manage your page and see activity."}
                 </p>
@@ -1766,11 +1720,9 @@ export default function Create() {
                     ? "Please wait…"
                     : mode === "login"
                       ? "Log in"
-                      : mode === "publish"
-                        ? "Publish & open dashboard"
                         : "Save password"}
                 </button>
-                {mode !== "publish" && (
+                {(
                   <button
                     className="textBtn"
                     type="button"
@@ -1815,8 +1767,9 @@ export default function Create() {
               )}
 
               {localOnly && (
-                <div className="localInfo">
-                  Only this browser can edit your profile.{" "}
+                <div className="localInfo saveAccess">
+                  <strong><i className="fas fa-key" aria-hidden="true"/> Keep access to your profile</strong>
+                  <p>Only this browser can edit your page. Set a password before logging out or clearing cookies.</p>
                   <button
                     onClick={() => {
                       setRestoreName(saved.username);
@@ -1824,7 +1777,7 @@ export default function Create() {
                       setRestoreOpen(true);
                     }}
                   >
-                    Add password
+                    Create password
                   </button>
                 </div>
               )}
@@ -1850,16 +1803,10 @@ export default function Create() {
                   {saved.upiId ? "Manage" : "Set up"}
                 </button>
               </div>
-              <div className="dashSupport">
-                <i className="fas fa-face-smile" aria-hidden="true"/>
-                <span>Persona {saved.interests?.personaEnabled===false?"off":"on"}</span>
-                <button type="button" aria-label="Manage Persona" onClick={()=>{
-                  setForm(normalise(saved));setView("form");go(4);
-                  setTimeout(()=>{const el=document.getElementById("persona-pref");el?.scrollIntoView({block:"center",behavior:"instant"});el?.querySelector("button")?.focus({preventScroll:true})},250)
-                }}>Manage</button>
-              </div>
-              {saved.interests?.personaEnabled!==false&&saved.avatar&&
-                <PersonaStatus key={saved.username} profile={saved}/>}
+              {saved.avatar&&<EchoSettings key={saved.username+saved.avatar} profile={saved} onChange={visible=>{
+                const next={...saved,interests:{...saved.interests,personaEnabled:visible}};
+                setSaved(next);setForm(next);write(KEY,next);
+              }}/>}
               <div className="dashboardActions">
                 <a
                   className="primary openProfile"
@@ -1975,67 +1922,6 @@ export default function Create() {
 
                 {step === 0 && (
                   <>
-                    <details className="badgeBefore">
-                      <summary>Badge · {role||"Choose before uploading"}</summary>
-                    <div className="subsection first">
-                      
-
-                      {role && (
-                        <div className="chosenBadge">
-                          <i
-                            className={
-                              "fas fa-" + roleInfo(form.interests.role)[2]
-                            }
-                          />
-                          {role}
-                        </div>
-                      )}
-
-                      <input
-                        placeholder={"Search " + ROLES.length + " badges"}
-                        aria-label="Search badges"
-                        value={search}
-                        onChange={(e) => {
-                          setSearch(e.target.value);
-                          setLimit(8);
-                        }}
-                      />
-
-                      <div className="chips">
-                        {shownRoles.map(([id, name, icon]) => (
-                          <button
-                            key={id}
-                            className={
-                              "chip " +
-                              (form.interests.role === id ? "selected" : "")
-                            }
-                            onClick={e=>{
-                              patchInterest({role:form.interests.role===id?"":id});
-                              e.currentTarget.closest("details").open=false;
-                              setSearch("");
-                            }
-                            }
-                          >
-                            <i className={"fas fa-" + icon} /> {name}
-                          </button>
-                        ))}
-                      </div>
-
-                      {!filteredRoles.length && <p>Try another badge name.</p>}
-                      {shownRoles.length < filteredRoles.length && (
-                        <button
-                          className="textBtn"
-                          onClick={() => setLimit((n) => n + 12)}
-                        >
-                          Show more · {filteredRoles.length - shownRoles.length}{" "}
-                          left
-                        </button>
-                      )}
-                    </div>
-
-                    </details>
-                    <button type="button" role="switch" className="earlyArt" aria-checked={form.interests.personaEnabled} disabled={!!busy} onClick={toggleArt}>Anime Persona <b>{form.interests.personaEnabled?"On":"Off"}</b></button>
-                    <p className="hint">{editing&&saved?.avatar?"Changing your photo hides the old anime. Use your one dashboard redraw for the replacement.":"Choose your badge first. When on, the photo, optional face crop and badge theme go to Cloudflare AI on upload. Only use photos you have permission to share."}</p>
                     <div className="portraitEdit photoFrame"
                       onDragOver={e=>e.preventDefault()}
                       onDrop={e=>{e.preventDefault();const file=e.dataTransfer.files[0];if(file&&!busy){if(!["image/jpeg","image/png","image/webp"].includes(file.type))return setError("Choose a JPG, PNG or WebP image.");upload(file)}}}>
@@ -2092,7 +1978,6 @@ export default function Create() {
                         </div>
                       </div>
                     </div>
-                    {artStatus}
                     <label>
                       Full name
                       <input
@@ -2211,12 +2096,66 @@ export default function Create() {
 
                 {step === 1 && (
                   <>
+                    <div className="subsection first">
+                      <h3>Claim your badge</h3>
+
+                      {role && (
+                        <div className="chosenBadge">
+                          <i
+                            className={
+                              "fas fa-" + roleInfo(form.interests.role)[2]
+                            }
+                          />
+                          {role}
+                        </div>
+                      )}
+
+                      <input
+                        placeholder={"Search " + ROLES.length + " badges"}
+                        aria-label="Search badges"
+                        value={search}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                          setLimit(8);
+                        }}
+                      />
+
+                      <div className="chips">
+                        {shownRoles.map(([id, name, icon]) => (
+                          <button
+                            key={id}
+                            className={
+                              "chip " +
+                              (form.interests.role === id ? "selected" : "")
+                            }
+                            onClick={() =>
+                              patchInterest({
+                                role: form.interests.role === id ? "" : id,
+                              })
+                            }
+                          >
+                            <i className={"fas fa-" + icon} /> {name}
+                          </button>
+                        ))}
+                      </div>
+
+                      {!filteredRoles.length && <p>Try another badge name.</p>}
+                      {shownRoles.length < filteredRoles.length && (
+                        <button
+                          className="textBtn"
+                          onClick={() => setLimit((n) => n + 12)}
+                        >
+                          Show more · {filteredRoles.length - shownRoles.length}{" "}
+                          left
+                        </button>
+                      )}
+                    </div>
+
+
                     <div className="subsection">
                       <h3>About me</h3>
                       <p className="hint">
-                        Expo AI can turn a few details into a personal
-                        introduction. Fill in any fields you like. Only your
-                        finished bio appears on your page.
+                        Add a few details or write your own introduction. Expo can help you put it into words.
                       </p>
                       <div className="noteFields">
                         {Object.entries(INTERESTS).map(([k, example]) => (
@@ -2230,8 +2169,7 @@ export default function Create() {
                                   hobbies: "palette",
                                   sports: "football",
                                   iplTeam: "trophy",
-                                  food: "utensils",
-                                  music: "headphones",
+                                  car: "car",
                                   movies: "film",
                                   books: "book-open",
                                   games: "gamepad",
@@ -2242,8 +2180,8 @@ export default function Create() {
                                 }[k] || "pen")
                               }
                             />
-                            {k === "iplTeam"
-                              ? "IPL team"
+                            {k === "car"
+                              ? "Favourite car"
                               : k[0].toUpperCase() + k.slice(1)}
                             <input
                               placeholder={example}
@@ -2272,9 +2210,9 @@ export default function Create() {
                         className="aiButton"
                         disabled={
                           Boolean(busy) ||
-                          (!form.bio.trim() &&
+                          (!form.bio.trim() && !form.aboutme.trim() &&
                             !role &&
-                            !categories.some((k) => form.interests[k]?.length))
+                            !noteKeys.some((k) => form.interests[k]?.length))
                         }
                         onClick={generateBio}
                       >
@@ -2704,7 +2642,7 @@ export default function Create() {
                           form.upiId ? "UPI · Supporters choose" : "Off",
                           0,
                         ],
-                        ["Badge", role, 0],
+                        ["Badge", role, 1],
                         ["About me", form.aboutme, 1],
                         [
                           "Song",
@@ -2763,23 +2701,10 @@ export default function Create() {
                       </button>
                     </div>
                     <p className="hint">
-                      Tap a row to edit it. Your Expo notes stay private.
+                      Tap a row to edit it.
                       Sponsors can see your UPI ID when they open the payment
                       link.
                     </p>
-                    <div className="personaPref" id="persona-pref">
-                      <button type="button" role="switch" aria-label="Show Persona on my profile"
-                        aria-checked={form.interests.personaEnabled} aria-describedby="persona-info"
-                        disabled={!!busy} onClick={toggleArt}>
-                        <i aria-hidden="true" className="fas fa-face-smile"/>
-                        <strong>Show Persona</strong>
-                        <span>{form.interests.personaEnabled?"On":"Off"}</span><b aria-hidden="true"/>
-                      </button>
-                      <p id="persona-info">{form.interests.personaEnabled
-                        ? "Your anime appears automatically when saved. You get one optional redraw per profile."
-                        : "The Persona tab and portrait will be hidden. Your saved portrait stays available if you turn it back on."}</p>
-                    </div>
-                    {artStatus}
                     {!ready && (
                       <p className="error">
                         Add your full name and confirm an available username
@@ -2859,6 +2784,7 @@ export default function Create() {
                         }
                       }
 
+                      if(step===1)startEcho();
                       go(step + 1);
                     }}
                   >
@@ -2868,15 +2794,8 @@ export default function Create() {
                 ) : (
                   <button
                     className="primary grow"
-                    disabled={Boolean(busy) || !ready || !artReady}
-                    onClick={() => {
-                      if (editing) return publish();
-                      setError("");
-                      write(DRAFT, form);
-                      setRestoreName(form.username);
-                      resetLogin("publish");
-                      setRestoreOpen(true);
-                    }}
+                    disabled={Boolean(busy) || !ready}
+                    onClick={publish}
                   >
                     <i className="fas fa-globe" />
 
@@ -2910,6 +2829,7 @@ export default function Create() {
               {error}
             </p>
           )}
+          <footer className="bySamarth">Dev by Samarth</footer>
         </div>
       </main>
     </>
@@ -3793,22 +3713,18 @@ body{
 .personaStatus{margin:0 0 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;color:#45435f;line-height:1.45}
 .personaStatus span{flex:1 1 155px}
 .personaStatus button{padding:11px 14px;border-radius:24px;background:#eee8ff;color:#493199;font-weight:700}
-.badgeBefore summary{padding:14px 0;border-bottom:1px solid #dadde5;cursor:pointer;font-weight:700;text-align:left;overflow-wrap:anywhere}
-.editor .earlyArt{display:flex;align-items:center;justify-content:space-between;width:100%;font-size:16px;font-weight:700;padding:10px 0}
-.earlyArt b,.artStatus button{padding:7px 16px;border-radius:20px;color:white;background:#6951ac}
-.earlyArt[aria-checked=false] b{background:#667}
-.editor .artStatus{font-size:14px;padding:12px 0;color:#54418b;line-height:1.5}
-.editor .personaPref{margin:18px 0 6px;border-top:1px solid #e4e6eb;padding:14px 0 0}
-.editor .personaPref button{display:flex;align-items:center;gap:10px;min-height:46px;width:100%;color:#182844;text-align:left;background:none;font-size:16px;padding:0 2px}
-.editor .personaPref button:focus-visible{outline:3px solid #8366df;outline-offset:3px;border-radius:8px}
-.editor .personaPref span{margin-left:auto;font-size:13px;font-weight:600}
-.editor .personaPref i{color:#6650bb;font-size:20px}
-.editor .personaPref b{width:46px;height:27px;border-radius:24px;background:#70798b;padding:3px;box-sizing:border-box}
-.editor .personaPref b:after{content:"";display:block;background:white;border-radius:50%;width:21px;height:21px}
-.editor .personaPref [aria-checked=true] b{background:#563eae}
-.editor .personaPref [aria-checked=true] b:after{transform:translateX(19px)}
-.editor .personaPref p{font-size:14px;line-height:1.48;text-align:left;color:#546070;margin:3px 0 16px}
-@media(prefers-reduced-motion:no-preference){.personaPref b:after{transition:transform .22s}}
+.echoSettings{margin:10px 0 16px;padding:10px 0;border-bottom:1px solid #dddfe7}
+.echoSettings [role=switch]{display:flex;width:100%;align-items:center;gap:10px;color:#262443;font-size:16px;min-height:46px}
+.echoSettings span{margin-left:auto;font-size:14px}
+.echoSettings b{border-radius:20px;width:46px;padding:3px;background:#74788a;box-sizing:border-box}
+.echoSettings b:after{content:"";background:white;width:21px;height:21px;border-radius:50%;display:block;transition:transform .18s}
+.echoSettings [aria-checked=true] b{background:#5840aa}
+.echoSettings [aria-checked=true] b:after{transform:translateX(19px)}
+.bySamarth{text-align:center;font-size:12px;color:#635e73;padding:24px 0 14px}
+.editor .localInfo.saveAccess{border:1px solid #d6cff8;background:linear-gradient(120deg,#ede7ff,#f6f6ff);border-radius:21px;color:#2c234a;padding:20px}
+.saveAccess strong{font-size:17px;letter-spacing:-.03em}
+.saveAccess p{margin:8px 0 15px;line-height:1.5}
+.editor .saveAccess button{background:#372862;color:white;border-radius:24px;padding:12px 19px;text-decoration:none;font-weight:700}
 .editor .pageCheck{margin:14px 0}
 .editor .pageCheck button{display:grid;grid-template-columns:72px 1fr 14px;align-items:center;gap:10px;padding:15px 0;text-align:left;border-bottom:1px solid #e5e9ec;width:100%;overflow-wrap:anywhere;line-height:1.5;font-size:15px}
 .editor .pageCheck button:hover{background:#f7f9fa}
