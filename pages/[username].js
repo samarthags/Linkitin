@@ -70,274 +70,89 @@ const track = (username, event, target) =>
     keepalive: true,
   }).catch(() => {});
 
-const visionRoot = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
-const modelsRoot = "https://storage.googleapis.com/mediapipe-models/";
-async function readPersona(src, signal) {
-  const image = new Image();
-  image.referrerPolicy="no-referrer";
-  image.crossOrigin = "anonymous";
-  image.src = src;
-  await image.decode();
-  signal.throwIfAborted();
-  const input = document.createElement("canvas");
-  const ratio = Math.min(1,1280/Math.max(image.width,image.height));
-  const w = input.width = Math.max(1,Math.round(image.width*ratio));
-  const h = input.height = Math.max(1,Math.round(image.height*ratio));
-  const ctx = input.getContext("2d",{willReadFrequently:true});
-  ctx.drawImage(image,0,0,w,h);
-  
-  try {
-  const moduleURL = visionRoot+"/vision_bundle.mjs";
-  const {FilesetResolver,FaceLandmarker,ImageSegmenter} =
-    await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ moduleURL);
-  const files = await FilesetResolver.forVisionTasks(visionRoot+"/wasm");
-  signal.throwIfAborted();
-  const detector = await FaceLandmarker.createFromOptions(files,{
-    baseOptions:{modelAssetPath:modelsRoot+"face_landmarker/face_landmarker/float16/1/face_landmarker.task"},
-    numFaces:3, minFaceDetectionConfidence:.4, runningMode:"IMAGE"
-  });
-  let faces;
-  try {
-    signal.throwIfAborted();
-    faces = detector.detect(input).faceLandmarks;
-    // Retry distant faces in overlapping crops.
-    if (!faces.length) {
-      const side = Math.round(Math.min(w,h)*.68);
-      const crop = document.createElement("canvas");
-      crop.width = crop.height = side;
-      for(const [x,y] of [[.5,.5],[.5,0],[.5,1],[0,0],[1,0],[0,.5],[1,.5]]) {
-        signal.throwIfAborted();
-        const x0 = Math.round((w-side)*x), y0 = Math.round((h-side)*y);
-        crop.getContext("2d").drawImage(input,x0,y0,side,side,0,0,side,side);
-        faces = detector.detect(crop).faceLandmarks.map(f=>f.map(p=>({
-          x:(x0+p.x*side)/w,y:(y0+p.y*side)/h
-        })));
-        if(faces.length) break;
-      }
-    }
-  } finally { detector.close(); }
-  if (!faces.length) return null;
-  const size = f => Math.hypot((f[10].x-f[152].x)*w,(f[10].y-f[152].y)*h);
-  const face = faces.sort((a,b)=>size(b)-size(a))[0];
-  const pts = face.map(p=>[p.x*w,p.y*h]);
-
-
-  // Run segmentation on a close crop, even when the original is a full-body shot.
-  const span=Math.max(size(face),Math.hypot(pts[234][0]-pts[454][0],pts[234][1]-pts[454][1]));
-  if(span<36)return null;
-  const side=span*2.65;
-  const left=(pts[234][0]+pts[454][0])/2-side/2;
-  const top=(pts[10][1]+pts[152][1])/2-side*.62;
-  const tile=document.createElement("canvas");
-  tile.width=tile.height=640;
-  tile.getContext("2d").drawImage(input,left,top,side,side,0,0,640,640);
-  const anchors=pts.map(([x,y])=>[(x-left)*640/side,(y-top)*640/side]);
-  let mask;
-  try {
-    const segmenter = await ImageSegmenter.createFromOptions(files,{
-      baseOptions:{modelAssetPath:modelsRoot+"image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"},
-      outputCategoryMask:true,outputConfidenceMasks:false,runningMode:"IMAGE"
-    });
-    try {
-      signal.throwIfAborted();
-      const result = segmenter.segment(tile);
-      try {
-        const m = result.categoryMask;
-        mask = {w:m.width,h:m.height,data:m.getAsUint8Array().slice()};
-      } finally { result.close(); }
-    } finally { segmenter.close(); }
-  } catch { signal.throwIfAborted(); }
-  const pixels=tile.getContext("2d").getImageData(0,0,640,640).data;
-  const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
-  const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)];
-  const sample=(x,y)=>{
-    const i=4*(Math.round(y)*640+Math.round(x));
-    return [pixels[i],pixels[i+1],pixels[i+2]];
-  };
-  const avg=c=>(c[0]*.3+c[1]*.6+c[2]*.1);
-  const color=(c,tint,mix)=>"rgb("+c.map((v,i)=>Math.round(v*(1-mix)+tint[i]*mix)).join(",")+")";
-  const cheeks=[50,280,101,330,205,425,4,197].map(i=>sample(...anchors[i])).filter(c=>avg(c)>18&&avg(c)<249);
-  if(!cheeks.length)return null;
-  const skin=[0,1,2].map(i=>median(cheeks.map(c=>c[i])));
-  const light=avg(skin);
-  const mono=Math.max(...skin)-Math.min(...skin)<10;
-  let below=0,fringe=0,hair=[],accessories=0;
-  if(mask){
-    const jaw=anchors[152][1], brow=anchors[9][1], eye=anchors[168][1];
-    for(let y=0;y<640;y+=4)for(let x=0;x<640;x+=4){
-      const kind=mask.data[Math.floor(y*mask.h/640)*mask.w+Math.floor(x*mask.w/640)];
-      if(kind===1){
-        if(y>jaw-25)below++;
-        if(y>brow&&y<eye&&Math.abs(x-320)<73)fringe++;
-        hair.push(sample(x,y));
-      }
-      if(kind===5&&Math.abs(y-eye)<32&&Math.abs(x-320)<100)accessories++;
-    }
-  }
-  const hc=hair.length>90 ? [0,1,2].map(i=>median(hair.map(c=>c[i]))) : [35,32,52];
-  const eyeShade=[159,386,145,374,160,385].map(i=>avg(sample(...anchors[i])));
-  const chin=[176,400,148,377,175].map(i=>avg(sample(...anchors[i])));
-  return {
-    skin:color(skin,[255,180,140],mono ? .38:.24),
-    hair:color(hc,[29,25,51],.45),
-    style:below>125?"long":fringe>30?"fringe":hair.length>2650?"curl":"part",
-    shades:accessories>46&&median(eyeShade)<light*.6,
-    glasses:accessories>46,
-    beard:median(chin)<light*.48&&light>65,
-    width:clamp(Math.abs(anchors[454][0]-anchors[234][0])/245+.12,.92,1.08),
-    smile:anchors[14][1]-anchors[13][1]>5
-  };
-  } catch {return null}
-}
-
-const personaTopics=[
-  ["code",/cod(er|ing|e)|developer|software|programming|websites?|javascript|python|react\b|full.stack/],
-  ["art",/drawing|paint|sketch|design|illustrat|\bart(ist)?\b/],
-  ["volley",/volley/],["cricket",/cricket|\bipl\b/],["ball",/football|basketball|soccer|sport/],
-  ["camera",/photo|camera|film|editing|editor|videograph/],
-  ["game",/game|gaming|esports/],["music",/music|singer|guitar|piano|dj\b|songs?|danc/],
-  ["book",/read|writing|book|author|student|study|learn/],
-  ["travel",/travel|explor|tour|trek|hiking/],["fitness",/fitness|gym|training|workout/],
-  ["growth",/business|founder|entrepreneur|marketing|invest/],["coffee",/coffee|tea\b|cafe/]
-];
-
-function Charm({type}){
-  const ink="#25203e", white="#fff8e9", mint="#83dfc7", pink="#ff896f", purple="#ab9afa";
-  const ball=<><circle r="25" fill={white}/><path d="M0 0Q-8-15 6-24M0 0Q-10 15-25 8M0 0Q17 0 19 16M-8-23Q-20-8-12 10M-20 15Q-6 24 11 10M6-14Q22-12 25 0" fill="none"/></>;
-  const icons={
-    code:<><rect x="-30" y="-21" width="60" height="42" rx="10" fill={ink}/><path d="M-12-7l-8 7 8 7M12-7l8 7-8 7M4-12l-8 24" fill="none" stroke={mint} strokeWidth="4"/></>,
-    art:<><path fill={white} d="M-8 25C-34 20-32-14-11-23S33-12 26 5C22 15 4 0 4 14Q5 28-8 25Z"/>{[[-16,6,pink],[-12,-9,purple],[1,-15,mint],[14,-8,"#ffc949"]].map(([x,y,c])=><circle key={x} cx={x} cy={y} r="5" fill={c} stroke="none"/>)}
-    <path d="M-1 21L22-14L28-8L3 24Z" fill="#ffc956"/><path d="M22-14Q18-22 32-28Q34-7 28-8Z" fill={pink}/></>,
-    volley:ball,ball,cricket:<><circle r="23" fill={pink}/><path d="M-9-21L9 21M-14-18L4 22" stroke={white}/></>,
-    camera:<><path fill={purple} d="M-26-14H-12L-8-21H8L12-14H26V19H-26Z"/><circle r="12" fill={ink}/><circle cx="-3" cy="-3" r="5" fill={mint}/><path d="M16-7h4"/></>,
-    game:<><path fill={purple} d="M-20-16Q-27-15-30 12Q-29 28-13 12H13Q32 28 30 12Q27-16 19-16Z"/><path d="M-20-2h12m-6-6V4" strokeWidth="4"/><circle cx="12" r="3" fill={pink}/><circle cx="20" cy="-6" r="3" fill={white}/></>,
-    music:<path fill={pink} d="M-13-17L19-24V9A10 8 0 1 1 12 1V-12L-6-8V17A10 8 0 1 1-13 9Z"/>,
-    book:<><path fill={white} d="M0-15Q-10-22-26-19V16Q-8 13 0 20Q9 13 26 16V-19Q11-22 0-15V20Z"/><path d="M9-19v17l5-5 5 5v-18" fill={pink}/></>,
-    travel:<path fill={mint} d="M-29-2L29-24L10 25L0 6L22-18L-6 3Z"/>,
-    fitness:<><path strokeWidth="7" d="M-28 0H28"/>{[-19,19].map(x=><rect key={x} x={x-6} y="-18" width="12" height="36" rx="4" fill={pink}/>)}</>,
-    growth:<><path strokeWidth="9" stroke={mint} d="M-16 20V12M0 20V3M16 20V-7"/><path fill="none" d="M-22 0l16-14 7 5 20-15m-11 0h11v11"/></>,
-    coffee:<><path d="M10-7Q35-11 23 8L12 11" fill="none"/><path d="M-20-10H15Q16 23-3 21Q-21 20-20-10" fill={pink}/><path strokeWidth="3" d="M-6-17l2-8M3-17l2-8"/></>,
-    star:<path fill="#ffd273" d="M0-28L8-9L28-7L13 6L18 25L0 15L-18 25L-13 6L-28-7L-8-9Z"/>
-  };
-  return <g stroke={ink} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round">{icons[type]}</g>
-}
-
-function Persona({user,active}){
-  const seed=Array.from(user.username).reduce((a,c)=>(31*a+c.codePointAt(0))>>>0,0);
-  const [face,setFace]=useState(null),[busy,setBusy]=useState(!!user.avatar);
-  const [wave,setWave]=useState(0),[happy,smile]=useState(false);
-  const [wink,setWink]=useState(false);
-  const timer=useRef(null),tap=useRef(0);
-  const svg=useRef(null);
+function Persona({user}){
+  const [state,setState]=useState({});
+  const [busy,setBusy]=useState("status");
+  const [issue,report]=useState("");
+  const [style,pick]=useState("cel");
+  const [allowed,permit]=useState(false);
+  const [split,slide]=useState(0);
+  const [broken,setBroken]=useState(false);
+  const [originalLost,lose]=useState(false);
+  const [ready,show]=useState(false);
+  const [retry,reload]=useState(0);
+  const name=user.username;
+  const url="/api/persona?username="+encodeURIComponent(name);
+  const rev=state.draft||state.live;
+  const original=user.avatar&&!originalLost;
+  const preview=state.draft?"draft":"live";
+  const image=rev?url+"&action="+preview+"&revision="+encodeURIComponent(rev):user.avatar;
   useEffect(()=>{
-    if(!user.avatar)return;
-    const ctrl=new AbortController();
-    const stop=setTimeout(()=>{ctrl.abort();setBusy(false)},22000);
-    readPersona(user.avatar,ctrl.signal).then(f=>{if(!ctrl.signal.aborted)setFace(f)}).catch(()=>{}).finally(()=>{
-      clearTimeout(stop);if(!ctrl.signal.aborted)setBusy(false);
-    });
-    return ()=>{ctrl.abort();clearTimeout(stop)};
-  },[user.avatar]);
-  useEffect(()=>()=>clearTimeout(timer.current),[]);
-  function greet(){
-    const now=Date.now();
-    setWink(now-tap.current<430);tap.current=now;
-    smile(true);setWave(v=>v+1);
-    clearTimeout(timer.current);timer.current=setTimeout(()=>{smile(false);setWink(false)},1650);
+    const controller=new AbortController();
+    fetch(url+"&action=status",{signal:controller.signal,cache:"no-store"}).then(r=>{
+      if(!r.ok)throw Error();return r.json()
+    }).then(v=>{if(!controller.signal.aborted)setState(v)})
+      .catch(()=>{if(!controller.signal.aborted)report("Couldn’t load Persona. Check the connection and try again.")})
+      .finally(()=>{if(!controller.signal.aborted)setBusy("")});
+    return ()=>controller.abort()
+  },[url,retry]);
+  async function run(action){
+    if(busy)return;
+    report("");setBusy(action);
+    try{
+      const response=await fetch("/api/persona",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({username:name,action,style,consent:allowed,revision:action==="remove"?state.live:state.draft})});
+      const next=await response.json();
+      if(!response.ok)throw Error(next.error||"Please try again.");
+      setState(next);slide(0);permit(false);show(false);setBroken(false);
+    }catch(e){report(e.message||"Please try again.")}
+    finally{setBusy("")}
   }
-  const full=[user.interests?.role,user.aboutme].join(" ").toLowerCase();
-  const topics=personaTopics.filter(([,rx])=>rx.test(full)).map(([k])=>k);
-  if(user.favSong&&!topics.includes("music"))topics.push("music");
-  const charms=Array.from(new Set([...topics,"star","coffee","travel"])).slice(0,3);
-  const f=face||{skin:["#e8a479","#bb7554","#ffcfac","#94583e"][seed%4],hair:["#332842","#384166","#623838"][(seed>>3)%3],style:["part","curl","fringe","long"][(seed>>5)%4],glasses:seed%5===0,width:1};
-  const ink="#211e37", peach="#ff8975", vanilla="#fff9e9", hair=f.hair;
-  const accent=["#87dfc9","#ffc069","#b9a5ff","#ff998b"][seed%4];
-  const awake=happy||f.smile;
-  const code=topics.includes("code"),art=topics.includes("art");
-  const path={
-    fringe:"M116 146Q99 91 137 62L129 55L174 51Q214 15 251 48L277 41L271 60Q313 86 284 165L265 133L255 150L248 117Q232 147 197 152L207 126Q185 144 157 147L166 122L139 154L136 134L120 172Z",
-    part:"M119 173Q88 123 121 86L107 89Q112 61 164 48L155 35Q200 26 230 51Q273 35 292 84L303 81Q309 126 279 164L263 133Q245 125 228 87Q207 127 159 128L171 111Q152 126 139 125L133 156Z",
-    curl:"M121 167Q96 152 104 128Q79 98 111 85Q104 53 139 57Q150 27 176 43Q196 13 221 43Q255 23 267 56Q298 53 293 84Q321 106 294 128Q303 149 278 167L268 130Q244 148 232 119Q209 151 190 125Q163 149 153 124Q147 139 133 135Z",
-    long:"M116 181Q83 54 180 40Q268 21 288 101Q304 167 282 234L263 208L267 143Q220 128 207 83Q190 126 131 141L135 210L117 226Z"
-  }[f.style];
-  const move=e=>{
-    if(!svg.current||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-    const r=svg.current.getBoundingClientRect();
-    svg.current.style.setProperty("--dx",((e.clientX-r.left)/r.width-.5)*8+"px");
-    svg.current.style.setProperty("--dy",((e.clientY-r.top)/r.height-.5)*6+"px");
-  };
-  return <figure className="magicPrint persona" data-mode={busy?"drawing":face?"photo":"original"}>
-    <button type="button" className="stage" onClick={greet} aria-label={"Wave to "+user.name+". Tap twice for a smile."} onPointerMove={move}
-      onPointerLeave={()=>{svg.current?.style.removeProperty("--dx");svg.current?.style.removeProperty("--dy")}}>
-      <svg ref={svg} viewBox="0 0 400 394" aria-hidden="true" stroke={ink} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round">
-        <circle cx="200" cy="195" r="158" fill={accent} opacity=".27" stroke="none"/>
-        <circle cx="200" cy="195" r="168" fill="none" stroke="currentColor" strokeWidth="1" opacity=".19" strokeDasharray="4 9"/>
-        <ellipse cx="200" cy="366" rx="148" ry="12" fill="currentColor" stroke="none" opacity=".09"/>
-        {[[68,66],[342,158],[109,223],[292,50],[32,235],[356,311]].map(([x,y],i)=><g key={i} transform={"translate("+x+" "+y+")"}><path className="sparkInk" style={{animationDelay:i*.28+"s"}} d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" fill={i%2?ink:vanilla} strokeWidth="1.4"/></g>)}
-        {f.style==="long"&&<path d="M113 117Q115 210 85 248Q115 306 200 297Q292 299 317 245Q290 222 287 110Z" fill={hair}/>}
-        <g className="breatheInk">
-          <path d="M141 254Q111 219 155 216H249Q291 226 257 254Q306 266 305 344H96Q91 276 141 254Z" fill="#383456"/>
-          <path d="M123 237Q189 274 195 309L177 344H99Q99 272 141 254Z" fill="#504b77" stroke="none"/>
-          <path d="M155 236L200 279L245 236" fill={accent}/>
-          <path d="M180 248V217H220V248Q201 273 180 248" fill={f.skin}/>
-          <path d="M153 267L150 298M245 266L250 301" stroke={vanilla} strokeWidth="4"/>
-          <g transform={"translate(200 165) scale("+f.width+" 1) translate(-200 -165)"}>
-            <path fill={hair} d="M119 175Q92 63 197 61Q308 46 280 184L253 215H142Z"/>
-            {[0,1].map(i=><g key={i} transform={i?"translate(400 0) scale(-1 1)":""}>
-              <ellipse cx="126" cy="178" rx="17" ry="21" fill={f.skin}/><path d="M118 174q6-7 12 6" fill="none" stroke="#ad534c" strokeWidth="2"/>
-            </g>)}
-            <path fill={f.skin} d="M128 128Q135 66 201 68Q273 68 272 142L269 184Q267 223 210 239Q201 242 190 239Q137 225 131 187Z"/>
-            <path d="M130 147Q149 111 207 107Q250 100 272 157L270 180Q237 126 155 147L136 177L140 209Q127 191 130 147" fill="#803743" opacity=".16" stroke="none"/>
-            {[0,1].map(i=><g key={i} transform={i?"translate(400 0) scale(-1 1)":""}>
-              <ellipse cx="152" cy="191" rx="13" ry="6" fill="#ec6660" opacity=".38" stroke="none"/>
-              <path d="M146 148Q162 140 176 147" stroke={ink} strokeWidth="4.5" fill="none"/>
-              <g transform="translate(164 169)">
-                {wink?<path d="M-14 3Q-2-12 12 2" strokeWidth="5" fill="none"/>:<g className="blinkInk">
-                  <path d="M-17-1Q-9-22 9-10Q18-3 11 10Q2 17-11 11Z" fill="white" stroke="none"/>
-                  <g className={i?"irisInk mirrored":"irisInk"}>
-                    <ellipse rx="10" ry="13" fill="#43304c" strokeWidth="2"/>
-                    <ellipse cy="7" rx="7" ry="4" fill="#be7856" stroke="none"/>
-                    <circle r="6" cy="-2" fill={ink} stroke="none"/><circle r="4" cx="-4" cy="-6" fill="white" stroke="none"/><circle r="1.8" cx="5" cy="4" fill="white" stroke="none"/>
-                  </g>
-                  <path d="M-20-8L-16-4Q-6-20 10-10" strokeWidth="4" fill="none"/>
-                </g>}
-              </g>
-            </g>)}
-            <path d="M199 179l-3 6 5 1" stroke="#873e36" opacity=".63" strokeWidth="2" fill="none"/>
-            {f.beard&&<path fill={hair} stroke="none" opacity=".65" d="M132 177Q152 220 175 214Q200 226 225 214Q250 220 268 177Q268 223 200 240Q133 222 132 177"/>}
-            {awake?<><path d="M183 201Q200 205 217 201Q214 219 200 219Q186 219 183 201" fill="#782f44"/><path d="M192 214Q200 208 208 214Q201 221 192 214" stroke="none" fill={peach}/></>:<path d="M187 204Q200 214 213 203" fill="none"/>}
-            {f.glasses&&<g fill={f.shades?ink:"none"}><rect x="136" y="148" width="53" height="40" rx="15"/><rect x="211" y="148" width="53" height="40" rx="15"/><path d="M189 160Q200 155 211 160M129 157h7M264 157h7"/><path d="M145 162l7-7M220 162l7-7" stroke="white" opacity=".7"/></g>}
-            <g className="hairInk">
-              <path d={path} fill={hair}/>
-              <path d="M127 96Q150 57 206 57L190 67Q165 67 127 96M216 60Q248 55 272 94L244 76Z" fill="white" opacity=".14" stroke="none"/>
-              <path d="M136 99l13-9m-3 12 9-6" stroke="white" opacity=".35" strokeWidth="3"/>
-            </g>
-          </g>
-          {topics.includes("music")&&<g fill={accent}><path d="M119 176C71 2 328 2 281 176" fill="none" stroke={ink} strokeWidth="9"/><rect x="98" y="145" width="27" height="57" rx="13"/><rect x="275" y="145" width="27" height="57" rx="13"/></g>}
-        </g>
-        <g key={wave} className={happy?"waveInk":"restInk"}>
-          <path d="M285 333Q318 307 315 249" stroke={ink} strokeWidth="44" fill="none"/><path d="M285 333Q318 307 315 249" stroke="#504b77" strokeWidth="37" fill="none"/>
-          <path d="M303 249C292 235 282 220 289 217Q294 214 300 223L296 202Q296 192 304 196L311 215L311 193Q316 184 321 193L322 215L330 198Q337 193 339 202L333 220L342 212Q352 211 347 224L329 251Z" fill={f.skin}/>
-          <path d="M304 225Q318 222 321 234" fill="none" strokeWidth="2"/>
-          <rect x="296" y="243" width="40" height="16" rx="5" fill={accent}/>
-        </g>
-        <path d="M32 350H368" strokeWidth="5"/>
-        {code?<g>
-          <path d="M115 346L100 279Q99 269 109 269H269Q277 269 276 278L263 346Z" fill="#9189d9"/>
-          <path d="M105 278L116 339H141L131 278Z" fill="white" opacity=".17" stroke="none"/>
-          <rect x="99" y="341" width="182" height="10" rx="5" fill="#cac9f6"/>
-          <path d="M178 298l-10 8 10 8M200 298l10 8-10 8M192 294l-6 23" fill="none" stroke={vanilla} strokeWidth="5"/>
-        </g>:<g><path d="M89 344Q133 303 193 325Q255 305 290 344V350H91Z" fill={vanilla}/><path d="M193 325v24M112 341l41-8m72 1 36 5" fill="none"/><ellipse cx="139" cy="325" rx="26" ry="14" fill={f.skin}/></g>}
-        {art?<g><path d="M59 320L41 256M68 320L79 249M66 320L61 268" strokeWidth="7"/><path d="M73 249L81 231L85 250Z" fill="#ffb855"/><path d="M45 300H86L81 349H51Z" fill={peach}/><path d="M57 320h16" stroke={vanilla}/></g>:<g><path d="M56 315Q24 309 37 330L57 335" fill="none"/><path d="M47 305H87Q91 351 68 350Q46 351 47 305" fill={accent}/><path d="M62 295q-8-9 1-18" strokeWidth="3" fill="none"/></g>}
-        {[[58,157,-13],[339,92,13],[343,336,11]].map(([x,y,r],i)=><g key={i} transform={"translate("+x+" "+y+") rotate("+r+")"}><g className="floatInk" style={{animationDelay:-i*1.2+"s"}}><Charm type={charms[i]}/></g></g>)}
-      </svg>
-    </button>
-    <figcaption><strong>✦ Persona</strong><span>Fraame/{user.username}</span>
-      <small role="status">{busy?"Sketching…":wink?"Hey!":happy?"Hello!":"Tap to wave"}</small>
+  const hasArt=image&&!broken&&(rev||original);
+  const filter="print-"+name;
+  return <figure className="magicPrint edition">
+    <svg width="0" height="0" style={{position:"absolute"}} aria-hidden="true">
+      <filter id={filter} colorInterpolationFilters="sRGB">
+        <feGaussianBlur stdDeviation="1.45" result="base"/>
+        <feComponentTransfer in="base" result="colour">
+          {["R","G","B"].map(k=>{const Channel="feFunc"+k;return <Channel key={k} type="discrete" tableValues=".065 .14 .23 .34 .44 .55 .68 .79 .89 .98"/>})}
+        </feComponentTransfer>
+        <feConvolveMatrix in="base" order="3" kernelMatrix="0 -1 0 -1 4 -1 0 -1 0" preserveAlpha="true" result="edges"/>
+        <feColorMatrix in="edges" values="0 0 0 0 .08 0 0 0 0 .06 0 0 0 0 .16 .5 1 .5 0 -.08" result="ink"/>
+        <feComposite in="ink" in2="colour" operator="over"/>
+      </filter>
+    </svg>
+    {hasArt?<div className="proof" style={{"--split":split+"%"}}>
+      <img key={image} className="render" src={image} alt={(rev?"Anime portrait of ":"Print of ")+user.name}
+        onLoad={()=>show(true)} onError={()=>{setBroken(true);report("Artwork unavailable. Reload Persona.")}}
+        style={{filter:rev?"none":"url(#"+filter+")"}}/>
+      {original&&<><img className="source" src={user.avatar} onError={()=>lose(true)} alt=""/>
+        <span className="seam" aria-hidden="true"><b>‹ ›</b></span>
+        <input className="compare" type="range" min="0" max="100" value={split} aria-label="Show original photograph" aria-valuetext={split+"% original"} onChange={e=>slide(Number(e.target.value))}/>
+      </>}
+      {busy==="generate"&&<div className="scan" aria-hidden="true"/>}
+    </div>:<div className="monogram">{Array.from(user.name||name)[0]}</div>}
+    <figcaption><strong>✦ Persona</strong><span>Fraame/{name}</span>
+      <small>{!hasArt?"":state.draft?"Private preview":state.live?"AI illustration":"Photo print"}</small>
     </figcaption>
-  </figure>;
+    {hasArt&&original&&<button type="button" className="reveal" onClick={()=>slide(split>0?0:100)}>{split>0?"Show artwork":"Drag to compare · View original"}</button>}
+    <div className="notice" role="status">{busy==="generate"?"Drawing your portrait… Keep this tab open.":busy==="status"?"Loading Persona…":busy?"Saving…":issue}</div>
+    {issue&&!busy&&<button className="reveal" type="button" onClick={()=>{setBroken(false);report("");reload(n=>n+1)}}>Reload Persona</button>}
+    {state.owner&&<div className="studio">
+      {state.draft?<><p>Only you can see this draft. It expires in 24 hours.</p>
+        <button type="button" disabled={!!busy||!ready||broken} onClick={()=>run("publish")}>Publish portrait</button>
+        <button type="button" disabled={!!busy} onClick={()=>run("discard")}>Discard draft</button></>:
+        state.enabled?<><h3>{state.live?"Try another style":"Create your Persona"}</h3>
+        <div className="choices">{[["cel","Anime"],["ink","Manga"],["wash","Watercolour"]].map(([id,label])=>
+          <button type="button" key={id} aria-pressed={style===id} disabled={!!busy} onClick={()=>pick(id)}>{label}</button>)}</div>
+        <label><input type="checkbox" checked={allowed} disabled={!!busy} onChange={e=>permit(e.target.checked)}/>
+          <span>{user.avatar?"I have consent from everyone pictured to send this photo and interest themes to Cloudflare Workers AI for illustration and to share the result.":"Create a fictional character using my interest themes with Cloudflare Workers AI."} I’ll review the private draft before publishing.</span></label>
+        <button type="button" disabled={!allowed||!!busy} onClick={()=>run("generate")}>Generate private preview</button>
+        </>:<p>Cloudflare Workers AI generation hasn’t been configured.</p>}
+      {state.live&&!state.draft&&<button type="button" disabled={!!busy} onClick={()=>{if(window.confirm("Remove your published portrait?"))run("remove")}}>Remove published portrait</button>}
+    </div>}
+  </figure>
 }
-
 function ProfilePanel({ user, children }) {
   const enabled = user.sponsorEnabled ?? Boolean(user.sponsorAmount);
   const tabs = [["Home","fa-house"],["Persona","fa-face-smile"]];
@@ -1265,36 +1080,36 @@ body{background:var(--soft);color:var(--toneInk)}
 #__next .profile .supportSheet .payReady{border:0;margin:5px auto}
 .profile .identity h1 .glyph{display:inline-block;transform-origin:50% 85%}
 .profile .identity h1 .word{white-space:normal}
-.profile .content .persona{padding-top:10px}
-.profile .persona .stage{margin:auto;display:block;background:none;padding:0;border:none;color:inherit;width:min(100%,470px,68svh);touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.profile .persona .stage svg{display:block;width:100%;overflow:visible;height:auto}
-.profile .persona figcaption small{margin-left:auto;font-size:11px;color:var(--sub);white-space:nowrap}
-.profile .persona figcaption span{overflow-wrap:anywhere;min-width:0}
-.persona .waveInk,.persona .restInk{transform-origin:282px 321px}
-.persona .restInk{transform:rotate(9deg)}
-.persona .hairInk{transform-origin:201px 76px}
-.persona .breatheInk{transform-origin:200px 345px}
-.persona .irisInk{transition:transform .22s;transform:translate(var(--dx,0px),var(--dy,0px))}
-.persona .irisInk.mirrored{transform:translate(calc(-1 * var(--dx,0px)),var(--dy,0px))}
-@keyframes drawIn{from{opacity:0;transform:translateY(13px) scale(.9)}}
-@keyframes paBlink{0%,42%,47%,100%{transform:scaleY(1)}44%,45%{transform:scaleY(.065)}}
-@keyframes paWave{0%,100%{transform:rotate(9deg)}25%,75%{transform:rotate(-15deg)}50%{transform:rotate(18deg)}}
-@keyframes paBreathe{50%{transform:scaleY(1.017)}}
-@keyframes paFloat{50%{transform:translateY(-7px) rotate(-6deg)}}
-@keyframes paHair{50%{transform:rotate(-1.4deg)}}
-@keyframes paSpark{50%{opacity:.5;transform:scale(.6) rotate(40deg)}}
+.profile .content .edition{padding-top:20px;min-width:0}
+.edition .proof{position:relative;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:1;mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 5%,#000 93%,transparent)}
+.edition .proof img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;pointer-events:none;border-radius:0}
+.edition .source{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.edition .seam{pointer-events:none;position:absolute;top:0;bottom:0;width:2px;left:var(--split);background:white;box-shadow:0 0 6px #0003}
+.edition .seam b{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);background:white;color:#241e38;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font:700 19px system-ui;white-space:pre}
+#__next .edition .proof .compare{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.edition .proof:focus-within{outline:3px solid var(--toneAccent);outline-offset:-4px}
+.edition .monogram{display:grid;place-items:center;min-height:180px;font-size:100px;font-weight:900;background:radial-gradient(closest-side,var(--soft),transparent)}
+.edition figcaption small{margin-left:auto;color:var(--sub);font-size:11px}
+.profile .edition .reveal,.profile .edition .studio button{background:none;color:inherit;padding:10px 4px;font:650 13px "DM Sans Variable",sans-serif;border:0;min-height:44px;border-radius:24px}
+.profile .edition .reveal{margin:auto;color:var(--sub)}
+.edition .studio{margin-top:14px;border-top:1px solid var(--hairline);padding-top:18px;text-align:center}
+.edition .studio .choices{display:flex;justify-content:center;gap:3px}
+.profile .edition .studio .choices button{padding-inline:3%;font-size:12px}
+.profile .edition .studio button[aria-pressed=true],.profile .edition .studio>button:first-of-type{background:var(--toneInk);color:white}
+.profile .edition .studio>button{width:100%}
+.edition .studio :disabled{opacity:.55;cursor:default}
+.edition .studio label{display:flex;align-items:start;gap:10px;text-align:left;margin:14px 0;cursor:pointer}
+.edition .studio input{flex:none;width:18px;height:18px;accent-color:var(--toneInk)}
+.edition :is(.studio label,.notice,.studio p){font-size:13px;line-height:1.5;color:var(--sub)}
+.edition .studio p{margin-bottom:10px}
+.edition .studio h3{margin:0 0 12px}
 @media(prefers-reduced-motion:no-preference){
- .persona .stage svg{animation:drawIn .6s cubic-bezier(.2,.85,.28,1.2) backwards}
- .persona .blinkInk{animation:paBlink 4.7s infinite}
- .persona .waveInk{animation:paWave 1.5s ease-in-out both}
- .persona .breatheInk{animation:paBreathe 4s ease-in-out infinite}
- .persona .floatInk{animation:paFloat 4s ease-in-out infinite}
- .persona .hairInk{animation:paHair 3s ease-in-out infinite}
- .persona .sparkInk{animation:paSpark 2.5s infinite}
- .persona[data-mode=drawing] .sparkInk{animation-duration:.75s}
+ .edition .scan{position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 28%,#fff9 50%,transparent 72%);animation:painting 2.5s ease-in-out infinite alternate}
+ .edition .render{animation:paintReveal .85s cubic-bezier(.2,.7,.3,1) backwards}
+ @keyframes painting{from{transform:translateY(-60%)}to{transform:translateY(60%)}}
+ @keyframes paintReveal{from{opacity:.25;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
 }
 @media(max-width:355px){.profile .actionRail[data-size="3"] button{font-size:11.5px;gap:3px}}
-
 @keyframes bendIn{0%{opacity:0;transform:translateY(.4em) rotate(9deg)}65%{opacity:1;transform:translateY(-.08em) rotate(-3deg)}100%{transform:none}}
 @keyframes softWave{0%,12%,100%{transform:none}6%{transform:translateY(-.075em) rotate(-2deg)}}
 @media(prefers-reduced-motion:no-preference){
