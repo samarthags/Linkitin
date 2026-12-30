@@ -1,7 +1,7 @@
 import { PLAT } from "../../lib/design";
 // pages/api/track.js — same dedup/fingerprint logic as your original, PLUS:
 // - if the user is in an active duo, feeds combined stats + streak
-// - +10 Itin Score for every unique view (separate from Duo entirely)
+// - +10 Fraame Score for every unique view (separate from Duo entirely)
 
 import clientPromise from "../../lib/mongodb";
 import { bumpDuoStreak } from "../../lib/duo";
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
   const { username, event, target } = req.body || {};
   if (
     typeof username !== "string" ||
-    !/^([a-z0-9_-]){3,24}$/i.test(username) ||
+    !/^([a-z0-9_-]){1,24}$/i.test(username) ||
     !event
   )
     return res.status(400).end();
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
         throw e;
       }
     }
-    // ── Increment the profile's own analytics + Itin Score ──
+    // ── Increment the profile's own analytics + Fraame Score ──
     const inc = {};
     if (event === "social_click") {
       inc["analytics.socialClicks"] = 1;
