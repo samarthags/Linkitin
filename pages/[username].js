@@ -115,9 +115,7 @@ function Echo({user,src,onFail}){
       <span className="echoPrelude" aria-hidden="true">
         <span className="echoIntro">Introducing</span>
         <span className="echoMark">
-          <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round">
-            {[10,24,43,29,14].map((h,i)=><path key={i} d={`M${8+12*i} ${26-h/2}v${h}`} />)}
-          </svg>
+          <i className="fas fa-wave-square" aria-hidden="true"/>
           <strong>Echo</strong><span>Another version of you.</span>
         </span>
       </span>
@@ -137,7 +135,7 @@ function Echo({user,src,onFail}){
         <span className="echoPin pinSound"><i className="fas fa-paper-plane"/></span>
       </span>
     </button>
-    <figcaption className="echoCredit"><b><svg aria-hidden="true" width="19" height="18" viewBox="0 0 24 22" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M2 10v3M7 6v10M12 2v18M17 5v12M22 9v4"/></svg> Echo</b> <span>Fraame/{user.username}</span></figcaption>
+    <figcaption className="echoCredit"><b><i className="fas fa-wave-square" aria-hidden="true"/> Echo</b><span>fraa.me/{user.username}</span></figcaption>
   </figure>;
 }
 function ProfilePanel({ user, children }) {
@@ -271,7 +269,7 @@ function Music({ user }) {
               onClick={() => track(user.username, "spotify_play")}
             >
               <i className="fab fa-spotify" aria-hidden="true" />
-              Open Spotify
+              Play song
             </a>
           </div>
         </div>
@@ -311,6 +309,7 @@ const UPI_APPS = [
 function Sponsor({ user }) {
   const amountField = useRef(null);
   const [showQR, reveal] = useState(false);
+  const [paying,checkout]=useState(false);
 
   const [amount, change] = useState(""),
     [result, set] = useState(null);
@@ -319,7 +318,7 @@ function Sponsor({ user }) {
   const [copied, copyStatus] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
-    if (!valid) return;
+    if (!paying||!valid) return;
     const stop = new AbortController();
     let alive = true;
     const limit = setTimeout(() => {
@@ -365,7 +364,7 @@ function Sponsor({ user }) {
       clearTimeout(limit);
       stop.abort();
     };
-  }, [amount, attempt, valid, user.username]);
+  }, [paying,amount, attempt, valid, user.username]);
   const choose = (v) => {
     if (v !== amount) {
       set(null);
@@ -405,7 +404,8 @@ function Sponsor({ user }) {
   return (
     <section className="supportSheet" aria-labelledby="tipHeading">
         <small className="via">DIRECT UPI</small>
-        <h2 id="tipHeading">Sponsor me</h2>
+        <h2 id="tipHeading">{paying?"Choose how to pay":"Sponsor me"}</h2>
+        {!paying?<form className="tipStep" onSubmit={e=>{e.preventDefault();if(valid)checkout(true)}}>
         <label>
           Enter an amount from ₹10 to ₹1,000
           <span className="rupees">
@@ -418,7 +418,7 @@ function Sponsor({ user }) {
               placeholder="0" style={{width:(Math.max(1,amount.length)+.28)+"ch"}}
               autoComplete="off"
               onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
+                if (e.key === "Enter"&&valid) e.currentTarget.blur();
               }}
               value={amount}
               onChange={(e) => {
@@ -432,9 +432,11 @@ function Sponsor({ user }) {
         <div className="quickTip" role="group" aria-label="Quick amounts">
           {[50,100,250,500].map(v=><button key={v} type="button" aria-pressed={String(v)===amount} onClick={()=>choose(String(v))}>₹{v}</button>)}
         </div>
-        {!valid ? (
-          amount && <p role="alert">Enter ₹10 to ₹1,000 in whole rupees.</p>
-        ) : !result || result.amount !== amount ? (
+        {!valid&&amount&&<p role="alert">Enter ₹10 to ₹1,000 in whole rupees.</p>}
+        <button type="submit" disabled={!valid} className="proceed">Continue{valid?" · ₹"+amount:""}</button>
+        </form>:<div className="tipStep">
+        <button type="button" className="editTip" onClick={()=>{checkout(false);set(null);reveal(false);copyStatus(false);requestAnimationFrame(()=>amountField.current?.focus())}}>‹ Edit amount</button>
+        {!result||result.amount!==amount?(
           <Dots />
         ) : result.error ? (
           <button
@@ -497,7 +499,7 @@ function Sponsor({ user }) {
                 aria-expanded={showQR}
                 onClick={() => {
                   reveal(!showQR);
-                  amountField.current.blur();
+                  amountField.current?.blur();
                 }}
               >
                 <i className="fas fa-qrcode" aria-hidden="true" />
@@ -519,6 +521,7 @@ function Sponsor({ user }) {
             </p>
           </>
         )}
+        </div>}
       </section>
   );
 }
@@ -1154,10 +1157,31 @@ body{background:var(--soft);color:var(--toneInk)}
 @keyframes socialBounce{0%,16%,100%{transform:none}8%{transform:translateY(-3px) rotate(5deg)}}
 @keyframes echoGlint{0%,72%,100%{opacity:0;left:-20%}74%{opacity:.23}92%{opacity:0;left:120%}}
 @media(prefers-reduced-motion:no-preference){
- .profile .hello i,.echoCredit svg{animation:helloGlow 3.5s ease-in-out infinite}
- .profile .socials .soc i,.profile .actionRail [aria-selected=true] i,.profile .pills i{animation:socialBounce 6s var(--delay,0s) infinite}
+ .profile .hello i{animation:helloGlow 3.5s ease-in-out infinite}
+ .profile .socials .soc i{animation:echoEntry .38s calc(.75s + var(--delay,0s)) backwards}
  .revealed .roseDisc{overflow:hidden}
  .revealed .roseDisc:after{content:"";position:absolute;width:19%;height:100%;background:linear-gradient(90deg,transparent,white,transparent);transform:skewX(-22deg);animation:echoGlint 6.4s 1s infinite}
+}
+
+.echoCredit{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.echoCredit b{white-space:nowrap}.echoCredit span{text-align:right}
+.echoMark i{font-size:14cqw;color:var(--toneAccent);margin-bottom:3cqw}
+.profile .sheet .head button.x{background:transparent;box-shadow:none;border:0;backdrop-filter:none;outline:none;-webkit-tap-highlight-color:transparent}
+.profile .sheet .head button.x:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.profile .supportSheet .proceed{color:var(--surface);background:var(--toneInk);border-radius:40px;padding:14px 34px;font-weight:750}
+.profile .supportSheet .proceed:disabled{opacity:.36}
+.profile .supportSheet .editTip{color:var(--toneAccent);font-weight:650;margin-top:0}
+.echoPortrait .sceneOrbit path{stroke-dasharray:5 10;stroke-width:1.6}
+@keyframes driftPin{0%,100%{translate:0 0}45%{translate:4px -8px;rotate:8deg}}
+@keyframes sweepPen{0%{top:2%;opacity:0}16%,78%{opacity:.9}100%{top:98%;opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+ .tipStep{animation:driftIn .36s ease-out both}
+ .revealed .paperFigure:after{content:"";position:absolute;left:3%;width:94%;height:2px;background:linear-gradient(90deg,transparent,var(--toneAccent),white,var(--toneAccent),transparent);opacity:0;animation:sweepPen 1.4s 3.08s ease both}
+ .revealed.seen .paperFigure:after{animation-delay:.46s}
+ .revealed .echoPin{animation:echoEntry .6s var(--arrive,3.4s) backwards,driftPin 1.15s calc(var(--arrive,3.4s) + .6s) ease-out}
+ .revealed .pinTiny{--arrive:4.5s}.revealed .pinRole{--arrive:3.65s}
+ .revealed.seen .echoPin{--arrive:.7s}
+ .revealed.seen .pinSound{--arrive:1s}.revealed.seen .pinTiny{--arrive:1.3s}
 }
 
 @keyframes bendIn{0%{opacity:0;transform:translateY(.4em) rotate(9deg)}65%{opacity:1;transform:translateY(-.08em) rotate(-3deg)}100%{transform:none}}
@@ -1622,7 +1646,7 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
               <button
                 type="button"
                 className="x"
-                onClick={() => sheet.current.close()}
+                onMouseDown={e=>e.preventDefault()} onClick={() => sheet.current.close()}
                 aria-label="Close"
               >
                 ×
