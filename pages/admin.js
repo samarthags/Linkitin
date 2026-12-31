@@ -64,26 +64,42 @@ export default function Admin({gallery=false}){
   useEffect(()=>{if(data){const id=setTimeout(()=>{lock();say("Session locked. Sign in again.")},1800000);return ()=>clearTimeout(id)}},[!!data]);
   useEffect(()=>{if(note){const timer=setTimeout(()=>say(""),6000);return ()=>clearTimeout(timer)}},[note]);
   const update=(k,v)=>edit({...user,[k]:v});
-  const use=data?.usage, rows=data?.rows||[], chosen=rows.filter(r=>picked.includes(key(r)));
+  const [unused,onlyUnused]=useState(false);
+  const use=data?.usage, rows=(data?.rows||[]).filter(r=>!gallery||!unused||(!r.linked.length&&r.name.startsWith("linkitin/"))), chosen=rows.filter(r=>picked.includes(key(r)));
+  function summary(c){
+    return "Cloudinary: "+c.deleted+" deleted."+(c.shared?" "+c.shared+" shared, kept.":"")+(c.absent?" "+c.absent+" already missing.":"")+(c.review?" "+c.review+" changed, kept.":"")+(c.pending?" "+c.pending+" pending.":"")+(c.error?" "+c.error:"");
+  }
+  function retry(){
+    if(!window.confirm("Retry pending Cloudinary deletions? Shared files will be kept."))return;
+    run(async()=>{
+      const result=await request("retryCleanup");
+      metrics(null);await list();say(summary(result.cleanup));
+    });
+  }
   function remove(items){
     if(busy||!items.length)return;
     const links=gallery?new Set(items.flatMap(r=>r.linked)).size:0;
     const target=items.length===1?(gallery?items[0].name:"/"+items[0].username):items.length+(gallery?" images":" profiles");
-    const warning=gallery?(links?links+" linked profile(s) may lose images. ":"")+"Other pages using these files may break. Profiles stay intact.":"This removes owner access, Echo and duos. Cloudinary uploads and the public count stay unchanged.";
+    const warning=gallery?(links?links+" linked profile(s) may lose images. ":"")+"Other pages using these files may break. Profiles stay intact.":"Also delete unshared Fraame uploads from Cloudinary (profile photos and link icons), owner access, Echo and duos. External uses may break. The public count stays unchanged.";
     if(!window.confirm("Permanently delete "+target+"?\n\n"+warning))return;
     run(async()=>{
       let removed=0,unconfirmed=0,problem="";
+      const totals={deleted:0,shared:0,review:0,absent:0,pending:0};
       const step=gallery?24:15;
       for(let i=0;i<items.length;i+=step){
         try{
           const result=await request(gallery?"removeImages":"removeProfiles",{selected:items.slice(i,i+step).map(({id,username,version})=>({id,username,version}))});
           removed+=result.removed.length;
+          if(!gallery&&result.cleanup){
+            for(const k of ["deleted","shared","review","absent","pending"])totals[k]+=result.cleanup[k]||0;
+            if(result.cleanup.error)totals.error=result.cleanup.error;
+          }
           unconfirmed+=result.unconfirmed||0;
           if(unconfirmed)break;
         }catch(e){problem=e.message;break}
       }
       pick([]);edit(null);metrics(null);
-      const msg=removed+" deleted."+(unconfirmed?" "+unconfirmed+" unconfirmed. Check Cloudinary.":"")+(problem?" "+problem:"");
+      const msg=removed+" "+(gallery?"image":"profile")+(removed===1?"":"s")+" deleted."+(gallery?"":" "+summary(totals))+(unconfirmed?" "+unconfirmed+" unconfirmed. Check Cloudinary.":"")+(problem?" "+problem:"");
       if(!removed&&!unconfirmed&&problem){warn(msg);throw Error(msg)}
       try{await list()}catch(e){throw Error(msg+" "+e.message)}
       if(problem||unconfirmed)warn(msg+" Review remaining items.");
@@ -116,13 +132,14 @@ export default function Admin({gallery=false}){
         <button className="danger" onClick={()=>remove([user])}>Delete profile</button>
       </section>:<>
       <h1>{gallery?"Image library":"Profiles"}</h1>
+      {!gallery&&data.pendingImages>0&&<section><b>{data.pendingImages} Cloudinary files pending</b><p>Profiles are gone. Retry up to 24 pending uploads at a time.</p><button onClick={retry}>Retry cleanup</button></section>}
       {!gallery?<div className="stats"><section><small>Stored profiles</small><h2>{data.total.toLocaleString()}</h2>
         <form className="line" onSubmit={e=>{e.preventDefault();run(async()=>{await request("counter",{previous:data.count,count:Number(count)});show({...data,count:Number(count)});say("Public count saved.")})}}>
         <label>Public count<input required type="number" min="0" step="1" value={count} onChange={e=>setCount(e.target.value)}/></label><button className="dark">Save</button></form></section>
         <section><small>Database · data + indexes</small><h2>{size(use.bytes)}</h2>
         {use.limit&&use.bytes!=null&&<progress max={use.limit} value={use.bytes}/>}
         <small>{use.limit?"Budget "+size(use.limit):"Budget not configured"} · Allocated {size(use.allocated)}</small></section></div>:
-        <p>All folders, including older uploads. Links are checked against saved photo and icon URLs. Transformed URLs and external uses may be missed.</p>}
+        <section><label style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" checked={unused} onChange={e=>{pick([]);onlyUnused(e.target.checked)}}/>Show unlinked Fraame uploads only</label><p>Review older photos and icons before deleting. A missing profile match does not rule out use elsewhere.</p></section>}
       <section style={{marginTop:12}}>
         <button onClick={()=>run(async()=>metrics(await request("usage")))}>Check Cloudinary and Echo usage</button>
         {extra?.cloudError&&<p>{extra.cloudError}</p>}
@@ -133,14 +150,14 @@ export default function Admin({gallery=false}){
 
       <form className="line search" onSubmit={e=>{e.preventDefault();run(()=>list(gallery?query.trim():query.trim().toLowerCase()))}}>
         <input aria-label="Search" type="search" placeholder={gallery?"Public ID prefix, e.g. linkitin/":"Username prefix"} maxLength={gallery?150:24} value={query} onChange={e=>search(e.target.value)}/><button className="dark">Search</button></form>
-      <p>{rows.length} {gallery?"images":"profiles"}{loading?" · Loading…":""}</p>
-      <div className="bar"><label><input type="checkbox" disabled={!rows.length||!!issue} checked={!!rows.length&&chosen.length===rows.length} onChange={e=>pick(e.target.checked?rows.map(key):[])}/> Select all</label>
+      <p>{rows.length} {gallery?"image":"profile"}{rows.length===1?"":"s"}{loading?" · Loading…":""}</p>
+      <div className="bar"><label><input type="checkbox" disabled={!rows.length||!!issue||loading} checked={!!rows.length&&chosen.length===rows.length} onChange={e=>pick(e.target.checked?rows.map(key):[])}/> Select all</label>
       <button className="danger" disabled={!chosen.length} onClick={()=>remove(chosen)}>Delete selected ({chosen.length})</button></div>
       {!loading&&!rows.length&&<p>No results. Clear search and try again.</p>}
       <div className={gallery?"gallery":"people"}>{rows.map(r=>gallery?
         <section key={r.id}>{r.src?<a href={r.src} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={r.src} alt={r.name} referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.nextElementSibling.hidden=false}}/><span hidden>Open original ↗</span></a>:<div className="empty">No preview</div>}
         <b>{r.name}</b><small>{r.width} × {r.height} · {r.format} · {r.bytes<1048576?Math.ceil(r.bytes/1024)+" KB":size(r.bytes)}</small>
-        {r.linked.length?<strong>Used by {r.linked.map(n=>"/"+n).join(", ")}</strong>:<small>No direct match</small>}
+        {r.linked.length?<strong>Used by {r.linked.map(n=>"/"+n).join(", ")}</strong>:<small>No profile match</small>}
         <div>{checkbox(r)}<button className="danger" onClick={()=>remove([r])}>Delete</button></div></section>:
         <div key={r.username}>{checkbox(r)}<button className="row" onClick={()=>run(async()=>{edit(await request("get",{username:r.username}));window.scrollTo(0,0)})}><span>{r.name}<small>/{r.username} · {r.itinScore} pts</small></span><em>Edit</em></button><button className="danger" onClick={()=>remove([r])}>Delete</button></div>)}</div>
     </>}</fieldset>
@@ -190,4 +207,5 @@ const css=`
 @media(min-width:650px){.control .gallery{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.control .stats{grid-template-columns:1fr}.control button{padding:9px 10px;font-size:13px}.control .bar label{font-size:13px}.control .gallery{gap:8px}}
 `;
+
 
