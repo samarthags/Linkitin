@@ -157,8 +157,19 @@ const TITLES = [
   ],
 ];
 
-import { roles as ROLES, PLAT, roleInfo } from "../lib/design";
+import { roles as allRoles, PLAT, roleInfo } from "../lib/design";
 import QR from "../components/QR";
+// Interleave the catalogue so every row mixes fields.
+const buckets=new Map();
+for(const role of allRoles){
+  if(!buckets.has(role[2]))buckets.set(role[2],[]);
+  buckets.get(role[2]).push(role);
+}
+const ROLES=[];
+while(buckets.size)for(const [key,rows] of buckets){
+  ROLES.push(rows.shift());
+  if(!rows.length)buckets.delete(key);
+}
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
 const INTERESTS = {
   skills:"React, photography, illustration…",hobbies:"What you enjoy",sports:"Sports you follow",
