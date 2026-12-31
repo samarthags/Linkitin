@@ -64,30 +64,35 @@ export default function Cloudinary(){
   const visible=rows.filter(x=>(x.name+" "+x.folder+" "+x.format).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a,b)=>order==="large"?b.bytes-a.bytes:order==="old"?String(a.created).localeCompare(String(b.created)):String(b.created).localeCompare(String(a.created)));
   const selected=visible.filter(x=>ids.has(x.id));
+  function backupNote(cleared,absent){
+    return [cleared?"Backup requests completed for "+cleared+" image"+(cleared===1?"":"s")+".":"",
+      absent?"Cloudinary found no backup for "+absent+" image"+(absent===1?"":"s")+".":""].filter(Boolean).join(" ");
+  }
   function erase(items){
     if(!items.length||busy||!complete)return;
     const subject=items.length===1?items[0].name:items.length+" images ("+weight(items)+")";
     if(!window.confirm("Permanently delete "+subject+" from "+cloud+"?\n\nThis removes originals, generated copies and all available Cloudinary backup versions. Links on any website may break. This cannot be undone."))return;
     run(async()=>{
-      let count=0,issue="",backups=0;
+      let count=0,issue="",backups=0,absent=0;
       for(let i=0;i<items.length;i+=10){
         report("Deleting "+(i+1)+"–"+Math.min(i+10,items.length)+" of "+items.length);
         try{
           const part=items.slice(i,i+10);
           const r=await api("erase",{confirm:"permanent",selected:part.map(({id,rev})=>({id,rev}))});
-          setPending(r.pending);backups+=r.cleared;count+=r.removed.length;
+          setPending(r.pending);backups+=r.cleared;absent+=r.absent||0;count+=r.removed.length;
           setRows(old=>old.filter(x=>!r.removed.includes(x.id)));
           if(r.removed.length!==part.length){issue="Some originals were not confirmed. Reload before continuing.";finish(false);break}
           if(r.error){issue="Backup removal unconfirmed. "+r.error;break}
         }catch(e){finish(false);issue=e.message;break}
       }
       pick(new Set());
-      say(count+" of "+items.length+" originals deleted. "+backups+" backup requests completed. "+issue);
+      const originals=items.length===1&&count===1?"Original deleted.":count+" of "+items.length+" originals deleted.";
+      say([originals,backupNote(backups,absent),issue].filter(Boolean).join(" "));
     });
   }
   function retry(){
     if(window.confirm("Permanently remove all remaining backup versions for up to 10 previously deleted images?"))run(async()=>{
-      const r=await api("retry",{confirm:"permanent"});setPending(r.pending);say(r.cleared+" backup requests completed. "+r.error);
+      const r=await api("retry",{confirm:"permanent"});setPending(r.pending);say(backupNote(r.cleared,r.absent)+" "+(r.error||(!r.pending?"No requests pending.":"")));
     });
   }
   return <main className="vault">
@@ -148,3 +153,4 @@ const css=`
 .vault footer{margin-top:auto;gap:4px}
 .vault footer a{padding:10px 4px}
 `;
+
