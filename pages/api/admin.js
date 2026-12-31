@@ -38,8 +38,8 @@ async function imageRows(resources,users){
     const docs=await users.find({$or:[{avatar:{$in:urls}},{"links.icon":{$in:urls}}]},
       {projection:{username:1,avatar:1,"links.icon":1}}).toArray();
     for(const doc of docs){
-      for(const url of [doc.avatar,...(doc.links||[]).map(l=>l.icon)]){
-        if(!urls.includes(url))continue;
+      for(const url of [doc.avatar,...(Array.isArray(doc.links)?doc.links:[]).map(l=>l?.icon)]){
+        if(!url||!urls.includes(url))continue;
         if(!refs.has(url))refs.set(url,new Set());
         refs.get(url).add(doc.username);
       }
@@ -52,31 +52,64 @@ async function imageRows(resources,users){
       src:preview?a.secure_url:"",bytes:a.bytes,width:a.width,height:a.height,format:a.format,linked};
   });
 }
+function cloudConfig(){
+  const env=name=>(process.env[name]||"").trim();
+  const cloud_name=env("CLOUDINARY_CLOUD_NAME"),api_key=env("CLOUDINARY_API_KEY"),api_secret=env("CLOUDINARY_API_SECRET");
+  if(!cloud_name||!api_key||!api_secret||!/^[-a-zA-Z0-9_]+$/.test(cloud_name))
+    throw Error("config");
+  return {cloud_name,api_key,api_secret,timeout:12000};
+}
+async function readCloud(path,params={}){
+  const {cloud_name,api_key,api_secret}=cloudConfig();
+  const url=new URL("https://api.cloudinary.com/v1_1/"+cloud_name+"/"+path);
+  url.search=new URLSearchParams(params).toString();
+  const response=await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000),
+    headers:{Authorization:"Basic "+Buffer.from(api_key+":"+api_secret).toString("base64")}});
+  if(!response.ok)throw Object.assign(Error("cloud"),{http_code:response.status});
+  return response.json();
+}
+function cloudIssue(e,stage){
+  const code=Number(e?.error?.http_code||e?.http_code);
+  if(e?.message==="config")return "Check CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in Vercel Production, then redeploy.";
+  if(stage==="profile lookup")return "Could not check profile links in MongoDB. Retry before deleting.";
+  const reason={
+    400:"Invalid request. Clear the search and reload.",
+    401:"Verify that the API key, secret and cloud name belong to the same Cloudinary environment.",
+    403:"This key lacks permission. Check Cloudinary Admin API access for this operation.",
+    404:"Cloud or asset unavailable. Check the cloud name and reload.",
+    420:"API limit reached. Wait for the quota to reset.",
+    429:"API limit reached. Wait for the quota to reset."
+  }[code]||((e?.name==="TimeoutError"||code===499)?"Request timed out.":"Could not reach the service or read its response.");
+  return "Cloudinary "+stage+(code?" ("+code+")":"")+". "+reason+(stage==="deletion"?" Refresh to verify what was removed.":"");
+}
 async function cloudImages(users,body,res,fail){
-  const options={cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET,timeout:8500};
-  if(!options.cloud_name||!options.api_key||!options.api_secret)return fail(503,"Set all three Cloudinary variables in Vercel and redeploy.");
-  const {v2}=await import("cloudinary");
+  let stage="image listing";
   try{
     if(body.action==="images"){
       const {prefix="",cursor=""}=body;
       if(typeof prefix!=="string"||prefix.length>150||typeof cursor!=="string"||cursor.length>2048)return fail(400,"Check search and refresh.");
-      const result=await v2.api.resources({...options,resource_type:"image",max_results:24,...(cursor?{next_cursor:cursor}:{}),...(prefix?{prefix,type:"upload"}:{direction:"desc"})});
+      const result=await readCloud("resources/image"+(prefix?"/upload":""),{max_results:100,...(cursor?{next_cursor:cursor}:{}),...(prefix?{prefix}:{})});
+      if(!Array.isArray(result.resources))throw Error("response");
+      stage="profile lookup";
       return res.json({rows:await imageRows(result.resources,users),next:result.next_cursor||null});
     }
     const selected=body.selected;
-    if(!Array.isArray(selected)||!selected.length||selected.length>24||selected.some(x=>typeof x?.id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(x.id)))return fail(400,"Select up to 24 images.");
+    if(!Array.isArray(selected)||!selected.length||selected.length>24||selected.some(x=>typeof x?.id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(x.id)))return fail(400,"Choose up to 24 images per request.");
+    stage="verification";
     const ids=[...new Set(selected.map(x=>x.id))];
-    const found=await v2.api.resources_by_asset_ids(ids,options);
-    const rows=await imageRows(found.resources,users);
+    const batches=[];
+    for(let i=0;i<ids.length;i+=10)batches.push(readCloud("resources/by_asset_ids",ids.slice(i,i+10).map(id=>["asset_ids[]",id])));
+    const resources=(await Promise.all(batches)).flatMap(b=>b.resources);
+    stage="profile lookup";
+    const rows=await imageRows(resources,users);
     if(ids.length!==selected.length||rows.length!==ids.length||selected.some(x=>!rows.some(r=>r.id===x.id&&r.version===x.version)))return fail(409,"An image or its usage changed. Refresh before deleting.");
-    const result=await v2.api.delete_resources_by_asset_ids(ids,{...options,invalidate:true});
+    stage="deletion";
+    const {v2}=await import("cloudinary");
+    const result=await v2.api.delete_resources_by_asset_ids(ids,{...cloudConfig(),invalidate:true});
     const removed=rows.filter(r=>result.deleted?.[r.id]==="deleted"||result.deleted?.[r.name]==="deleted").map(r=>r.id);
     return res.json({removed,unconfirmed:ids.length-removed.length});
-  }catch(e){
-    return fail(502,e?.error?.http_code===429?"Cloudinary rate limit reached. Try later.":"Cloudinary could not confirm the request. Refresh and check your API permissions.");
-  }
+  }catch(e){return fail(502,cloudIssue(e,stage))}
 }
-
 export default async function handler(req,res){
   res.setHeader("Cache-Control","private, no-store");
   res.setHeader("X-Frame-Options","DENY");
@@ -154,22 +187,19 @@ export default async function handler(req,res){
     if(action==="session")return res.json({ok:true});
     if(action==="usage"){
       const units=await db.collection("personaUsage").findOne({_id:"flux-units:"+new Date().toISOString().slice(0,10)});
-      let cloud=null;
-      if(process.env.CLOUDINARY_CLOUD_NAME&&process.env.CLOUDINARY_API_KEY&&process.env.CLOUDINARY_API_SECRET){
-        try{
-          const {v2}=await import("cloudinary");
-          const account=await v2.api.usage({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET,timeout:4500});
-          cloud={bytes:account.storage?.usage??null,limit:account.storage?.limit??null,credits:account.credits?.usage??null,creditLimit:account.credits?.limit??null};
-        }catch{}
-      }
-      return res.json({units:units?.n??0,cloud});
+      let cloud=null,cloudError="";
+      try{
+        const account=await readCloud("usage");
+        cloud={bytes:account.storage?.usage??null,limit:account.storage?.limit??null,credits:account.credits?.usage??null,creditLimit:account.credits?.limit??null};
+      }catch(e){cloudError=cloudIssue(e,"usage")}
+      return res.json({units:units?.n??0,cloud,cloudError});
     }
     if(action==="list"){
       const q=String(body.search||"").toLowerCase(),page=body.page??0;
       if(!/^[a-z0-9_-]{0,24}$/.test(q)||!integer(page)||page>100000)return fail(400,"Search by username.");
       const filter=q?{username:{$regex:"^"+q}}:{};
       const [found,total,matched,counter,usage]=await Promise.all([
-        users.find(filter,{projection:fields}).sort({_id:-1}).skip(page*15).limit(15).toArray(),
+        users.find(filter,{projection:fields}).sort({_id:-1}).skip(page*100).limit(100).toArray(),
         users.countDocuments({}),q?users.countDocuments(filter):null,counters.findOne({_id:"profile_count"}),storage(db)]);
       const rows=found.map(u=>({username:u.username,name:u.name,itinScore:u.itinScore||0,version:snapshot(u).version}));
       return res.json({rows,total,matched:matched??total,count:counter?.count??null,usage,page});
@@ -199,4 +229,5 @@ export default async function handler(req,res){
     return res.json(result[1]);
   }catch(e){return fail(e.code===11000?409:503,"Action unavailable. Refresh to check the current state.")}
 }
+
 
