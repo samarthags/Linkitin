@@ -10,7 +10,7 @@ export const config = { maxDuration: 120, api: { bodyParser: {sizeLimit:"2mb"}, 
 import sharp from "sharp";
 const high=process.env.PERSONA_MODEL==="9b";
 const model="@cf/black-forest-labs/flux-2-klein-"+(high?"9b":"4b");
-const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+const account=process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
 const endpoint="https://api.cloudflare.com/client/v4/accounts/"+account+"/ai/run/"+model;
 import { roles } from "../../lib/design";
 const MAX=6*1024*1024;
@@ -36,7 +36,7 @@ async function reference(src){
   return {inlineData:{mimeType,data:Buffer.concat(chunks).toString("base64")}};
 }
 
-function direction(user,redraw,closeup){
+function direction(user,redraw){
   const [,label,icon]=roles.find(([id])=>id===user.interests?.role)||[];
   const note=String(user.aboutme||"").slice(0,500);
   const seed=parseInt(hashToken((user.avatar||String(user._id))+"|"+label).slice(0,8),16)+(redraw?13:0);
@@ -52,18 +52,38 @@ function direction(user,redraw,closeup){
   ];
   const hint=details.find(([re])=>re.test(note))?.[1];
   const prop=({code:"a pocket laptop",camera:"a camera",palette:"a brush",film:"a clapperboard",music:"headphones",gamepad:"a controller"})[icon];
-  const pose=["a sideways hop with both sneakers off the floor and a crooked grin","a mock-serious power stance with one raised eyebrow","turning mid-stride with a delighted double take","standing on tiptoe, leaning to one side in playful disbelief","a little victory dance, knees bent and a cheeky smile","a dramatic bow, one foot pointed forward and a knowing smile"][seed%6];
+  const pose=["a relaxed three-quarter pose","leaning slightly into the frame","one shoulder angled forward","a relaxed upright pose"][seed%4];
   const look=["short tight curls, round glasses, cinnamon jacket","layered bob, teal overshirt and chunky shoes","messy topknot, lilac bomber jacket and freckles","waves, deep brown skin, bright cobalt sweatshirt","copper buzz cut, angular spectacles and denim"][seed%5];
   return [
-    user.avatar?("Create a recognizable portrait of the single main person in image 1. "+(closeup?"Image 1 is the face close-up. Image 2 shows the same person's clothes and hair. ":"")+
-      "Preserve their exact visible face shape, brow spacing, eyelids, nose width, skin tone, asymmetry, hairline, curls, glasses and facial hair. Keep their age and outfit. No beautification or stock anime face."):
-      "Invent one fictional adult character with "+look+".",
-    "Hand-painted editorial caricature. Exaggerate scale, keeping facial proportions true. Huge detailed portrait head, sixty percent of total height, comically tiny clothed body. Ink contours, textured gouache, rich warm highlights. Full figure from hair to shoes centered with clear margins.",
-    !label&&!note&&user.avatar?"Keep the reference pose and expression. No props or embellishments.":"New pose: "+pose+".",
-    label?"Make the character's action read clearly as "+label+".":"",
-    hint||prop?"Interact naturally with "+(hint||prop)+".":"", 
-    "Pure white seamless background, clear continuous dark silhouette. No scenery, extra people, writing, labels, watermarks or logos."
+    user.avatar?"Redraw the person in the reference as one connected waist-up illustrated portrait. Preserve the head tilt, gaze, smile, lips, visible teeth and expression exactly. Keep the person's natural age, complexion, face width, cheek shape, jaw, nose, eye spacing, eyebrow shape, hair parting, hair texture, facial hair, eyewear and outfit colors. Keep hidden eyes hidden.":"Draw one original fictional adult character with "+look+".",
+    "Contemporary 2D animation key art, clean tapered ink lines, soft cel shading, natural facial proportions and smooth skin. Single centered bust, hair fully in frame, head attached to neck and shoulders, torso ending at the waist. Face fills about half the frame. Pure white empty background, crisp silhouette.",
+    label||hint?"Use "+pose+" while keeping the face unchanged.":"",
+    label?"Subtle "+label+" theme in the outfit detail.":"",
+    hint||prop?"Include "+(hint||prop)+" below shoulder level.":"",
+    "No duplicate, inset, extra head, cutaway, caricature, exaggerated features, signature or text."
   ].join(" ");
+}
+// Reject a separate second subject before it can replace a saved portrait.
+function splitFigure(raw,size,queue){
+  const seen=new Uint8Array(size*size);
+  let largest=0,second=0;
+  for(let i=0;i<seen.length;i++){
+    if(seen[i]||!raw[4*i+3])continue;
+    let tail=1;
+    queue[0]=i;seen[i]=1;
+    const add=j=>{
+      if(j>=0&&j<seen.length&&!seen[j]&&raw[4*j+3]){seen[j]=1;queue[tail++]=j}
+    };
+    for(let n=0;n<tail;n++){
+      const k=queue[n];
+      if(k%size)add(k-1);
+      if(k%size<size-1)add(k+1);
+      add(k-size);add(k+size);
+    }
+    if(tail>largest){second=largest;largest=tail}
+    else second=Math.max(second,tail);
+  }
+  return second>size*size*.018&&second>largest*.10;
 }
 // Remove only near-white background connected to the outer edge.
 async function isolatePortrait(data){
@@ -82,6 +102,7 @@ async function isolatePortrait(data){
     const i=queue[n];if(i%size)visit(i-1);if(i%size<size-1)visit(i+1);
     visit(i-size);visit(i+size);
   }
+  if(splitFigure(raw,size,queue))return null;
   if(end<size*size*.1||end>size*size*.94)return null;
   return (await sharp(raw,{raw:{width:size,height:size,channels:4}}).webp({quality:95}).toBuffer()).toString("base64");
 }
@@ -99,7 +120,7 @@ export default async function handler(req,res){
   if(prepare&&(req.body.consent!==true||typeof req.body.photo!=="string"||!badgeOnly&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(req.body.photo)))
     return error(400,"Choose a profile photo first.");
   if(!prepare&&(typeof username!=="string"||!/^[a-z0-9_-]{1,24}$/.test(username)))return error(400,"Invalid profile.");
-  const key=/^[a-f0-9]{32}$/i.test(account||"") && process.env.CLOUDFLARE_API_TOKEN;
+  const key=/^[a-f0-9]{32}$/i.test(account||"") && process.env.CLOUDFLARE_API_TOKEN?.trim();
   try{
     const connection=await client;
     const db=connection.db(process.env.DB_NAME);
@@ -108,7 +129,7 @@ export default async function handler(req,res){
     if(prepare&&!keyId)return error(400,"Invalid upload.");
     if(!prepare&&post&&action==="visibility"){
       const me=await owned(db,req,username,{projection:{_id:1}});
-      if(!me||typeof req.body.visible!=="boolean")return error(403,"Owner access required.");
+      if(!me||typeof req.body.visible!=="boolean")return error(403,"Reopen your dashboard on the domain where you created this profile, or restore access.");
       const changed=await db.collection("users").updateOne({_id:me._id},{$set:{"interests.personaEnabled":req.body.visible}});
       if(!changed.matchedCount)return error(404,"Missing profile.");
       return res.json({visible:req.body.visible});
@@ -131,7 +152,7 @@ export default async function handler(req,res){
       res.setHeader("Content-Type",saved.mimeType);
       return res.end(Buffer.from(saved.data,"base64"));
     }
-    if(!owner)return error(403,"Owner access required.");
+    if(!owner)return error(403,"Reopen your dashboard on the domain where you created this profile, or restore access.");
     if((!user.avatar&&!user.interests?.role)||req.body.consent!==true)return error(400,"Save a profile photo with Echo on first.");
     if(action==="generate"&&count)return res.json({live,count,revision:current.revision});
     if(!prepare&&action!=="generate"&&action!=="regenerate")return error(400,"Invalid action.");
@@ -156,8 +177,6 @@ export default async function handler(req,res){
         {returnDocument:"after",includeResultMetadata:false,upsert:true});
       return row.n<=limit;
     };
-    if(!await reserve("user:"+id,2)||!await reserve("flux-units",9600,high?1550:120))
-      return error(429,"Daily generation limit reached. Try again tomorrow.");
       let ref;
       try{ref=await reference(user.avatar)}catch{return error(422,"Use a JPG, PNG or WebP profile photo uploaded through Fraame.")}
       const form=new FormData();
@@ -177,15 +196,17 @@ export default async function handler(req,res){
             const w=meta.autoOrient?.width||meta.width,h=meta.autoOrient?.height||meta.height;
             const [x,y,r,b]=box.map((n,i)=>Math.floor(n*(i%2?h:w)));
             if(r-x>28&&b-y>28){
-              const crop=await img.extract({left:x,top:y,width:r-x,height:b-y}).resize(512,512,{fit:"inside"}).jpeg({quality:94}).toBuffer();
+              const crop=await img.extract({left:x,top:y,width:r-x,height:b-y}).resize(768,768,{fit:"inside"}).jpeg({quality:94}).toBuffer();
               closeup=true;
-              form.append("input_image_0",new Blob([crop],{type:"image/jpeg"}),"face.jpg");
+              bytes=crop;
             }
           }
-          form.append(closeup?"input_image_1":"input_image_0",new Blob([bytes],{type:"image/jpeg"}),"reference.jpg");
+          form.append("input_image_0",new Blob([bytes],{type:"image/jpeg"}),closeup?"face.jpg":"reference.jpg");
         }catch{return error(422,"Use a smaller JPG, PNG or WebP photo.")}
       }
-      form.append("prompt",direction(user,count,closeup));
+      form.append("prompt",direction(user,count));
+    if(!await reserve("user:"+id,2)||!await reserve("flux-units",9600,high?1550:120))
+      return error(429,"Daily generation limit reached. Try again after 00:00 UTC.");
       const response=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+key},
         body:form,redirect:"error",signal:AbortSignal.timeout(90000)});
       if(!response.ok){
@@ -202,7 +223,7 @@ export default async function handler(req,res){
       const format=(await sharp(Buffer.from(data,"base64"),{limitInputPixels:5000000}).metadata()).format;
       if(!["jpeg","png","webp"].includes(format))return error(422,"Unsupported illustration format.");
       const portrait=await isolatePortrait(data);
-      if(!portrait)return error(422,"The model did not isolate the character. Your existing portrait is unchanged.");
+      if(!portrait)return error(422,"Echo couldn’t separate one clear portrait. Your redraw is still available. Try a closer photo of one person.");
       const image={mimeType:"image/webp",data:portrait};
       if(prepare){
         const result=await records.updateOne({_id:id,lock},{$set:{...image,source,revision:randomUUID()},$unset:{lock:"",until:""}});
@@ -220,6 +241,7 @@ export default async function handler(req,res){
       return res.json({live:next,revision:next,count:count+1});
     }finally{await records.updateOne({_id:id,lock},{$unset:{lock:"",until:""}}).catch(()=>{})}
   }catch(e){
+    if(e.name==="TimeoutError")return error(504,"The illustration took too long. Refresh to check your Echo before retrying.");
     console.warn("Echo request failed",e.name);
     return error(503,"Portrait unavailable right now. Please try later.");
   }
