@@ -1,4 +1,4 @@
-import {fields,teams,socialIssue} from "../lib/profileFields";
+import {socialIssue} from "../lib/profileFields";
 import Head from "next/head";
 import { useEffect, useRef, useState } from "react";
 
@@ -81,7 +81,7 @@ function EchoSettings({profile,onChange}){
   },[visible,username,profile.avatar]);
   async function change(redraw){
     if(busy)return;
-    if(redraw&&!window.confirm("Use your one Echo redraw with your saved photo and badge?"))return;
+    if(redraw&&!window.confirm("Use your one Echo redraw with your saved details?"))return;
     wait(true);report("");
     try{
       if(redraw){
@@ -94,7 +94,7 @@ function EchoSettings({profile,onChange}){
     }catch{report("Couldn’t update Echo. Try again later.")}
     finally{wait(false)}
   }
-  if(visible&&!row?.live)return null;
+  if(visible&&!row?.live&&row?.count!==1)return null;
   return <div className="echoSettings">
     <button type="button" role="switch" aria-label="Show Echo" aria-checked={visible} disabled={busy} onClick={()=>change(false)}>
       <i className="fas fa-wave-square" aria-hidden="true"/><strong>Echo</strong><span>{visible?"On":"Off"}</span><b aria-hidden="true"/>
@@ -102,13 +102,6 @@ function EchoSettings({profile,onChange}){
     {visible&&row?.count===1&&<button className="textBtn" disabled={busy} onClick={()=>change(true)}>Redraw Echo · 1 left</button>}
     {error&&<p role="alert">{error}</p>}
   </div>
-}
-function motif(form){
-  const notes=[form.aboutme,form.bio,...Object.values(form.interests).filter(Array.isArray).flat()].join(" ").toLowerCase();
-  const matches=[["camera",/photogra|camera/],["art",/artwork|draw|sketch|paint/],["game",/gaming|video game|esport/],
-    ["sport",/cricket|football|basketball|volley/],["books",/reading|book|poetry/],["travel",/travel|trek|hiking/],
-    ["nature",/garden|nature|plant/],["cinema",/film|cinema|movie/],["code",/coding|programming|developer/]];
-  return form.interests.car?.[0]?.trim()?"car":matches.find(([,rx])=>rx.test(notes))?.[0]||"";
 }
 const KEY = "mws_v6";
 const DRAFT = "fraame_draft";
@@ -137,12 +130,6 @@ const EMPTY = {
   favSongImage: "",
   interests: {
     role: "",
-    hobbies: [],
-    sports: [],
-    car: [],
-    vibes: [],
-    passions: [],
-    skills: [],
   },
 };
 
@@ -171,11 +158,6 @@ while(buckets.size)for(const [key,rows] of buckets){
   if(!rows.length)buckets.delete(key);
 }
 const SOCIALS = Object.entries(PLAT).map(([k, v]) => [k, v[3]]);
-const INTERESTS = {
-  skills:"React, photography, illustration…",hobbies:"What you enjoy",sports:"Sports you follow",
-  car:"Your favourite car",iplTeam:"Choose your team",goals:"What you’re working towards",
-};
-const noteKeys=Object.keys(INTERESTS);
 const TEMPLATES = [
   ["My portfolio", "fas fa-briefcase"],
   ["Shop now", "fas fa-bag-shopping"],
@@ -267,12 +249,6 @@ function normalise(data) {
 
   delete result.location;
   result.dob = result.dob || "";
-  for (const key of Object.keys(INTERESTS)) {
-    if (!Array.isArray(result.interests[key])) {
-      result.interests[key] = [];
-    }
-  }
-
   return result;
 }
 
@@ -896,22 +872,12 @@ function Activity({ stats, saved }) {
           </div>
         ))}
       </dl>
-      {!!Object.keys(apps).length && (
-        <div className="appTotals" aria-label="Clicks by social app">
-          {Object.entries(apps)
-            .sort((a, b) => b[1] - a[1])
-            .map(([k, n]) => (
-              <span key={k} title={PLAT[k]?.[3] || k}>
-                <i
-                  aria-hidden="true"
-                  className={PLAT[k]?.[0] || "fas fa-link"}
-                />
-                <span>{PLAT[k]?.[3] || k}</span>
-                <b>{fmt(n)}</b>
-              </span>
-            ))}
-        </div>
-      )}
+      {Object.keys(apps).length>0&&<dl aria-label="Clicks by social app" className="socialCounts">
+        {Object.entries(apps).sort((a,b)=>b[1]-a[1]).map(([key,n])=><div key={key}>
+          <dt><i aria-hidden="true" className={PLAT[key]?.[0]||"fas fa-link"}/> {PLAT[key]?.[3]||key}</dt>
+          <dd>{fmt(n)}</dd>
+        </div>)}
+      </dl>}
       {!!stats.destinations?.length && (
         <details>
           <summary>Clicks by link</summary>
@@ -942,23 +908,29 @@ export default function Create() {
   const [saved, setSaved] = useState(null);
 
   const prepared=useRef(null);
-  function startEcho(){
-    const photo=form.avatar;
-    if(!photo?.startsWith("data:image/jpeg;")||form.interests.personaEnabled===false||saved?.avatar)return;
-    const role=form.interests.role||"",theme=motif(form);
-    const team=form.interests.iplTeam?.[0]||"";
+  const focus=useRef(null);
+  function detect(photo){
+    if(focus.current?.photo===photo)return focus.current.result;
+    focus.current?.controller.abort();
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),14000);
+    const result=readPersona(photo,controller.signal).catch(()=>null).finally(()=>clearTimeout(timer));
+    focus.current={controller,photo,result};
+    return result;
+  }
+  function startEcho(note=form.aboutme.trim()){
+    const photo=form.avatar||"",role=form.interests.role||"";
+    if(form.interests.personaEnabled===false||(!photo&&!role)||photo&&!photo.startsWith("data:image/jpeg;")||saved?.avatar)return;
     const last=prepared.current;
-    if(last?.photo===photo&&last.role===role&&last.theme===theme&&last.team===team&&Date.now()-last.at<3300000)return last.echoToken;
+    if(last?.photo===photo&&last.role===role&&last.note===note&&Date.now()-last.at<3300000)return last.echoToken;
     try{
       const echoToken=crypto.randomUUID();
-      prepared.current={photo,role,theme,team,echoToken,at:Date.now()};
+      prepared.current={photo,role,note,echoToken,at:Date.now()};
       (async()=>{
-        const signal=new AbortController();
-        const crop=await Promise.race([readPersona(photo,signal.signal).catch(()=>null),new Promise(resolve=>setTimeout(()=>resolve(null),3500))]);
-        signal.abort();
+        const crop=photo?await Promise.race([detect(photo),new Promise(resolve=>setTimeout(()=>resolve(null),7000))]):null;
         if(prepared.current?.echoToken!==echoToken)return;
-        await post("/api/persona",{action:"prepare",echoToken,photo,crop,theme,team,role,consent:true});
-      })().catch(()=>{});
+        await post("/api/persona",{action:"prepare",echoToken,photo,crop,about:note,role,consent:true});
+      })().catch(()=>{if(prepared.current?.echoToken===echoToken)prepared.current=null});
       return echoToken;
     }catch{return undefined}
   }
@@ -1310,7 +1282,7 @@ export default function Create() {
     setError("");
 
     try {
-      const data = await compressImage(file, isLink ? 100 : 820);
+      const data = await compressImage(file, isLink ? 100 : 1152);
 
       if (isLink) {
         setLink((previous) => ({
@@ -1318,6 +1290,7 @@ export default function Create() {
           icon: data,
         }));
       } else {
+        detect(data);
         patch({ avatar: data });
         prepared.current=null;
       }
@@ -1330,49 +1303,21 @@ export default function Create() {
 
   /* AI BIO */
 
-  async function generateBio() {
-    if (
-      (!form.bio.trim() && !form.aboutme.trim() &&
-        !role &&
-        !noteKeys.some((k) => form.interests[k]?.length)) ||
-      busy
-    )
-      return;
-
-    expoFail("");
-    setBusy("bio");
-    setError("");
-
-    try {
-      const data = await post("/api/bio", {
-        role,
-        about: form.bio.trim()||form.aboutme.trim(),
-        interests: Object.fromEntries(
-          noteKeys.map((k) => [
-            k,
-            (form.interests[k] || [])
-              .join(",")
-              .split(",")
-              .map((a) => a.trim())
-              .filter(Boolean),
-          ]),
-        ),
-      });
-
-      if (!data.bio || typeof data.bio !== "string") {
-        throw new Error("No biography received.");
-      }
-
-      patch({
-        aboutme: data.bio.slice(0, 500),
-      });
-    } catch (e) {
-      expoFail(
-        "Expo is unavailable right now. Write your own About me or try again later.",
-      );
-    } finally {
-      setBusy("");
-    }
+  const draftKey=useRef("");
+  async function generateBio(){
+    const note=form.aboutme.trim(),name=form.name.trim();
+    if(busy||(!role&&!note))return;
+    expoFail("");setBusy("bio");setError("");
+    let bio=note||(name && role ? `I’m ${name}, ${/^(?:[aeio]|u(?![ixg]|ni))/i.test(role)?"an":"a"} ${role}.` : name||role),ai=false;
+    try{
+      const data=await post("/api/bio",{name,role,about:note});
+      if(data?.bio?.trim()){bio=data.bio.trim().slice(0,500);ai=data.source==="ai"}
+    }catch{}
+    patch({aboutme:bio});
+    if(!ai)expoFail("Using your details as a draft. You can edit it or try Expo again.");
+    draftKey.current=name+"|"+role+"|"+bio;
+    setBusy("");
+    return bio;
   }
 
   /* CUSTOM LINKS */
@@ -1465,7 +1410,7 @@ export default function Create() {
         name: form.name.trim(),
         aboutme: form.aboutme.trim(),
         bio: "",
-        interests: { ...Object.fromEntries(noteKeys.map(k=>[k,form.interests[k]])),role: form.interests.role, personaEnabled: form.interests.personaEnabled !== false },
+        interests: { role: form.interests.role, personaEnabled: form.interests.personaEnabled !== false },
       };
 
       delete data.location;
@@ -1839,7 +1784,7 @@ export default function Create() {
                   {saved.upiId ? "Manage" : "Set up"}
                 </button>
               </div>
-              {saved.avatar&&<EchoSettings key={saved.username+saved.avatar} profile={saved} onChange={visible=>{
+              {(saved.avatar||saved.interests?.role)&&<EchoSettings key={saved.username+saved.avatar} profile={saved} onChange={visible=>{
                 const next={...saved,interests:{...saved.interests,personaEnabled:visible}};
                 setSaved(next);setForm(next);write(KEY,next);
               }}/>}
@@ -2190,107 +2135,15 @@ export default function Create() {
 
                     <div className="subsection">
                       <h3>About me</h3>
-                      <p className="hint">
-                        Add a few details or write your own introduction. Expo can help you put it into words.
-                      </p>
-                      <div className="noteFields">
-                        {Object.entries(INTERESTS).map(([k, example]) => (
-                          <label key={k}>
-                            <i
-                              aria-hidden="true"
-                              className={
-                                "noteIcon fas fa-" +
-                                ({
-                                  skills: "code",
-                                  hobbies: "palette",
-                                  sports: "football",
-                                  iplTeam: "trophy",
-                                  car: "car",
-                                  
-                                  books: "book-open",
-                                  games: "gamepad",
-                                  places: "map-pin",
-                                  vibes: "sun",
-                                  passions: "heart",
-                                  goals: "bullseye",
-                                }[k] || "pen")
-                              }
-                            />
-                            {fields[k]}
-                            {k==="iplTeam"?<div className="teamField">
-                              <select aria-label="Favourite IPL team" value={form.interests.iplTeam[0]||""} onChange={e=>patchInterest({iplTeam:e.target.value?[e.target.value]:[]})}>
-                                <option value="">No favourite</option>
-                                {Object.entries(teams).map(([id,[name]])=><option key={id} value={id}>{id} · {name}</option>)}
-                              </select>
-                              {teams[form.interests.iplTeam[0]]?.slice(2).map(c=><i key={c} style={{background:c}}/>)}
-                            </div>:
-                            <input
-                              placeholder={example}
-                              maxLength={100}
-                              value={(form.interests[k] || []).join(", ")}
-                              onChange={(e) =>
-                                patchInterest({
-                                  [k]: e.target.value ? [e.target.value] : [],
-                                })
-                              }
-                            />}
-                          </label>
-                        ))}
-                      </div>
-                      <label>
-                        A short note (optional)
-                        <input
-                          value={form.bio}
-                          maxLength={160}
-                          placeholder="What would you like people to know?"
-                          onChange={(e) => patch({ bio: e.target.value })}
-                        />
-                      </label>
-
-                      <button
-                        className="aiButton"
-                        disabled={
-                          Boolean(busy) ||
-                          (!form.bio.trim() && !form.aboutme.trim() &&
-                            !role &&
-                            !noteKeys.some((k) => form.interests[k]?.length))
-                        }
-                        onClick={generateBio}
-                      >
-                        <i className="fas fa-wand-magic-sparkles" />
-
-                        {busy === "bio"
-                          ? "Expo is writing…"
-                          : "Write About me with Expo"}
+                      <p className="hint">Add a line or let Expo start with your name and badge.</p>
+                      <textarea aria-label="About me" rows={3} maxLength={500} readOnly={busy==="bio"}
+                        value={form.aboutme} placeholder="I build small apps after class…"
+                        onChange={e=>{expoFail("");patch({aboutme:e.target.value})}}/>
+                      <p className="characterCount">{form.aboutme.length}/500</p>
+                      <button type="button" className="aiButton" disabled={Boolean(busy)||(!role&&!form.aboutme.trim())} onClick={generateBio}>
+                        <i className="fas fa-wand-magic-sparkles"/> {busy==="bio"?"Writing…":form.aboutme.trim()?"Polish with Expo":"Write with Expo"}
                       </button>
-
-                      {expoError && (
-                        <p role="alert" className="error">
-                          {expoError}
-                        </p>
-                      )}
-                      <label>
-                        Your About me
-                        <textarea
-                          rows={7}
-                          readOnly={busy === "bio"}
-                          maxLength={500}
-                          value={form.aboutme}
-                          placeholder="Write your introduction here"
-                          onChange={(e) => {
-                            expoFail("");
-                            patch({ aboutme: e.target.value });
-                          }}
-                        />
-                      </label>
-
-                      <p className="characterCount">
-                        {form.aboutme.length}/500
-                      </p>
-
-                      <p className="hint">
-                        Leave this blank to publish without a bio.
-                      </p>
+                      {expoError&&<p role="status" className="hint">{expoError}</p>}
                     </div>
                   </>
                 )}
@@ -2780,7 +2633,7 @@ export default function Create() {
                   <button
                     className="primary grow"
                     disabled={Boolean(busy)}
-                    onClick={() => {
+                    onClick={async () => {
                       if(step===2&&!validateSocials())return;
                       if (
                         step === 0 &&
@@ -2819,7 +2672,11 @@ export default function Create() {
                         }
                       }
 
-                      if(step===1)startEcho();
+                      if(step===1){
+                        if(!editing&&role&&!form.aboutme.trim()&&!draftKey.current){
+                          startEcho(await generateBio());
+                        }else startEcho();
+                      }
                       go(step + 1);
                     }}
                   >
@@ -3759,6 +3616,7 @@ body{
 .personaStatus{margin:0 0 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;color:#45435f;line-height:1.45}
 .personaStatus span{flex:1 1 155px}
 .personaStatus button{padding:11px 14px;border-radius:24px;background:#eee8ff;color:#493199;font-weight:700}
+.activityPanel dl.socialCounts{border-top:1px solid #d9e1e8;padding-top:16px;margin-top:16px}.socialCounts dt i{margin-right:4px;color:var(--toneAccent)}
 .echoSettings{margin:10px 0 16px;padding:10px 0;border-bottom:1px solid #dddfe7}
 .echoSettings [role=switch]{display:flex;width:100%;align-items:center;gap:10px;color:#262443;font-size:16px;min-height:46px}
 .echoSettings span{margin-left:auto;font-size:14px}
