@@ -115,7 +115,6 @@ function Echo({user,src,onFail}){
       <span className="echoPrelude" aria-hidden="true">
         <span className="echoIntro">Introducing</span>
         <span className="echoMark">
-          <i className="fas fa-wave-square" aria-hidden="true"/>
           <strong>Echo</strong><span>Another version of you.</span>
         </span>
       </span>
@@ -129,10 +128,10 @@ function Echo({user,src,onFail}){
           <canvas ref={sketch}/>
           <img className="personArt" ref={ref} src={src} loading="eager" alt="" onError={onFail}/>
         </span>
-        <span className="echoPin pinRole"><i className={"fas fa-"+(icon==="music"?"compact-disc":icon||"award")}/></span>
+        {badge&&<span className="echoPin pinRole"><i className={"fas fa-"+(icon==="music"?"compact-disc":icon||"award")}/></span>}
         <span className="echoPin pinLight"><svg viewBox="0 0 48 48" fill="#ffd464" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round"><path d="M22 3Q25 20 42 22Q25 25 22 43Q19 26 3 22Q19 20 22 3Z"/><path d="M39 2v9M34.5 6.5h9" strokeLinecap="round"/></svg></span>
         <span className="echoPin pinTiny">✦</span>
-        <span className="echoPin pinSound"><i className="fas fa-paper-plane"/></span>
+        
       </span>
     </button>
     <figcaption className="echoCredit"><b><i className="fas fa-wave-square" aria-hidden="true"/> Echo</b><span>fraa.me/{user.username}</span></figcaption>
@@ -435,7 +434,7 @@ function Sponsor({ user }) {
         {!valid&&amount&&<p role="alert">Enter ₹10 to ₹1,000 in whole rupees.</p>}
         <button type="submit" disabled={!valid} className="proceed">Continue{valid?" · ₹"+amount:""}</button>
         </form>:<div className="tipStep">
-        <button type="button" className="editTip" onClick={()=>{checkout(false);set(null);reveal(false);copyStatus(false);requestAnimationFrame(()=>amountField.current?.focus())}}>‹ Edit amount</button>
+        {result&&result.amount===amount&&<button type="button" className="editTip" onClick={()=>{checkout(false);set(null);reveal(false);copyStatus(false);requestAnimationFrame(()=>amountField.current?.focus())}}>‹ Edit amount</button>}
         {!result||result.amount!==amount?(
           <Dots />
         ) : result.error ? (
@@ -1127,20 +1126,20 @@ body{background:var(--soft);color:var(--toneInk)}
 @keyframes loopTrail{to{stroke-dashoffset:-140}}
 @media(prefers-reduced-motion:no-preference){
  .echoPortrait .echoPrelude{display:block}
- .echoPortrait:not(.revealed) .echoMark{opacity:1}
+ .echoPortrait:not(.revealed) .echoIntro{opacity:1;animation:echoWait 2.2s ease-in-out infinite}
  .echoPortrait:not(.revealed) .echoMark :is(strong,span){display:none}
- .revealed .echoIntro{animation:echoWord 1.1s .08s both}
- .revealed .echoMark{animation:echoWord 1.51s 1.12s both}
- .revealed .echoMark span{animation:echoEntry .45s 1.44s backwards}
- .revealed .roseDisc{animation:echoEntry 1s 2.5s backwards}
- .revealed .sceneOrbit{animation:echoEntry 1s 2.6s backwards}
+ .revealed .echoIntro{animation:echoWord 1.8s .08s both}
+ .revealed .echoMark{animation:echoWord 2.05s 1.82s both}
+ .revealed .echoMark span{animation:echoEntry .7s 2.24s backwards}
+ .revealed .roseDisc{animation:echoEntry 1.2s 3.76s backwards}
+ .revealed .sceneOrbit{animation:echoEntry 1.2s 3.85s backwards}
  .sceneOrbit path{animation:loopTrail 30s linear infinite}
- .revealed .paperFigure canvas{animation:echoSketch 1.84s 2.54s both}
- .revealed img.personArt{-webkit-mask:linear-gradient(black 40%,transparent 60%) 0 0/100% 260% no-repeat;mask:linear-gradient(black 40%,transparent 60%) 0 0/100% 260% no-repeat;animation:echoColor 1.45s 3.08s both,echoInk 1.2s 3.08s both}
- .revealed .paperFigure{animation:echoDrift 5s 4.5s ease-in-out infinite}
+ .revealed .paperFigure canvas{animation:echoSketch 2.55s 3.8s both}
+ .revealed img.personArt{-webkit-mask:linear-gradient(black 40%,transparent 60%) 0 0/100% 260% no-repeat;mask:linear-gradient(black 40%,transparent 60%) 0 0/100% 260% no-repeat;animation:echoColor 2.12s 4.55s both,echoInk 1.84s 4.55s both}
+ .revealed .paperFigure{animation:echoDrift 6s 6.7s ease-in-out infinite}
  .revealed .echoPin{animation:echoEntry .56s var(--arrive,3.5s) backwards,echoBob var(--loop,4s) calc(var(--arrive,3.5s) + .58s) ease-in-out infinite}
- .pinLight{--arrive:3s;--loop:3.3s}.pinTiny{--arrive:4s;--loop:2.8s}.pinSound{--arrive:3.78s;--loop:4.6s}
- .revealed .echoCredit{animation:echoEntry .58s 4.12s backwards;transform-origin:left}
+ .pinLight{--arrive:4.8s;--loop:3.3s}.pinTiny{--arrive:4s;--loop:2.8s}.pinSound{--arrive:3.78s;--loop:4.6s}
+ .revealed .echoCredit{animation:echoEntry .8s 5.95s backwards;transform-origin:left}
 }
 @media(max-width:355px){.profile .actionRail[data-size="3"] button{font-size:11.5px;gap:3px}}
 #__next .profile .content .socials:not(:empty){width:fit-content;max-width:100%;margin:20px auto 0;gap:3px;justify-content:center;padding:5px 8px;background:rgb(255 255 255/.74);border:1px solid color-mix(in srgb,var(--toneInk) 10%,transparent);border-radius:22px;box-shadow:0 6px 22px #24285008}
@@ -1176,10 +1175,10 @@ body{background:var(--soft);color:var(--toneInk)}
 @keyframes sweepPen{0%{top:2%;opacity:0}16%,78%{opacity:.9}100%{top:98%;opacity:0}}
 @media(prefers-reduced-motion:no-preference){
  .tipStep{animation:driftIn .36s ease-out both}
- .revealed .paperFigure:after{content:"";position:absolute;left:3%;width:94%;height:2px;background:linear-gradient(90deg,transparent,var(--toneAccent),white,var(--toneAccent),transparent);opacity:0;animation:sweepPen 1.4s 3.08s ease both}
+ .revealed .paperFigure:after{content:"";position:absolute;left:3%;width:94%;height:2px;background:linear-gradient(90deg,transparent,var(--toneAccent),white,var(--toneAccent),transparent);opacity:0;animation:sweepPen 2.1s 4.55s ease both}
  .revealed.seen .paperFigure:after{animation-delay:.46s}
- .revealed .echoPin{animation:echoEntry .6s var(--arrive,3.4s) backwards,driftPin 1.15s calc(var(--arrive,3.4s) + .6s) ease-out}
- .revealed .pinTiny{--arrive:4.5s}.revealed .pinRole{--arrive:3.65s}
+ .revealed .echoPin{animation:echoEntry .6s var(--arrive,3.4s) backwards,driftPin 5.8s calc(var(--arrive,3.4s) + .6s) ease-in-out infinite}
+ .revealed .pinTiny{--arrive:5.8s}.revealed .pinRole{--arrive:5.2s}
  .revealed.seen .echoPin{--arrive:.7s}
  .revealed.seen .pinSound{--arrive:1s}.revealed.seen .pinTiny{--arrive:1.3s}
 }
@@ -1198,6 +1197,21 @@ body{background:var(--soft);color:var(--toneInk)}
  .profile .supportSheet .quickTip,.profile .supportSheet .rupees{animation:driftIn .42s .12s backwards}
 }
 
+
+@keyframes echoWait{50%{opacity:.53}}
+@keyframes detailIn{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
+@keyframes settle{0%,16%,100%{translate:0 0}8%{translate:0 -2px}}
+@media(prefers-reduced-motion:no-preference){
+ .profile.ready .identity .photo img{animation:detailIn .86s ease-out both}
+ .profile .actionRail button,.profile .pills>*,.profile .links>a,.profile .socials>a,.profile .quickTip button,.profile .sheet[open] .grid button,.profile .tipStep>*,.profile .foot>*{animation:detailIn .58s cubic-bezier(.2,.7,.2,1) var(--entrance,.1s) backwards}
+ .profile :is(.actionRail,.socials,.links,.quickTip,.pills)>:nth-child(2){--entrance:.21s}
+ .profile :is(.actionRail,.socials,.links,.quickTip,.pills)>:nth-child(3){--entrance:.32s}
+ .profile :is(.socials,.links,.quickTip)>:nth-child(n+4){--entrance:.43s}
+ .profile .socials a:nth-child(2n) i{animation-delay:.32s}
+ .profile .actionRail [aria-selected=true] i,.profile .foot b{animation:settle 6s 1s ease-in-out infinite}
+ .profile :is(.soc,.link,.quickTip button,.grid button,.grid a,.proceed):active{scale:.96}
+}
+@media(prefers-reduced-motion:reduce){.profile *,.profile *:before,.profile *:after{animation:none!important;transition:none!important}}
 `;
 
 const delay = (n) => ({ animationDelay: `${n * 52}ms` });
@@ -1303,14 +1317,26 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
   );
 
   const [hint, setHint] = useState("");
-  async function sendVia(app) {
-    setHint("Choose "+app+" in the share menu. If missing, use Copy link.");
-    if (navigator.share) {
-      try { await navigator.share({url:pageUrl,title}); return; }
-      catch(e) { if(e.name==="AbortError") return; }
+  const inboxes={
+    Instagram:"https://www.instagram.com/direct/inbox/",
+    Messenger:"https://www.messenger.com/",
+    Discord:"https://discord.com/channels/@me",
+    TikTok:"https://www.tiktok.com/messages",
+    Signal:"https://signal.me/"
+  };
+  function sendVia(app){
+    // Use the activation for opening the destination. No Web Share chooser here.
+    const target=inboxes[app];
+    if(!target)return;
+    if(app==="Signal"&&/Android|iPhone|iPad/i.test(navigator.userAgent)){
+      copy().then(()=>setHint("Paste the link in Signal.")).catch(()=>setManual(true));
+      window.location.href="sgnl://";
+      return;
     }
-    await copy();
-    setHint("Paste the profile link into "+app+". If needed, copy it from the field above.");
+    const write=navigator.clipboard?.writeText?.(pageUrl);
+    if(write)write.then(()=>{setCopied(true);setHint("Link copied. Paste it in "+app+".")}).catch(()=>{setManual(true);setHint("Copy the link above, then paste it in "+app+".")});
+    else setManual(true);
+    window.open(target,"_blank","noopener,noreferrer");
   }
   const [manual, setManual] = useState(false);
   useEffect(() => {
@@ -1330,7 +1356,7 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
   const shares = [
     ["WhatsApp", "fab fa-whatsapp", `https://wa.me/?text=${u}`],
     ["Instagram","fab fa-instagram"],
-    ["Snapchat","fab fa-snapchat"],
+    ["Snapchat","fab fa-snapchat",`https://www.snapchat.com/share?link=${u}`],
     ["Messenger","fab fa-facebook-messenger"],
     ["Discord","fab fa-discord"],
     ["TikTok","fab fa-tiktok"],
@@ -1686,12 +1712,12 @@ function ProfileContent({ user, pageUrl, requested = "" }) {
               )}
             </div>
             <p className="shareTip" role="status">
-              {hint||"Choose an app below or use your phone’s share menu."}
+              {hint||"Choose an app. For Instagram and other inboxes, paste the copied link."}
             </p>
             <div className="grid">
               {" "}
               {shares.map(([label, icon, href], index) => !href ? (
-                <button key={label} type="button" onClick={()=>sendVia(label)} aria-label={"Share via "+label+" using the share menu"}>
+                <button key={label} type="button" onClick={()=>sendVia(label)} aria-label={"Copy link and open "+label}>
                   <i className={icon} aria-hidden="true"/>{label}
                 </button>
               ) : (
@@ -1747,9 +1773,9 @@ export async function getServerSideProps({ params, res }) {
     return { props: { user: null, requested, pageUrl } };
   }
   user.interests = { personaEnabled:user.interests?.personaEnabled!==false, role: user.interests?.role || "" };
-  if(user.avatar&&user.interests.personaEnabled)try{
+  if((user.avatar||user.interests.role)&&user.interests.personaEnabled)try{
     const {hashToken}=await import("../lib/ownership");
-    const found=await db.collection("personaImages").findOne({_id:String(user._id),source:hashToken("scene-v1:"+user.avatar)},{projection:{revision:1}});
+    const found=await db.collection("personaImages").findOne({_id:String(user._id),source:hashToken("scene-v1:"+(user.avatar||""))},{projection:{revision:1}});
     if(found?.revision)user.personaSrc="/api/persona?username="+encodeURIComponent(username)+"&action=live&revision="+encodeURIComponent(found.revision);
     else user.echoPending=!!(await db.collection("personaImages").findOne({target:user._id,expiresAt:{$gt:new Date()}},{projection:{_id:1}}));
   }catch{delete user.personaSrc}
