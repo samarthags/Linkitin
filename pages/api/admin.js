@@ -28,6 +28,55 @@ async function storage(db){
   const stats=await db.command({dbStats:1,scale:1,maxTimeMS:3500}).catch(()=>null);
   return {limit:limit>0&&Number.isFinite(limit)?limit*1048576:null,bytes:stats?stats.dataSize+stats.indexSize:null,allocated:stats?.totalSize??null};
 }
+// Only assets returned by the authenticated image listing can be removed.
+// Recheck the immutable ID, revision and current profile references before deletion.
+async function imageRows(resources,users){
+  const assets=resources.filter(a=>a.resource_type==="image"&&a.asset_id);
+  const urls=assets.flatMap(a=>[a.secure_url,a.url]).filter(Boolean);
+  const refs=new Map();
+  if(urls.length){
+    const docs=await users.find({$or:[{avatar:{$in:urls}},{"links.icon":{$in:urls}}]},
+      {projection:{username:1,avatar:1,"links.icon":1}}).toArray();
+    for(const doc of docs){
+      for(const url of [doc.avatar,...(doc.links||[]).map(l=>l.icon)]){
+        if(!urls.includes(url))continue;
+        if(!refs.has(url))refs.set(url,new Set());
+        refs.get(url).add(doc.username);
+      }
+    }
+  }
+  return assets.map(a=>{
+    const linked=[...new Set([...(refs.get(a.secure_url)||[]),...(refs.get(a.url)||[])])].sort();
+    const preview=a.type==="upload"&&a.access_mode!=="authenticated"&&!a.access_control?.length&&/^https:\/\//.test(a.secure_url)&&/^(jpe?g|png|webp|gif|avif|heic|bmp|tiff|svg)$/i.test(a.format);
+    return {id:a.asset_id,name:a.public_id,version:digest(JSON.stringify([a.asset_id,a.public_id,a.version,a.type,linked])),
+      src:preview?a.secure_url:"",bytes:a.bytes,width:a.width,height:a.height,format:a.format,linked};
+  });
+}
+async function cloudImages(users,body,res,fail){
+  const options={cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET,timeout:8500};
+  if(!options.cloud_name||!options.api_key||!options.api_secret)return fail(503,"Set all three Cloudinary variables in Vercel and redeploy.");
+  const {v2}=await import("cloudinary");
+  try{
+    if(body.action==="images"){
+      const {prefix="",cursor=""}=body;
+      if(typeof prefix!=="string"||prefix.length>150||typeof cursor!=="string"||cursor.length>2048)return fail(400,"Check search and refresh.");
+      const result=await v2.api.resources({...options,resource_type:"image",max_results:24,...(cursor?{next_cursor:cursor}:{}),...(prefix?{prefix,type:"upload"}:{direction:"desc"})});
+      return res.json({rows:await imageRows(result.resources,users),next:result.next_cursor||null});
+    }
+    const selected=body.selected;
+    if(!Array.isArray(selected)||!selected.length||selected.length>24||selected.some(x=>typeof x?.id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(x.id)))return fail(400,"Select up to 24 images.");
+    const ids=[...new Set(selected.map(x=>x.id))];
+    const found=await v2.api.resources_by_asset_ids(ids,options);
+    const rows=await imageRows(found.resources,users);
+    if(ids.length!==selected.length||rows.length!==ids.length||selected.some(x=>!rows.some(r=>r.id===x.id&&r.version===x.version)))return fail(409,"An image or its usage changed. Refresh before deleting.");
+    const result=await v2.api.delete_resources_by_asset_ids(ids,{...options,invalidate:true});
+    const removed=rows.filter(r=>result.deleted?.[r.id]==="deleted"||result.deleted?.[r.name]==="deleted").map(r=>r.id);
+    return res.json({removed,unconfirmed:ids.length-removed.length});
+  }catch(e){
+    return fail(502,e?.error?.http_code===429?"Cloudinary rate limit reached. Try later.":"Cloudinary could not confirm the request. Refresh and check your API permissions.");
+  }
+}
+
 export default async function handler(req,res){
   res.setHeader("Cache-Control","private, no-store");
   res.setHeader("X-Frame-Options","DENY");
@@ -59,6 +108,26 @@ export default async function handler(req,res){
       return res.json({ok:true});
     }
     if(!/^[a-f0-9]{64}$/.test(token)||!await sessions.findOne({_id:key(token),expiresAt:{$gt:new Date()}}))return fail(401,"Sign in again.");
+    if(action==="images"||action==="removeImages")return await cloudImages(users,body,res,fail);
+    if(action==="removeProfiles"){
+      const rows=body.selected;
+      if(!Array.isArray(rows)||!rows.length||rows.length>15||rows.some(r=>typeof r?.username!=="string"||!/^[a-z0-9_-]{1,24}$/.test(r.username)))return fail(400,"Choose up to 15 profiles.");
+      const names=[...new Set(rows.map(r=>r.username))];
+      const ok=await client.withSession(session=>session.withTransaction(async()=>{
+        const current=await users.find({username:{$in:names}},{projection:fields,session}).toArray();
+        if(current.length!==rows.length||names.length!==rows.length||current.some(u=>snapshot(u).version!==rows.find(r=>r.username===u.username)?.version))return false;
+        const ids=current.map(u=>u._id);
+        await db.collection("duos").deleteMany({$or:[{userA:{$in:names}},{userB:{$in:names}}]},{session});
+        await db.collection("profileOwners").deleteMany({_id:{$in:ids}},{session});
+        await db.collection("personaImages").deleteMany({$or:[{target:{$in:ids}},{_id:{$in:ids.flatMap(id=>[String(id),"draft:"+id])}}]},{session});
+        const deleted=await users.deleteMany({_id:{$in:ids}},{session});
+        if(deleted.deletedCount!==ids.length)throw Error("Profile change");
+        return true;
+      }));
+      if(!ok)return fail(409,"A selected profile changed. Refresh and select again.");
+      return res.json({removed:names});
+    }
+    if(action==="session")return res.json({ok:true});
     if(action==="usage"){
       const units=await db.collection("personaUsage").findOne({_id:"flux-units:"+new Date().toISOString().slice(0,10)});
       let cloud=null;
@@ -75,9 +144,10 @@ export default async function handler(req,res){
       const q=String(body.search||"").toLowerCase(),page=body.page??0;
       if(!/^[a-z0-9_-]{0,24}$/.test(q)||!integer(page)||page>100000)return fail(400,"Search by username.");
       const filter=q?{username:{$regex:"^"+q}}:{};
-      const [rows,total,matched,counter,usage]=await Promise.all([
-        users.find(filter,{projection:{_id:0,username:1,name:1,itinScore:1}}).sort({_id:-1}).skip(page*15).limit(15).toArray(),
+      const [found,total,matched,counter,usage]=await Promise.all([
+        users.find(filter,{projection:fields}).sort({_id:-1}).skip(page*15).limit(15).toArray(),
         users.countDocuments({}),q?users.countDocuments(filter):null,counters.findOne({_id:"profile_count"}),storage(db)]);
+      const rows=found.map(u=>({username:u.username,name:u.name,itinScore:u.itinScore||0,version:snapshot(u).version}));
       return res.json({rows,total,matched:matched??total,count:counter?.count??null,usage,page});
     }
     if(action==="counter"){
@@ -87,7 +157,7 @@ export default async function handler(req,res){
       return res.json({ok:true});
     }
     const name=body.username;
-    if(!["get","save","delete"].includes(action)||typeof name!=="string"||!/^[a-z0-9_-]{1,24}$/.test(name))return fail(400,"Check username.");
+    if(!["get","save"].includes(action)||typeof name!=="string"||!/^[a-z0-9_-]{1,24}$/.test(name))return fail(400,"Check username.");
     const result=await client.withSession(session=>session.withTransaction(async()=>{
       const user=await users.findOne({username:name},{projection:fields,session});
       if(!user)return [404,"Profile not found."];
@@ -98,13 +168,6 @@ export default async function handler(req,res){
         const changes=edits(body.data,old);
         if(!changes)return [400,"Check the name, date, badge, social links and score."];
         await users.updateOne({_id:user._id},{$set:changes},{session});
-      }else{
-        if(body.confirm!==name)return [400,"Type the exact username."];
-        const id=user._id;
-        await db.collection("duos").deleteMany({$or:[{userA:name},{userB:name}]},{session});
-        await db.collection("profileOwners").deleteOne({_id:id},{session});
-        await db.collection("personaImages").deleteMany({$or:[{target:id},{_id:{$in:[String(id),"draft:"+id]}}]},{session});
-        await users.deleteOne({_id:id},{session});
       }
       return [200,{ok:true}];
     }));
