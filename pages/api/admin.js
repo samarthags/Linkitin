@@ -90,14 +90,38 @@ export default async function handler(req,res){
   try{
     const client=await clientPromise, db=client.db(process.env.DB_NAME);
     const sessions=db.collection("adminSessions"),users=db.collection("users"),counters=db.collection("counters");
-    const key=t=>digest([ip,t,process.env.ADMIN_PASSWORD].join("|"));
+    const key=t=>digest(["password-v2",t,process.env.ADMIN_PASSWORD].join("|"));
     const token=req.cookies[cookie]||"";
     const setCookie=t=>res.setHeader("Set-Cookie",cookie+"="+t+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+(t?1800:0));
     if(action==="login"){
       await sessions.createIndex({expiresAt:1},{expireAfterSeconds:0});
-      const rate=await sessions.findOneAndUpdate({_id:"login:"+digest(ip)+":"+Math.floor(Date.now()/600000)},{$inc:{attempts:1},$setOnInsert:{expiresAt:new Date(Date.now()+1200000)}},{upsert:true,returnDocument:"after",includeResultMetadata:false});
-      if(rate.attempts>6)return fail(429,"Too many attempts. Wait ten minutes.");
-      if(!matches(body.password))return fail(401,"Access denied.");
+      const valid=matches(body.password);
+      const limitMs=15*60*1000;
+      // One atomic update per IP across all server instances. An active block
+      // cannot be cleared by the right password or prolonged by extra requests.
+      const rate=await sessions.findOneAndUpdate(
+        {_id:"admin-login-v2:"+digest(ip)},
+        [
+          {$set:{
+            locked:{$gt:[{$ifNull:["$blockedUntil",new Date(0)]},"$$NOW"]},
+            prior:{$cond:[{$gt:[{$ifNull:["$expiresAt",new Date(0)]},"$$NOW"]},"$failures",0]}
+          }},
+          {$set:{failures:{$cond:["$locked","$prior",valid?0:{$add:["$prior",1]}]}}},
+          {$set:{
+            expiresAt:{$cond:["$locked","$expiresAt",{$add:["$$NOW",limitMs]}]},
+            blockedUntil:{$cond:["$locked","$blockedUntil",
+              {$cond:[{$gte:["$failures",3]},{$add:["$$NOW",limitMs]},null]}]}
+          }},
+          {$unset:["locked","prior"]}
+        ],
+        {upsert:true,returnDocument:"after",includeResultMetadata:false}
+      );
+      if(rate.blockedUntil){
+        const seconds=Math.max(1,Math.ceil((rate.blockedUntil.getTime()-Date.now())/1000));
+        res.setHeader("Retry-After",String(seconds));
+        return fail(429,"Too many wrong passwords. Try again in "+Math.ceil(seconds/60)+" min.");
+      }
+      if(!valid)return fail(401,"Incorrect password. "+(3-rate.failures)+" attempts left.");
       const fresh=randomBytes(32).toString("hex");
       await sessions.insertOne({_id:key(fresh),expiresAt:new Date(Date.now()+1800000)});
       if(token)await sessions.deleteOne({_id:key(token)});
@@ -175,3 +199,4 @@ export default async function handler(req,res){
     return res.json(result[1]);
   }catch(e){return fail(e.code===11000?409:503,"Action unavailable. Refresh to check the current state.")}
 }
+
