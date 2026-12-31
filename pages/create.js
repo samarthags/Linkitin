@@ -54,7 +54,7 @@ async function readPersona(src, signal) {
   const span=size(face);
   if(span<30)return null;
   const x=(face[234].x+face[454].x)*w/2,y=(face[10].y+face[152].y)*h/2;
-  return [Math.max(0,(x-span*.93)/w),Math.max(0,(y-span*1.13)/h),Math.min(1,(x+span*.93)/w),Math.min(1,(y+span*.81)/h)];
+  return [Math.max(0,(x-span*1.07)/w),Math.max(0,(y-span*1.25)/h),Math.min(1,(x+span*1.07)/w),Math.min(1,(y+span*1.28)/h)];
   }catch{return null}
 }
 function EchoSettings({profile,onChange}){
@@ -69,12 +69,13 @@ function EchoSettings({profile,onChange}){
     async function read(){
       try{
         const res=await fetch("/api/persona?action=status&username="+encodeURIComponent(username),{cache:"no-store"});
-        if(!res.ok||stop)return;
+        if(stop)return;
+        if(!res.ok)throw Error("status");
         const next=await res.json();
         if(stop)return;
         setRow(next);
         if(!next.live&&++n<22)timer=setTimeout(read,5000);
-      }catch{}
+      }catch{if(!stop&&++n<5)timer=setTimeout(read,5000)}
     }
     read();
     return ()=>{stop=true;clearTimeout(timer)};
@@ -85,13 +86,32 @@ function EchoSettings({profile,onChange}){
     wait(true);report("");
     try{
       if(redraw){
-        const next=await post("/api/persona",{action:"regenerate",username,revision:row.revision,consent:true});
+        let crop=null;
+        if(profile.avatar){
+          const controller=new AbortController();
+          let timer;
+          try{
+            crop=await Promise.race([readPersona(profile.avatar,controller.signal).catch(()=>null),
+              new Promise(resolve=>{timer=setTimeout(()=>resolve(null),10000)})]);
+          }finally{clearTimeout(timer);controller.abort()}
+        }
+        const next=await post("/api/persona",{action:"regenerate",username,crop,revision:row.revision,consent:true});
         setRow(next);
       }else{
         const next=await post("/api/persona",{action:"visibility",username,visible:!visible});
         onChange(next.visible);
       }
-    }catch{report("Couldn’t update Echo. Try again later.")}
+    }catch(e){
+      try{
+        const res=await fetch("/api/persona?action=status&username="+encodeURIComponent(username),{cache:"no-store"});
+        if(res.ok){
+          const fresh=await res.json();
+          setRow(fresh);
+          if(redraw&&fresh.live&&fresh.live!==row?.revision)return;
+        }
+      }catch{}
+      report(e instanceof TypeError?"Connection interrupted. Check your network and refresh Echo.":e.message);
+    }
     finally{wait(false)}
   }
   if(visible&&!row?.live&&row?.count!==1)return null;
@@ -99,7 +119,7 @@ function EchoSettings({profile,onChange}){
     <button type="button" role="switch" aria-label="Show Echo" aria-checked={visible} disabled={busy} onClick={()=>change(false)}>
       <i className="fas fa-wave-square" aria-hidden="true"/><strong>Echo</strong><span>{visible?"On":"Off"}</span><b aria-hidden="true"/>
     </button>
-    {visible&&row?.count===1&&<button className="textBtn" disabled={busy} onClick={()=>change(true)}>Redraw Echo · 1 left</button>}
+    {visible&&row?.count===1&&<button className="textBtn" disabled={busy} onClick={()=>change(true)}>{busy?"Updating Echo…":"Redraw Echo · 1 left"}</button>}
     {error&&<p role="alert">{error}</p>}
   </div>
 }
@@ -252,12 +272,30 @@ function normalise(data) {
   return result;
 }
 
+function localIntro(name,role,note){
+  if(note.length>175||/[^\x00-\x7f]/.test(note.replace(/[’“”–—]/g,"")))return note;
+  const article=/^(?:[aeio]|u(?![ixg]|ni))/i.test(role)?"an":"a";
+  const title=role?article+" "+role:"";
+  const intro=name?"Hi, I’m "+name+(title?", "+title:"")+".":title?"I’m "+title+".":"";
+  const lines=[
+    [/student|learner/i,"For me, the best part of learning is when a tricky idea finally clicks. If you’re working through something new too, I’d love to hear what’s been making you curious lately."],
+    [/code|engineer|developer|programmer/i,"What draws me to code is the moment a rough idea turns into something someone can actually use. If you’re building something of your own, I’d love to hear how it started."],
+    [/data|analyst/i,"Every dataset starts with a question. I like the part where a pattern appears and you have to figure out what it really means. What question are you trying to answer right now?"],
+    [/edit|film|video/i,"Sometimes moving a cut by a few frames changes the whole mood of a scene. Those little decisions are what make editing interesting to me. Send me a scene you keep coming back to."],
+    [/design|artist|illustrat|photograph/i,"I’m drawn to the details that make an image stay with you, from a surprising color to a shift in light. If something caught your eye here, I’d love to know what it was."]
+  ];
+  const end=lines.find(([re])=>re.test(role))?.[1]||"This page brings together a little about me and the easiest ways to reach me. If something here reminds you of an idea or a project of your own, I’d love to hear about it.";
+  const detail=note&&!/[.!?]$/.test(note)?note+".":note;
+  return [name&&note.toLowerCase().includes(name.toLowerCase())?"":intro,detail,end].filter(Boolean).join(" ");
+}
+
 async function post(url, body) {
   const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
+    ...(url==="/api/bio"?{signal:AbortSignal.timeout(17500)}:{}),
     body: JSON.stringify(body),
   });
 
@@ -1308,13 +1346,14 @@ export default function Create() {
     const note=form.aboutme.trim(),name=form.name.trim();
     if(busy||(!role&&!note))return;
     expoFail("");setBusy("bio");setError("");
-    let bio=note||(name && role ? `I’m ${name}, ${/^(?:[aeio]|u(?![ixg]|ni))/i.test(role)?"an":"a"} ${role}.` : name||role),ai=false;
+    let bio=note,ai=false;
     try{
       const data=await post("/api/bio",{name,role,about:note});
-      if(data?.bio?.trim()){bio=data.bio.trim().slice(0,500);ai=data.source==="ai"}
+      if(data?.source==="ai"&&data.bio?.trim()){bio=data.bio.trim().slice(0,500);ai=true}
     }catch{}
+    if(!ai)bio=localIntro(name,role,note);
     patch({aboutme:bio});
-    if(!ai)expoFail("Using your details as a draft. You can edit it or try Expo again.");
+    if(!ai)expoFail(note===bio?"Kept your original wording.":"Written locally from your details.");
     draftKey.current=name+"|"+role+"|"+bio;
     setBusy("");
     return bio;
@@ -2136,7 +2175,7 @@ export default function Create() {
                     <div className="subsection">
                       <h3>About me</h3>
                       <p className="hint">Add a line or let Expo start with your name and badge.</p>
-                      <textarea aria-label="About me" rows={3} maxLength={500} readOnly={busy==="bio"}
+                      <textarea aria-label="About me" rows={6} maxLength={500} readOnly={busy==="bio"}
                         value={form.aboutme} placeholder="I build small apps after class…"
                         onChange={e=>{expoFail("");patch({aboutme:e.target.value})}}/>
                       <p className="characterCount">{form.aboutme.length}/500</p>
