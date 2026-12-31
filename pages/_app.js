@@ -15,7 +15,7 @@ const palette = `
     "mint",
     "rose",
     "ice",
-    "periwinkle"
+    "periwinkle","peach","lemon","sage","orchid","sand"
   ];
 
   const key = "fraame_palette";
@@ -126,6 +126,11 @@ export default function App({
       </Head>
 
       <style jsx global>{`
+        [data-palette=peach]{--surface:#fff6ef;--soft:#ffe6d5;--light:#ffbf97;--toneInk:#512634;--toneAccent:#993e27}
+[data-palette=lemon]{--surface:#fffced;--soft:#fff2b9;--light:#efd77a;--toneInk:#39321b;--toneAccent:#795911}
+[data-palette=sage]{--surface:#f4faf0;--soft:#dfefd5;--light:#accf98;--toneInk:#203822;--toneAccent:#356135}
+[data-palette=orchid]{--surface:#fdf6ff;--soft:#f5e4fc;--light:#e5b1f0;--toneInk:#44204e;--toneAccent:#82438c}
+[data-palette=sand]{--surface:#fcf8f0;--soft:#f1e7d7;--light:#e4cca6;--toneInk:#392a24;--toneAccent:#80523c}
         :root,
         html[data-palette] {
           --face: "DM Sans Variable",
@@ -215,3 +220,4 @@ export default function App({
     </>
   );
 }
+
