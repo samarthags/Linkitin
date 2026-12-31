@@ -43,7 +43,13 @@ export default async function handler(req,res){
       url.search=new URLSearchParams(params).toString();
       const response=await fetch(url,{method,headers:{Authorization:"Basic "+Buffer.from(apiKey+":"+secret).toString("base64")},
         cache:"no-store",redirect:"error",signal:AbortSignal.timeout(11000)});
-      if(!response.ok)throw {http_code:response.status};
+      if(!response.ok){
+        // Interpret only provider JSON. A proxy or HTML 404 is not evidence of absence.
+        const message=String((await response.json().catch(()=>null))?.error?.message||"");
+        const missing=response.status===404&&/\b(?:resource|asset|image|backup|version)s?\b/i.test(message)
+          &&/not found|does not exist|no (?:backed[ -]up |backup )?versions|no backups/i.test(message);
+        throw {http_code:response.status,missing};
+      }
       const value=await response.json();
       if(!value||value.error)throw Error("Invalid response");
       return value;
@@ -83,16 +89,38 @@ export default async function handler(req,res){
     }else if(action==="retry"){
       tasks=await pending.find({cloud}).sort({createdAt:1}).limit(10).toArray();
     }else return fail(400,"Unknown operation.");
-    let error="",cleared=0;
+    let error="",cleared=0,absent=0;
+    async function removeBackup(id){
+      try{
+        const result=await call("resources/backup/"+id,{all:"true"},"DELETE");
+        if(result.result==="not_found")throw {http_code:404,missing:true};
+        if(result.result==="error"||result.result==="failed"||result.partial||result.success===false)throw Error("Incomplete");
+        return "removed";
+      }catch(e){
+        if(e.http_code!==404)throw e;
+        // Never repeat the original deletion. Check the same immutable asset ID.
+        try{
+          const info=await call("resources/"+id,{versions:"true"});
+          if(info.asset_id===id&&Array.isArray(info.versions)&&info.versions.length===0&&!info.next_cursor)return "absent";
+        }catch(check){
+          if(check.http_code!==404)throw check;
+          if(check.missing&&e.missing)return "absent";
+        }
+        throw e;
+      }
+    }
     await Promise.all(tasks.map(async item=>{
       try{
         if(!valid(item.id)||task(item.id)!==item._id)throw Error("Invalid task");
-        const result=await call("resources/backup/"+item.id,{all:"true"},"DELETE");
-        if(result.result==="error"||result.result==="failed"||result.partial||result.success===false)throw Error("Incomplete");
+        const status=await removeBackup(item.id);
         await pending.deleteOne({_id:item._id});
-        cleared++;
-      }catch(e){error=problem(e)}
+        if(status==="absent")absent++;
+        else cleared++;
+      }catch(e){
+        error=e.http_code===404?"Cloudinary returned 404 and backup status is unclear. Check Deleted assets in Cloudinary or retry backups.":problem(e);
+      }
     }));
-    return res.json({removed,cleared,error,pending:await pending.countDocuments({cloud})});
+    return res.json({removed,cleared,absent,error,pending:await pending.countDocuments({cloud})});
   }catch(e){return fail(502,problem(e))}
 }
+
