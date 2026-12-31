@@ -4,11 +4,11 @@ import {adminAddress,cookie,digest,matches} from "../../lib/adminGuard";
 import {roles,PLAT} from "../../lib/design";
 import {socialIssue} from "../../lib/profileFields";
 export const config={api:{bodyParser:{sizeLimit:"32kb"}}};
-const fields={username:1,name:1,aboutme:1,dob:1,"interests.role":1,socialProfiles:1,itinScore:1,updatedAt:1};
+const fields={avatar:1,"links.icon":1,username:1,name:1,aboutme:1,dob:1,"interests.role":1,socialProfiles:1,itinScore:1,updatedAt:1};
 const integer=n=>Number.isSafeInteger(n)&&n>=0&&n<Number.MAX_SAFE_INTEGER;
 function snapshot(u){
   const data={username:u.username,name:u.name||"",aboutme:u.aboutme||"",dob:u.dob||"",role:u.interests?.role||"",itinScore:u.itinScore??0,socialProfiles:Object.fromEntries(Object.keys(PLAT).filter(k=>u.socialProfiles?.[k]).map(k=>[k,u.socialProfiles[k]]))};
-  return {...data,version:digest(JSON.stringify([u._id,u.updatedAt,data]))};
+  return {...data,version:digest(JSON.stringify([u._id,u.updatedAt,data,photos(u)]))};
 }
 function edits(input,old){
   if(!input||typeof input.name!=="string"||!input.name.trim()||input.name.length>80||
@@ -28,25 +28,98 @@ async function storage(db){
   const stats=await db.command({dbStats:1,scale:1,maxTimeMS:3500}).catch(()=>null);
   return {limit:limit>0&&Number.isFinite(limit)?limit*1048576:null,bytes:stats?stats.dataSize+stats.indexSize:null,allocated:stats?.totalSize??null};
 }
-// Only assets returned by the authenticated image listing can be removed.
-// Recheck the immutable ID, revision and current profile references before deletion.
-async function imageRows(resources,users){
-  const assets=resources.filter(a=>a.resource_type==="image"&&a.asset_id);
-  const urls=assets.flatMap(a=>[a.secure_url,a.url]).filter(Boolean);
-  const refs=new Map();
-  if(urls.length){
-    const docs=await users.find({$or:[{avatar:{$in:urls}},{"links.icon":{$in:urls}}]},
-      {projection:{username:1,avatar:1,"links.icon":1}}).toArray();
-    for(const doc of docs){
-      for(const url of [doc.avatar,...(Array.isArray(doc.links)?doc.links:[]).map(l=>l?.icon)]){
-        if(!url||!urls.includes(url))continue;
-        if(!refs.has(url))refs.set(url,new Set());
-        refs.get(url).add(doc.username);
+// Only canonical, versioned upload URLs from Fraame's own Cloudinary folder
+// are candidates. A transformed URL may protect an asset, never authorize deletion.
+function photos(u){
+  return [u.avatar,...(Array.isArray(u.links)?u.links:[]).map(l=>l?.icon)].filter(v=>typeof v==="string"&&v);
+}
+function candidate(url){
+  const match=/^https:\/\/res\.cloudinary\.com\/([\w-]+)\/image\/upload\/v(\d+)\/(linkitin\/[\w-]+)\.[a-zA-Z0-9]+$/.exec(url);
+  if(!match||match[1]!==process.env.CLOUDINARY_CLOUD_NAME?.trim())return null;
+  return {_id:digest(url),url,name:match[3],version:match[2]};
+}
+async function enqueue(db,session,current){
+  const queue=db.collection("adminImageCleanup");
+  const jobs=new Map();
+  for(const url of current.flatMap(photos)){
+    const job=candidate(url);
+    if(job)jobs.set(job._id,job);
+  }
+  for(const job of jobs.values()){
+    await queue.updateOne({_id:job._id},{$setOnInsert:{...job,createdAt:new Date()}},{session,upsert:true});
+  }
+  return [...jobs.values()];
+}
+async function cleanup(db,jobs){
+  const report={deleted:0,shared:0,review:0,absent:0,pending:jobs.length};
+  const queue=db.collection("adminImageCleanup");
+  let stage="verification";
+  try{
+    for(let offset=0;offset<jobs.length;offset+=24){
+      const part=jobs.slice(offset,offset+24);
+      stage="verification";
+      const names=[...new Set(part.map(j=>j.name))];
+      const result=await readCloud("resources/image/upload",names.map(n=>["public_ids[]",n]));
+      if(!Array.isArray(result.resources)||result.next_cursor)throw Error("Incomplete lookup");
+      const assets=new Map(result.resources.map(a=>[a.public_id,a]));
+      stage="profile lookup";
+      const refs=await references(db.collection("users"),[...assets.values()]);
+      const ready=[],done=[];
+      for(const job of part){
+        const a=assets.get(job.name);
+        if(!a){report.absent++;done.push(job._id);continue}
+        if(!candidate(job.url)||a.type!=="upload"||a.resource_type!=="image"||!a.asset_id||
+           String(a.version)!==job.version||a.secure_url!==job.url){
+          report.review++;done.push(job._id);continue;
+        }
+        if(refs.get(a.asset_id)?.size){report.shared++;done.push(job._id);continue}
+        ready.push({job,a});
       }
+      if(ready.length){
+        stage="deletion";
+        const {v2}=await import("cloudinary");
+        const result=await v2.api.delete_resources_by_asset_ids(ready.map(x=>x.a.asset_id),{...cloudConfig(),invalidate:true});
+        for(const {job,a} of ready){
+          const status=result.deleted?.[a.asset_id]??result.deleted?.[a.public_id];
+          if(status==="deleted"){report.deleted++;done.push(job._id)}
+          else if(status==="not_found"){report.absent++;done.push(job._id)}
+        }
+      }
+      stage="profile lookup";
+      if(done.length)await queue.deleteMany({_id:{$in:done}});
+      report.pending-=done.length;
+      if(done.length!==part.length){report.error="Some Cloudinary deletions were not confirmed.";break}
+    }
+  }catch(e){report.error=cloudIssue(e,stage)}
+  return report;
+}
+async function references(users,assets){
+  const refs=new Map(),direct=new Map();
+  for(const a of assets)for(const url of [a.url,a.secure_url])if(url)direct.set(url,a.asset_id);
+  if(!assets.length)return refs;
+  // Project only the URL fields. Include transformed, unversioned and resized copies.
+  const cursor=users.find({},{projection:{username:1,avatar:1,"links.icon":1}});
+  for await(const doc of cursor){
+    for(const url of photos(doc)){
+      let id=direct.get(url);
+      if(!id&&/cloudinary\.com/i.test(url)){
+        let path;
+        try{path=decodeURIComponent(new URL(url).pathname)}catch{continue}
+        const base=path.replace(/\.[a-zA-Z0-9]+$/,"");
+        id=assets.find(a=>base.endsWith("/"+a.public_id)||path.endsWith("/"+a.public_id))?.asset_id;
+      }
+      if(!id)continue;
+      if(!refs.has(id))refs.set(id,new Set());
+      refs.get(id).add(doc.username||"profile");
     }
   }
+  return refs;
+}
+async function imageRows(resources,users){
+  const assets=resources.filter(a=>a.resource_type==="image"&&a.asset_id);
+  const refs=await references(users,assets);
   return assets.map(a=>{
-    const linked=[...new Set([...(refs.get(a.secure_url)||[]),...(refs.get(a.url)||[])])].sort();
+    const linked=[...(refs.get(a.asset_id)||[])].sort();
     const preview=a.type==="upload"&&a.access_mode!=="authenticated"&&!a.access_control?.length&&/^https:\/\//.test(a.secure_url)&&/^(jpe?g|png|webp|gif|avif|heic|bmp|tiff|svg)$/i.test(a.format);
     return {id:a.asset_id,name:a.public_id,version:digest(JSON.stringify([a.asset_id,a.public_id,a.version,a.type,linked])),
       src:preview?a.secure_url:"",bytes:a.bytes,width:a.width,height:a.height,format:a.format,linked};
@@ -166,6 +239,11 @@ export default async function handler(req,res){
     }
     if(!/^[a-f0-9]{64}$/.test(token)||!await sessions.findOne({_id:key(token),expiresAt:{$gt:new Date()}}))return fail(401,"Sign in again.");
     if(action==="images"||action==="removeImages")return await cloudImages(users,body,res,fail);
+    if(action==="retryCleanup"){
+      const queue=db.collection("adminImageCleanup");
+      const jobs=await queue.find({}).sort({createdAt:1}).limit(24).toArray();
+      return res.json({cleanup:await cleanup(db,jobs),remaining:await queue.countDocuments({})});
+    }
     if(action==="removeProfiles"){
       const rows=body.selected;
       if(!Array.isArray(rows)||!rows.length||rows.length>15||rows.some(r=>typeof r?.username!=="string"||!/^[a-z0-9_-]{1,24}$/.test(r.username)))return fail(400,"Choose up to 15 profiles.");
@@ -179,10 +257,10 @@ export default async function handler(req,res){
         await db.collection("personaImages").deleteMany({$or:[{target:{$in:ids}},{_id:{$in:ids.flatMap(id=>[String(id),"draft:"+id])}}]},{session});
         const deleted=await users.deleteMany({_id:{$in:ids}},{session});
         if(deleted.deletedCount!==ids.length)throw Error("Profile change");
-        return true;
+        return {jobs:await enqueue(db,session,current)};
       }));
       if(!ok)return fail(409,"A selected profile changed. Refresh and select again.");
-      return res.json({removed:names});
+      return res.json({removed:names,cleanup:await cleanup(db,ok.jobs)});
     }
     if(action==="session")return res.json({ok:true});
     if(action==="usage"){
@@ -202,7 +280,7 @@ export default async function handler(req,res){
         users.find(filter,{projection:fields}).sort({_id:-1}).skip(page*100).limit(100).toArray(),
         users.countDocuments({}),q?users.countDocuments(filter):null,counters.findOne({_id:"profile_count"}),storage(db)]);
       const rows=found.map(u=>({username:u.username,name:u.name,itinScore:u.itinScore||0,version:snapshot(u).version}));
-      return res.json({rows,total,matched:matched??total,count:counter?.count??null,usage,page});
+      return res.json({pendingImages:await db.collection("adminImageCleanup").countDocuments({}),rows,total,matched:matched??total,count:counter?.count??null,usage,page});
     }
     if(action==="counter"){
       if(!integer(body.count)||body.previous!==null&&!integer(body.previous))return fail(400,"Use a nonnegative whole number.");
@@ -229,5 +307,6 @@ export default async function handler(req,res){
     return res.json(result[1]);
   }catch(e){return fail(e.code===11000?409:503,"Action unavailable. Refresh to check the current state.")}
 }
+
 
 
