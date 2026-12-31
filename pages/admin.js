@@ -13,7 +13,7 @@ export default function Admin({gallery=false}){
   const [data,show]=useState(null),[busy,wait]=useState(false),[note,say]=useState(""),[user,edit]=useState(null);
   const [query,search]=useState(""),[active,filter]=useState(""),[count,setCount]=useState(""),[app,select]=useState("instagram");
   const [extra,metrics]=useState(null);
-  function lock(){metrics(null);show(null);edit(null);pick([]);setTrail([""]);search("");filter("");setCount("")}
+  function lock(){metrics(null);show(null);edit(null);pick([]);warn("");search("");filter("");setCount("")}
   async function request(action,body={}){
     const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json","X-Fraame-Admin":"1"},body:JSON.stringify({action,...body}),cache:"no-store"});
     const value=await r.json().catch(()=>({}));
@@ -25,15 +25,34 @@ export default function Admin({gallery=false}){
     wait(true);say("");
     try{await fn()}catch(e){say(e.message)}finally{wait(false)}
   }
-  const [picked,pick]=useState([]),[trail,setTrail]=useState([""]),[ready,start]=useState(false);
+  const [picked,pick]=useState([]),[ready,start]=useState(false);
   const key=r=>gallery?r.id:r.username;
-  async function list(page=0,q=active,cursors=trail){
-    const d=gallery?await request("images",{cursor:cursors[page],prefix:q}):await request("list",{page,search:q});
-    show({...d,page});setCount(String(d.count??d.total??""));filter(q);edit(null);pick([]);setTrail(cursors.slice(0,page+1));
+  const [issue,warn]=useState(""),[loading,progress]=useState(false);
+  async function list(q=active){
+    let page=0,cursor="",seen=new Set(),all=new Map();
+    warn("");progress(true);pick([]);edit(null);filter(q);
+    try{
+      do{
+        const d=gallery?await request("images",{cursor,prefix:q}):await request("list",{page,search:q});
+        const before=all.size;
+        for(const r of d.rows)all.set(key(r),r);
+        show({...d,rows:[...all.values()]});
+        setCount(String(d.count??d.total??""));
+        page++;
+        cursor=gallery?d.next:page*100<d.matched;
+        if(!cursor)break;
+        if(gallery?seen.has(cursor):before===all.size)throw Error("Results changed during loading. Refresh the list.");
+        seen.add(cursor);
+      }while(cursor);
+    }catch(e){
+      if(!all.size)show(d=>d?{rows:[],pending:true}:null);
+      warn((all.size?"Partial list. ":"")+e.message);
+      throw e;
+    }finally{progress(false)}
   }
   async function enter(){
     show({rows:[],page:0,pending:true});
-    await list(0,"",[""]);
+    await list("");
   }
   useEffect(()=>{
     let live=true;
@@ -53,10 +72,21 @@ export default function Admin({gallery=false}){
     const warning=gallery?(links?links+" linked profile(s) may lose images. ":"")+"Other pages using these files may break. Profiles stay intact.":"This removes owner access, Echo and duos. Cloudinary uploads and the public count stay unchanged.";
     if(!window.confirm("Permanently delete "+target+"?\n\n"+warning))return;
     run(async()=>{
-      const result=await request(gallery?"removeImages":"removeProfiles",{selected:items.map(({id,username,version})=>({id,username,version}))});
+      let removed=0,unconfirmed=0,problem="";
+      const step=gallery?24:15;
+      for(let i=0;i<items.length;i+=step){
+        try{
+          const result=await request(gallery?"removeImages":"removeProfiles",{selected:items.slice(i,i+step).map(({id,username,version})=>({id,username,version}))});
+          removed+=result.removed.length;
+          unconfirmed+=result.unconfirmed||0;
+          if(unconfirmed)break;
+        }catch(e){problem=e.message;break}
+      }
       pick([]);edit(null);metrics(null);
-      const msg=result.removed.length+" deleted."+(result.unconfirmed?" "+result.unconfirmed+" unconfirmed. Check Cloudinary.":"");
-      try{await list(0,active,[""])}catch(e){show({rows:[],page:0,pending:true});throw Error(msg+" "+e.message)}
+      const msg=removed+" deleted."+(unconfirmed?" "+unconfirmed+" unconfirmed. Check Cloudinary.":"")+(problem?" "+problem:"");
+      if(!removed&&!unconfirmed&&problem){warn(msg);throw Error(msg)}
+      try{await list()}catch(e){throw Error(msg+" "+e.message)}
+      if(problem||unconfirmed)warn(msg+" Review remaining items.");
       say(msg);
     });
   }
@@ -64,15 +94,16 @@ export default function Admin({gallery=false}){
   return <main className="control">
     <Head><title>Fraame · Admin</title><meta name="robots" content="noindex,nofollow"/></Head>
     <style>{css}</style>
-    <header><b>Fraame <small>Admin</small></b>{data&&<button disabled={busy} onClick={()=>run(async()=>{await request("logout");lock()})}>Sign out</button>}</header>
+    <header><b>Fraame <small>Admin</small></b>{data&&<button disabled={busy||loading} onClick={()=>run(async()=>{await request("logout");lock()})}>Sign out</button>}</header>
     {data&&<nav><a aria-current={!gallery?"page":undefined} href="/admin">Profiles</a><a aria-current={gallery?"page":undefined} href="/admin/cloudinary">Cloudinary</a></nav>}
     {note&&<p role="status" onClick={()=>say("")}>{note}</p>}
-    <fieldset disabled={busy}>
-    {!ready?<p>Checking access…</p>:!data?<form className="login" onSubmit={e=>{e.preventDefault();const password=e.target.password.value;e.target.reset();run(async()=>{await request("login",{password});await enter()})}}>
+    {issue&&data&&<section role="alert">{issue} <button disabled={busy||loading} onClick={()=>run(()=>list())}>Refresh list</button></section>}
+    <fieldset disabled={busy||loading}>
+    {!ready&&!data?<p>Checking access…</p>:!data?<form className="login" onSubmit={e=>{e.preventDefault();const password=e.target.password.value;e.target.reset();run(async()=>{await request("login",{password});await enter()})}}>
       <h1>Admin sign in</h1><label>Password<input type="password" name="password" autoComplete="current-password" required/></label>
-      <button className="dark">{busy?"Checking…":"Sign in"}</button></form>:data.pending?<button onClick={()=>run(enter)}>{busy?"Loading…":"Reload"}</button>:user?
+      <button className="dark">{busy?"Checking…":"Sign in"}</button></form>:data.pending?<button onClick={()=>run(enter)}>{busy||loading?"Loading…":"Reload"}</button>:user?
       <section><button onClick={()=>{edit(null);say("")}}>‹ Profiles</button><h1>/{user.username}</h1>
-        <form onSubmit={e=>{e.preventDefault();run(async()=>{await request("save",{username:user.username,version:user.version,data:user});await list(data.page);say("Profile saved.")})}}>
+        <form onSubmit={e=>{e.preventDefault();run(async()=>{await request("save",{username:user.username,version:user.version,data:user});await list();say("Profile saved.")})}}>
         <label>Name<input required maxLength={80} value={user.name} onChange={e=>update("name",e.target.value)}/></label>
         <label>About me<textarea maxLength={500} rows={4} value={user.aboutme} onChange={e=>update("aboutme",e.target.value)}/></label>
         <label>Birthday<input type="date" value={user.dob} onChange={e=>update("dob",e.target.value)}/></label>
@@ -94,23 +125,24 @@ export default function Admin({gallery=false}){
         <p>All folders, including older uploads. Links are checked against saved photo and icon URLs. Transformed URLs and external uses may be missed.</p>}
       <section style={{marginTop:12}}>
         <button onClick={()=>run(async()=>metrics(await request("usage")))}>Check Cloudinary and Echo usage</button>
+        {extra?.cloudError&&<p>{extra.cloudError}</p>}
         {extra&&<><p>Echo today · {extra.units.toLocaleString()} / 9,600 local units reserved (UTC)</p>
         <p>Cloudinary storage · {size(extra.cloud?.bytes)}{extra.cloud?.limit?" / "+size(extra.cloud.limit):""}</p>
         {extra.cloud?.creditLimit&&<small>Account credits · {extra.cloud.credits} / {extra.cloud.creditLimit}</small>}</>}
       </section>
 
-      <form className="line search" onSubmit={e=>{e.preventDefault();run(()=>list(0,gallery?query.trim():query.trim().toLowerCase(),[""]))}}>
+      <form className="line search" onSubmit={e=>{e.preventDefault();run(()=>list(gallery?query.trim():query.trim().toLowerCase()))}}>
         <input aria-label="Search" type="search" placeholder={gallery?"Public ID prefix, e.g. linkitin/":"Username prefix"} maxLength={gallery?150:24} value={query} onChange={e=>search(e.target.value)}/><button className="dark">Search</button></form>
-      <div className="bar"><label><input type="checkbox" disabled={!rows.length} checked={!!rows.length&&chosen.length===rows.length} onChange={e=>pick(e.target.checked?rows.map(key):[])}/> All on page</label>
+      <p>{rows.length} {gallery?"images":"profiles"}{loading?" · Loading…":""}</p>
+      <div className="bar"><label><input type="checkbox" disabled={!rows.length||!!issue} checked={!!rows.length&&chosen.length===rows.length} onChange={e=>pick(e.target.checked?rows.map(key):[])}/> Select all</label>
       <button className="danger" disabled={!chosen.length} onClick={()=>remove(chosen)}>Delete selected ({chosen.length})</button></div>
-      {!rows.length&&<p>No results. Clear search and try again.</p>}
+      {!loading&&!rows.length&&<p>No results. Clear search and try again.</p>}
       <div className={gallery?"gallery":"people"}>{rows.map(r=>gallery?
-        <section key={r.id}>{r.src?<a href={r.src} target="_blank" rel="noreferrer"><img loading="lazy" src={r.src} alt={r.name} referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.nextElementSibling.hidden=false}}/><span hidden>Open original ↗</span></a>:<div className="empty">No preview</div>}
+        <section key={r.id}>{r.src?<a href={r.src} target="_blank" rel="noreferrer"><img loading="lazy" decoding="async" src={r.src} alt={r.name} referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.nextElementSibling.hidden=false}}/><span hidden>Open original ↗</span></a>:<div className="empty">No preview</div>}
         <b>{r.name}</b><small>{r.width} × {r.height} · {r.format} · {r.bytes<1048576?Math.ceil(r.bytes/1024)+" KB":size(r.bytes)}</small>
         {r.linked.length?<strong>Used by {r.linked.map(n=>"/"+n).join(", ")}</strong>:<small>No direct match</small>}
         <div>{checkbox(r)}<button className="danger" onClick={()=>remove([r])}>Delete</button></div></section>:
         <div key={r.username}>{checkbox(r)}<button className="row" onClick={()=>run(async()=>{edit(await request("get",{username:r.username}));window.scrollTo(0,0)})}><span>{r.name}<small>/{r.username} · {r.itinScore} pts</small></span><em>Edit</em></button><button className="danger" onClick={()=>remove([r])}>Delete</button></div>)}</div>
-      <footer><button disabled={!data.page} onClick={()=>run(()=>list(data.page-1))}>Previous</button>{gallery?"Page "+(data.page+1):data.matched+" results"}<button disabled={gallery?!data.next:(data.page+1)*15>=data.matched} onClick={()=>run(()=>list(data.page+1,active,[...trail,data.next]))}>Next</button></footer>
     </>}</fieldset>
   </main>
 }
@@ -158,3 +190,4 @@ const css=`
 @media(min-width:650px){.control .gallery{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.control .stats{grid-template-columns:1fr}.control button{padding:9px 10px;font-size:13px}.control .bar label{font-size:13px}.control .gallery{gap:8px}}
 `;
+
