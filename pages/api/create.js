@@ -717,7 +717,7 @@ export default async function handler(req, res) {
     // AI failures must never roll back the profile or lose the owner cookie.
     try{
       const key=echoKey(req.body.echoToken,avatar);
-      if(key&&profile.avatar&&profile.interests.personaEnabled){
+      if(key&&(profile.avatar||profile.interests.role)&&profile.interests.personaEnabled){
         const account=await users.findOne({username:uname,avatar:profile.avatar},{projection:{_id:1}});
         if(account){
           const images=db.collection("personaImages");
