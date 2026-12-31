@@ -1,7 +1,7 @@
 import clientPromise from "../../lib/mongodb";
 
 /* =========================================================
-   LINKITIN — LIVE PROFILE COUNTER
+   FRAAME — LIVE PROFILE COUNTER
    ========================================================= */
 
 const COUNTERS = "counters";
@@ -79,15 +79,7 @@ export default async function handler(req, res) {
        MISSING COUNTER
     ----------------------- */
 
-    if (!counter) {
-      return res.status(404).json({
-        success: false,
-
-        error:
-          "Profile counter not found.",
-      });
-    }
-
+    if (!counter) return res.status(503).json({success:false,error:"Set the counter in admin."});
     /* -----------------------
        VALIDATE COUNT
     ----------------------- */
@@ -121,7 +113,7 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error(
-      "[Linkitin Profile Count]",
+      "[Fraame Profile Count]",
       {
         name: error?.name,
         code: error?.code,
